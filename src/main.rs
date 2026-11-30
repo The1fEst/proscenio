@@ -129,6 +129,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     });
     gsettings::sync_button_layout();
     let services = Rc::new(Services::new(&config));
+    pluginrebuild::follow_lock(&services.states);
     pluginrebuild::check();
     std::mem::forget(StatusNotifierWatcher::start(services.session_bus.as_ref()));
     readiness::report_when_ready(

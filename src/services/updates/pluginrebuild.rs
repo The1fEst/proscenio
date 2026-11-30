@@ -19,6 +19,7 @@ use crate::core::process;
 use crate::platform::dbus::notify::{self, Notification, Urgency};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::hyprpm::{self, HYPRPM, PluginAction, RebuildOutcome, SYSTEM_TOOLS};
+use crate::services::session::states::States;
 
 const APP: &str = "Shell";
 const ICON: &str = "system-software-update";
@@ -71,6 +72,7 @@ impl PluginJob {
 thread_local! {
     static IS_RUNNING: Cell<bool> = const { Cell::new(false) };
     static IS_CHECK_QUEUED: Cell<bool> = const { Cell::new(false) };
+    static IS_SCREEN_LOCKED: Cell<bool> = const { Cell::new(false) };
     static ATTEMPTED_ABI_HASH: RefCell<Option<String>> = const { RefCell::new(None) };
     static REPORTED_ABI_HASH: RefCell<Option<String>> = const { RefCell::new(None) };
     static STATUS: RefCell<Status> = const { RefCell::new(Status::Idle) };
@@ -99,8 +101,26 @@ fn set_running(is_running: bool) {
     LISTENERS.with(Listeners::notify);
 }
 
+pub fn follow_lock(states: &States) {
+    IS_SCREEN_LOCKED.set(states.is_screen_locked.get());
+    states
+        .subscribe({
+            let states = states.clone();
+            move || {
+                let is_locked = states.is_screen_locked.get();
+                if IS_SCREEN_LOCKED.replace(is_locked)
+                    && !is_locked
+                    && IS_CHECK_QUEUED.replace(false)
+                {
+                    check();
+                }
+            }
+        })
+        .detach();
+}
+
 pub fn check() {
-    if IS_RUNNING.get() {
+    if IS_RUNNING.get() || IS_SCREEN_LOCKED.get() {
         IS_CHECK_QUEUED.set(true);
         return;
     }
@@ -114,6 +134,9 @@ pub fn check() {
         {
             Some(PluginAction::Load) => {
                 let _ = gio::spawn_blocking(|| process::quiet(&[HYPRPM, "reload"]).status()).await;
+            }
+            Some(PluginAction::Rebuild { .. }) if IS_SCREEN_LOCKED.get() => {
+                IS_CHECK_QUEUED.set(true);
             }
             Some(PluginAction::Rebuild { abi_hash }) => {
                 ATTEMPTED_ABI_HASH.set(Some(abi_hash.clone()));
