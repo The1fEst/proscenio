@@ -27,6 +27,22 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
 const UPDATE_COMMAND: [&str; 1] = ["update"];
 const ADD_COMMAND: [&str; 2] = ["add", hyprpm::REPOSITORY_URL];
 const ENABLE_COMMAND: [&str; 2] = ["enable", hyprpm::PLUGIN_NAME];
+const MAX_RUNNING_FRACTION: f64 = 0.95;
+const UPDATE_STAGES: [(&str, f64); 13] = [
+    ("Cloning the hyprland repository", 0.05),
+    ("Hyprland cloned", 0.2),
+    ("Checking out sources", 0.25),
+    ("Building Hyprland", 0.3),
+    ("Installing sources", 0.45),
+    ("Headers up to date", 0.45),
+    ("Hyprland headers OK", 0.45),
+    ("Updating repositories", 0.5),
+    ("Building plugin(s)", 0.55),
+    ("built ", 0.8),
+    ("Installing repository", 0.85),
+    ("Ensuring plugin load state", 0.9),
+    ("Plugin load state ensured", 0.95),
+];
 
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -73,6 +89,7 @@ thread_local! {
     static IS_RUNNING: Cell<bool> = const { Cell::new(false) };
     static IS_CHECK_QUEUED: Cell<bool> = const { Cell::new(false) };
     static IS_SCREEN_LOCKED: Cell<bool> = const { Cell::new(false) };
+    static FRACTION: Cell<f64> = const { Cell::new(0.0) };
     static ATTEMPTED_ABI_HASH: RefCell<Option<String>> = const { RefCell::new(None) };
     static REPORTED_ABI_HASH: RefCell<Option<String>> = const { RefCell::new(None) };
     static STATUS: RefCell<Status> = const { RefCell::new(Status::Idle) };
@@ -81,6 +98,10 @@ thread_local! {
 
 pub fn is_running() -> bool {
     IS_RUNNING.get()
+}
+
+pub fn fraction() -> f64 {
+    FRACTION.get()
 }
 
 pub fn status() -> Status {
@@ -97,6 +118,9 @@ fn set_status(status: Status) {
 }
 
 fn set_running(is_running: bool) {
+    if is_running {
+        FRACTION.set(0.0);
+    }
     IS_RUNNING.set(is_running);
     LISTENERS.with(Listeners::notify);
 }
@@ -231,6 +255,62 @@ async fn prepare() -> Result<(), String> {
     })
 }
 
+fn find_update_stage(line: &str) -> Option<f64> {
+    UPDATE_STAGES
+        .iter()
+        .find(|(marker, _)| line.contains(marker))
+        .map(|&(_, stage)| stage)
+}
+
+struct FractionTracker {
+    command_count: usize,
+    finished_count: usize,
+    stage: f64,
+    is_update: bool,
+    fraction: f64,
+}
+
+impl FractionTracker {
+    fn new(command_count: usize) -> Self {
+        FractionTracker {
+            command_count: command_count.max(1),
+            finished_count: 0,
+            stage: 0.0,
+            is_update: false,
+            fraction: 0.0,
+        }
+    }
+
+    fn begin(&mut self, arguments: &[&str]) -> f64 {
+        self.is_update = arguments == UPDATE_COMMAND;
+        self.stage = 0.0;
+        self.fraction
+    }
+
+    fn push_line(&mut self, line: &str) -> f64 {
+        if self.is_update
+            && let Some(stage) = find_update_stage(line)
+        {
+            self.stage = self.stage.max(stage);
+        }
+        self.refresh()
+    }
+
+    fn complete(&mut self) -> f64 {
+        self.finished_count += 1;
+        self.stage = 0.0;
+        self.is_update = false;
+        self.refresh()
+    }
+
+    fn refresh(&mut self) -> f64 {
+        let reached = (self.finished_count as f64 + self.stage) / self.command_count as f64
+            * MAX_RUNNING_FRACTION;
+        self.fraction = self.fraction.max(reached.min(MAX_RUNNING_FRACTION));
+        self.fraction
+    }
+}
+
 struct Progress {
     summary: String,
     id: Cell<u32>,
@@ -313,6 +393,7 @@ struct PluginSession {
     progress: Rc<Progress>,
     job: PluginJob,
     commands: RefCell<VecDeque<&'static [&'static str]>>,
+    tracker: RefCell<FractionTracker>,
     running_count: Cell<u32>,
 }
 
@@ -362,6 +443,7 @@ fn start_session(
         token: RefCell::default(),
         progress: Rc::new(Progress::new(job.progress_summary())),
         job,
+        tracker: RefCell::new(FractionTracker::new(commands.len())),
         commands: RefCell::new(commands),
         running_count: Cell::new(1),
     });
@@ -462,11 +544,14 @@ fn start_command(
     session.session_line.take();
     session.running_count.set(session.running_count.get() + 1);
     session.progress.push_line(&command_text);
+    FRACTION.set(session.tracker.borrow_mut().begin(arguments));
     let on_bytes = process::split_lines({
-        let progress = session.progress.clone();
+        let session = session.clone();
         move |line: Option<&str>| {
             if let Some(line) = line {
-                progress.push_line(&visible_text(line));
+                let line = visible_text(line);
+                FRACTION.set(session.tracker.borrow_mut().push_line(&line));
+                session.progress.push_line(&line);
             }
         }
     });
@@ -478,6 +563,7 @@ fn start_command(
         move |wait_status| {
             let is_success = exit_code(wait_status) == Some(0);
             session.has_failed.set(!is_success);
+            FRACTION.set(session.tracker.borrow_mut().complete());
             if can_continue_after(arguments, is_success) {
                 start_next_command(&session);
             } else {
@@ -533,6 +619,7 @@ async fn finish(job: &PluginJob, reason: &str, has_session: bool, has_failed: bo
         urgency: Urgency::Low,
         ..Default::default()
     });
+    FRACTION.set(1.0);
     set_status(Status::Success(if body.is_empty() {
         summary
     } else {
@@ -576,6 +663,43 @@ fn notify_failure(job: &PluginJob, reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_stages_move_the_fraction_forward_and_never_back() {
+        let mut tracker = FractionTracker::new(1);
+        tracker.begin(&UPDATE_COMMAND);
+        let lines = [
+            "unrelated output",
+            "✔ Hyprland cloned",
+            "→ Building Hyprland",
+            "→ Cloning the hyprland repository",
+            "✔ built proscenio_hyprland into /tmp/x",
+            "→ Ensuring plugin load state",
+        ];
+        let fractions: Vec<f64> = lines.iter().map(|line| tracker.push_line(line)).collect();
+        assert_eq!(fractions[0], 0.0);
+        assert!(fractions.windows(2).all(|pair| pair[0] <= pair[1]));
+        assert_eq!(fractions[3], fractions[2]);
+        assert!(fractions[4] > fractions[2]);
+        assert!(*fractions.last().unwrap() < 1.0);
+    }
+
+    #[test]
+    fn finished_commands_share_the_fraction_and_stage_lines_count_only_in_the_update() {
+        let mut tracker = FractionTracker::new(3);
+        tracker.begin(&UPDATE_COMMAND);
+        tracker.push_line("Plugin load state ensured");
+        let update_fraction = tracker.complete();
+        assert_eq!(update_fraction, MAX_RUNNING_FRACTION / 3.0);
+        tracker.begin(&ADD_COMMAND);
+        assert_eq!(
+            tracker.push_line("Plugin load state ensured"),
+            update_fraction
+        );
+        tracker.complete();
+        tracker.begin(&ENABLE_COMMAND);
+        assert_eq!(tracker.complete(), MAX_RUNNING_FRACTION);
+    }
 
     #[test]
     fn a_failed_command_ends_the_session_unless_it_is_the_update() {

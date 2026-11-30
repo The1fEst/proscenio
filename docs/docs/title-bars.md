@@ -247,8 +247,9 @@ Both buttons are disabled while a session or a rebuild check runs, and only one 
 Under the plugin's name, the card shows **Installing the Hyprland plugin** or **Rebuilding the
 Hyprland plugin** until the session starts, then each `hyprpm` command as it starts and its last output line,
 at most twice a second, and at the end the outcome: the summary of the notification that follows,
-the login message, or the failure's reason in the error color. A wavy progress bar with no fixed
-length moves under the card while a session or a rebuild runs. The card shows the automatic rebuild
+the login message, or the failure's reason in the error color. A wavy progress bar under the card
+fills while a session or a rebuild runs: with each finished `hyprpm` command and, inside `hyprpm update`,
+with the stages it prints (headers, clone, build, install, load state); it is full when the session succeeds. The card shows the automatic rebuild
 the same way. When a session leaves `proscenio_hyprland` enabled, the section and the Windows subsection switch to the
 options and **Update**, and back when it is no longer enabled.
 

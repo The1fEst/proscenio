@@ -248,7 +248,7 @@ behind under Shell. While a section's check runs, a loading indicator turns besi
 
 The **Hyprland plugin** section after Shell holds the [title bars](title-bars.md#installing)
 plugin: its card, with a status line showing the progress or outcome of an install, an update or a
-rebuild, and a wavy progress bar of no fixed length while one runs. The section's header has an
+rebuild, and a wavy progress bar that fills with the finished `hyprpm` commands and the stages of `hyprpm update` while one runs. The section's header has an
 **Install** button while `proscenio_hyprland` is not enabled in `hyprpm`, with the notice that says so
 above the card, or an **Update** button once it is. The section switches between the two when a
 session enables the plugin. **Appearance › Windows › Title bars** ends with a row that opens this page.

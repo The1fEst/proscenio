@@ -33,7 +33,6 @@ pub fn add_section(page: &Rc<Page>) {
     section.append(&plugin_card);
     let progress_bar = ProgressBar::new();
     progress_bar.set_hexpand(true);
-    progress_bar.set_value(1.0);
     {
         let theme = page.theme.borrow();
         progress_bar.set_colors(Colors {
@@ -52,6 +51,7 @@ pub fn add_section(page: &Rc<Page>) {
         update_button.set_visible(is_enabled);
         update_button.set_sensitive(!is_running);
         progress_bar.set_visible(is_running);
+        progress_bar.set_value(pluginrebuild::fraction());
         progress_bar.set_wavy(is_running);
         progress_bar.set_wave_moving(is_running);
         let status = pluginrebuild::status();
