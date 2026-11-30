@@ -8,7 +8,8 @@ use std::rc::Rc;
 use super::flatpak::build_update_commands;
 use super::manager::{aur_query, aur_upgrade, package_manager};
 use super::output::{
-    MERGED_OUTPUT, decode_events, elapsed_text, exit_code, stage_text, visible_text, watch_output,
+    decode_events, elapsed_text, exit_code, spawn_with_merged_output, stage_text, visible_text,
+    watch_output,
 };
 use super::packages::{private_database_dir, version_change};
 use super::{BRANCH, HELPER, Job, REPOSITORY, Review, Updates};
@@ -25,6 +26,12 @@ curl -fsSLO \"$2\"
 makepkg -Acfsi --noconfirm
 systemctl --user restart proscenio";
 const SHELL_COMMAND: &str = "makepkg -Acfsi --noconfirm && systemctl --user restart proscenio";
+
+struct LoggedCommand {
+    text: String,
+    line: Vec<String>,
+    environment: Vec<(&'static str, String)>,
+}
 
 pub(super) struct Session {
     stdin: RefCell<Option<ChildStdin>>,
@@ -89,22 +96,16 @@ impl Updates {
 
     fn run_logged(
         &self,
-        command_text: &str,
-        line: &[String],
-        environment: &[(&str, String)],
+        command: &LoggedCommand,
         on_line: impl Fn(&str) + 'static,
         on_exit: impl FnOnce(i32) + 'static,
     ) -> Option<u32> {
-        let mut command = process::own_scope(None, line);
-        command.stdout(Stdio::piped());
-        for (name, value) in environment {
-            command.env(name, value);
+        let mut scope_command = process::own_scope(None, &command.line);
+        for (name, value) in &command.environment {
+            scope_command.env(name, value);
         }
-        let mut child = command.spawn().ok()?;
-        let Some(stdout) = child.stdout.take() else {
-            return None;
-        };
-        self.push_log(&format!("$ {command_text}"));
+        let (child, reader) = spawn_with_merged_output(scope_command)?;
+        self.push_log(&format!("$ {}", command.text));
 
         let updates = self.clone();
         let on_bytes = process::split_lines(move |line: Option<&str>| {
@@ -115,7 +116,7 @@ impl Updates {
             updates.push_log(&line);
             on_line(&line);
         });
-        watch_output(stdout, glib::Pid(child.id() as i32), on_bytes, on_exit);
+        watch_output(reader, glib::Pid(child.id() as i32), on_bytes, on_exit);
         Some(child.id())
     }
 
@@ -274,7 +275,7 @@ impl Updates {
     }
 
     fn start_aur(&self, session: &Rc<Session>) {
-        let Some((socket, token)) = session.socket_and_token.borrow().clone() else {
+        let Some(socket_and_token) = session.socket_and_token.borrow().clone() else {
             session.close();
             return;
         };
@@ -283,19 +284,16 @@ impl Updates {
         }
         let names = session.aur_names.borrow().clone();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let command = aur_upgrade(session.manager, &names);
-        let line: Vec<String> = ["bash", "-c", MERGED_OUTPUT, "bash"]
-            .into_iter()
-            .chain(command.iter().copied())
-            .map(str::to_owned)
-            .collect();
+        let line = aur_upgrade(session.manager, &names);
         let updates = self.clone();
         self.run_forwarded(
             session,
-            (socket, token),
-            &command.join(" "),
-            &line,
-            Vec::new(),
+            socket_and_token,
+            LoggedCommand {
+                text: line.join(" "),
+                line: line.into_iter().map(str::to_owned).collect(),
+                environment: Vec::new(),
+            },
             move |line| {
                 if let Some(progress) = updates.progress.borrow_mut().as_mut() {
                     progress.handle_aur_line(line);
@@ -324,9 +322,11 @@ impl Updates {
         self.run_forwarded(
             session,
             socket_and_token,
-            SHELL_COMMAND,
-            &line,
-            vec![("PACMAN_AUTH", HELPER.to_owned())],
+            LoggedCommand {
+                text: SHELL_COMMAND.to_owned(),
+                line,
+                environment: vec![("PACMAN_AUTH", HELPER.to_owned())],
+            },
             |_| {},
         );
     }
@@ -335,18 +335,18 @@ impl Updates {
         &self,
         session: &Rc<Session>,
         (socket, token): (String, Vec<u8>),
-        command_text: &str,
-        line: &[String],
-        mut environment: Vec<(&str, String)>,
+        mut command: LoggedCommand,
         on_line: impl Fn(&str) + 'static,
     ) {
         session.is_forwarding.set(true);
-        environment.push((proscenio_protocol::SOCKET_VARIABLE, socket));
-        environment.push((
+        command
+            .environment
+            .push((proscenio_protocol::SOCKET_VARIABLE, socket));
+        command.environment.push((
             proscenio_protocol::TOKEN_VARIABLE,
             proscenio_protocol::hex(&token),
         ));
-        let child_pid = self.run_logged(command_text, line, &environment, on_line, {
+        let child_pid = self.run_logged(&command, on_line, {
             let session = session.clone();
             move |status| {
                 if status != 0 {
@@ -382,17 +382,14 @@ impl Updates {
             self.end(if is_ok { 0 } else { FAILED_STATUS });
             return;
         }
-        let command = commands.remove(0);
-        let line: Vec<String> = ["bash", "-c", MERGED_OUTPUT, "bash"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain(command.iter().cloned())
-            .collect();
+        let line = commands.remove(0);
         let updates = self.clone();
         let child_pid = self.run_logged(
-            &command.join(" "),
-            &line,
-            &[],
+            &LoggedCommand {
+                text: line.join(" "),
+                line,
+                environment: Vec::new(),
+            },
             |_| {},
             move |status| {
                 updates.run_flatpak(commands, is_ok && status == 0);

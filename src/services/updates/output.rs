@@ -1,7 +1,9 @@
 use gtk4::glib;
 use proscenio_protocol::{Decoder, Error, Event, Stage};
 use std::cell::Cell;
-use std::process::ChildStdout;
+use std::io::{PipeReader, Read};
+use std::os::fd::AsRawFd;
+use std::process::{Child, Command};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -26,8 +28,15 @@ pub(super) fn decode_events(
     std::iter::from_fn(|| decoder.next_message()).collect()
 }
 
+pub(super) fn spawn_with_merged_output(mut command: Command) -> Option<(Child, PipeReader)> {
+    let (reader, writer) = std::io::pipe().ok()?;
+    command.stdout(writer.try_clone().ok()?).stderr(writer);
+    let child = command.spawn().ok()?;
+    Some((child, reader))
+}
+
 pub(super) fn watch_output(
-    stdout: ChildStdout,
+    reader: impl Read + AsRawFd + 'static,
     pid: glib::Pid,
     mut on_bytes: impl FnMut(Option<&[u8]>) + 'static,
     on_exit: impl FnOnce(i32) + 'static,
@@ -47,7 +56,7 @@ pub(super) fn watch_output(
         }
     };
     let last_output_time = Rc::new(Cell::new(Instant::now()));
-    readable::add_reader(stdout, {
+    readable::add_reader(reader, {
         let (conclude, is_closed) = (conclude.clone(), is_closed.clone());
         let last_output_time = last_output_time.clone();
         move |bytes| {
@@ -209,6 +218,20 @@ mod tests {
             "(for i in 1 2 3 4 5 6 7 8; do echo line; sleep 0.2; done) & exit 0",
         ]);
         assert_eq!(count_bytes_read_at_exit(&context, &mut child), Some(40));
+    }
+
+    #[test]
+    fn a_command_writes_its_output_and_its_errors_into_one_pipe() {
+        let (mut child, mut reader) = spawn_with_merged_output(crate::core::process::command(&[
+            "sh",
+            "-c",
+            "echo out; echo error >&2; echo end",
+        ]))
+        .unwrap();
+        let mut text = String::new();
+        reader.read_to_string(&mut text).unwrap();
+        child.wait().unwrap();
+        assert_eq!(text, "out\nerror\nend\n");
     }
 
     #[test]
