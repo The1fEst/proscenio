@@ -133,7 +133,7 @@ the image every monitor's lock screen shows; videos show the desktop wallpaper i
 | Control | Key, default |
 |---|---|
 | Wallpaper | `lock.wallpaperPath`, empty; the row shows the file's name, or "Same as desktop" |
-| Reset | empties `lock.wallpaperPath`; inactive while it is empty |
+| Reset | icon button beside the Wallpaper row, named by its tooltip; empties `lock.wallpaperPath`; inactive while it is empty |
 | Center clock | `lock.centerClock`, on |
 | Show "Locked" text | `lock.showLockedText`, on |
 | Use varying shapes for password characters | `lock.materialShapeChars`, on |

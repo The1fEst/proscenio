@@ -84,8 +84,10 @@ fn choose_wallpaper() {
 }
 
 fn add_wallpaper_row(page: &Page, parent: &gtk4::Box) {
+    let line = page.row(parent);
     let (choose_button, detail_label) =
-        page.link_row_with_button(parent, "wallpaper", &tr("Wallpaper"), "", choose_wallpaper);
+        page.action_row_with_button(&line, "wallpaper", &tr("Wallpaper"), "", choose_wallpaper);
+    choose_button.set_hexpand(true);
     page.track(WALLPAPER_PATH, Value::from(""), &choose_button);
     let missing_tools = tools::find_missing(&[&tools::KDIALOG]);
     if missing_tools.is_empty() {
@@ -100,10 +102,9 @@ fn add_wallpaper_row(page: &Page, parent: &gtk4::Box) {
             &tools::missing_message(&missing_tools, &tr("there is no file picker")),
         );
     }
-    let (reset_button, _) = page.icon_button("hide_image", false, &tr("Reset"), || {
+    let reset_button = page.square_icon_button(&line, "hide_image", &tr("Reset"), || {
         config::store_value(WALLPAPER_PATH, Value::from(""));
     });
-    parent.append(&reset_button);
     let update = move || {
         let path = config::value_str(WALLPAPER_PATH).unwrap_or_default();
         let name = Path::new(&path)

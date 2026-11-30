@@ -196,6 +196,53 @@ impl Page {
         subtitle: &str,
         action: impl Fn() + 'static,
     ) -> (RippleButton, gtk4::Label) {
+        self.build_link_row(parent, icon, title, subtitle, true, action)
+    }
+
+    pub fn action_row_with_button(
+        &self,
+        parent: &impl Parent,
+        icon: &str,
+        title: &str,
+        subtitle: &str,
+        action: impl Fn() + 'static,
+    ) -> (RippleButton, gtk4::Label) {
+        self.build_link_row(parent, icon, title, subtitle, false, action)
+    }
+
+    pub fn square_icon_button(
+        &self,
+        parent: &impl Parent,
+        icon: &str,
+        label: &str,
+        action: impl Fn() + 'static,
+    ) -> RippleButton {
+        let button = RippleButton::new(&self.theme);
+        button.set_radius(rounding::SMALL as f64);
+        button.set_look(Look {
+            background: |theme| theme.colors.col_layer2,
+            ..Look::default()
+        });
+        button.set_size_request(LINK_HEIGHT, LINK_HEIGHT);
+        let symbol = text::symbol(icon, pixel_size::LARGER as f64);
+        text::set_color(&symbol, "colOnSecondaryContainer");
+        button.set_content(&Centered::integral(&symbol), 0, 0);
+        button.update_property(&[gtk4::accessible::Property::Label(label)]);
+        button.connect_clicked(move |_| action());
+        self.tip(&button, label);
+        parent.add(&button);
+        button
+    }
+
+    fn build_link_row(
+        &self,
+        parent: &impl Parent,
+        icon: &str,
+        title: &str,
+        subtitle: &str,
+        has_chevron: bool,
+        action: impl Fn() + 'static,
+    ) -> (RippleButton, gtk4::Label) {
         let button = RippleButton::new(&self.theme);
         button.set_radius(rounding::SMALL as f64);
         button.set_look(Look {
@@ -224,9 +271,11 @@ impl Page {
         detail.set_visible(!subtitle.is_empty());
         lines.append(&Centered::filling_width(&detail));
         row.append(&lines);
-        let chevron = text::symbol("chevron_right", pixel_size::LARGER as f64);
-        text::set_color(&chevron, "colSubtext");
-        row.append(&strip_height(&Centered::integral(&chevron)));
+        if has_chevron {
+            let chevron = text::symbol("chevron_right", pixel_size::LARGER as f64);
+            text::set_color(&chevron, "colSubtext");
+            row.append(&strip_height(&Centered::integral(&chevron)));
+        }
         button.set_content(&row, LINK_PADDING, 0);
         button.connect_clicked(move |_| action());
         parent.add(&button);
