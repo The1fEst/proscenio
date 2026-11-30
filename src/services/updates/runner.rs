@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::process::{ChildStdin, Stdio};
 use std::rc::Rc;
 
+use super::dotfilesupdate::PackageBuild;
 use super::flatpak::build_update_commands;
 use super::manager::{aur_query, aur_upgrade, package_manager};
 use super::output::{
@@ -38,7 +39,8 @@ pub(super) struct LoggedCommand {
 pub(super) struct Session {
     stdin: RefCell<Option<ChildStdin>>,
     job: Job,
-    manager: &'static str,
+    pub manager: &'static str,
+    pub package_build: Option<PackageBuild>,
     socket_and_token: RefCell<Option<(String, Vec<u8>)>>,
     review: Review,
     aur_names: RefCell<Vec<String>>,
@@ -64,7 +66,7 @@ impl Session {
         send_request(&self.stdin, request);
     }
 
-    fn close(&self) {
+    pub(super) fn close(&self) {
         close_input(&self.stdin);
     }
 }
@@ -125,7 +127,12 @@ impl Updates {
         Some(child.id())
     }
 
-    pub(super) fn start_session(&self, job: Job, review: Review) -> bool {
+    pub(super) fn start_session(
+        &self,
+        job: Job,
+        review: Review,
+        package_build: Option<PackageBuild>,
+    ) -> bool {
         if review.is_flatpak_only() {
             self.progress.replace(Some(UpdateProgress::system(
                 0,
@@ -152,6 +159,7 @@ impl Updates {
             stdin: RefCell::new(Some(stdin)),
             job,
             manager,
+            package_build,
             socket_and_token: RefCell::new(None),
             review,
             aur_names: RefCell::new(Vec::new()),
@@ -184,7 +192,11 @@ impl Updates {
             } else {
                 code
             };
-            updates.run_flatpak_after(&session.review, status);
+            match &session.package_build {
+                Some(build) if status == 0 => updates.run_dotfiles_install(&build.registration),
+                Some(_) => updates.end(status),
+                None => updates.run_flatpak_after(&session.review, status),
+            }
         });
         true
     }
@@ -213,7 +225,7 @@ impl Updates {
                 match session.job {
                     Job::System => self.install_plan(session),
                     Job::Shell => self.start_build(session),
-                    Job::Dotfiles => session.close(),
+                    Job::Dotfiles => self.start_package_build(session),
                 }
             }
             Event::Stage(stage) => self.push_log(stage_text(stage)),
@@ -281,10 +293,6 @@ impl Updates {
     }
 
     fn start_aur(&self, session: &Rc<Session>) {
-        let Some(socket_and_token) = session.socket_and_token.borrow().clone() else {
-            session.close();
-            return;
-        };
         if let Some(progress) = self.progress.borrow_mut().as_mut() {
             progress.start_aur();
         }
@@ -294,7 +302,6 @@ impl Updates {
         let updates = self.clone();
         self.run_forwarded(
             session,
-            socket_and_token,
             LoggedCommand {
                 text: line.join(" "),
                 line: line.into_iter().map(str::to_owned).collect(),
@@ -306,14 +313,11 @@ impl Updates {
                     progress.handle_aur_line(line);
                 }
             },
+            |session| session.close(),
         );
     }
 
     fn start_build(&self, session: &Rc<Session>) {
-        let Some(socket_and_token) = session.socket_and_token.borrow().clone() else {
-            session.close();
-            return;
-        };
         let line: Vec<String> = [
             "bash".to_owned(),
             "-c".to_owned(),
@@ -328,7 +332,6 @@ impl Updates {
         .into();
         self.run_forwarded(
             session,
-            socket_and_token,
             LoggedCommand {
                 text: SHELL_COMMAND.to_owned(),
                 line,
@@ -336,16 +339,21 @@ impl Updates {
                 environment: vec![("PACMAN_AUTH", HELPER.to_owned())],
             },
             |_| {},
+            |session| session.close(),
         );
     }
 
-    fn run_forwarded(
+    pub(super) fn run_forwarded(
         &self,
         session: &Rc<Session>,
-        (socket, token): (String, Vec<u8>),
         mut command: LoggedCommand,
         on_line: impl Fn(&str) + 'static,
+        on_success: impl FnOnce(&Rc<Session>) + 'static,
     ) {
+        let Some((socket, token)) = session.socket_and_token.borrow().clone() else {
+            session.close();
+            return;
+        };
         session.is_forwarding.set(true);
         command
             .environment
@@ -357,15 +365,18 @@ impl Updates {
         let child_pid = self.run_logged(&command, on_line, {
             let session = session.clone();
             move |status| {
-                if status != 0 {
+                if status == 0 && session.is_ok.get() {
+                    on_success(&session);
+                } else {
                     session.is_ok.set(false);
+                    session.close();
                 }
-                session.close();
             }
         });
         match child_pid {
             Some(pid) => session.send(Request::Allow(pid)),
             None => {
+                self.push_log(&format!("Could not start {}", command.text));
                 session.is_ok.set(false);
                 session.close();
             }

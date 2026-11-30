@@ -248,7 +248,7 @@ update runs.
 |---|---|---|
 | System | **Packages**: how many packages can be upgraded, from the repositories, from AUR and, with Flatpak installed, from Flatpak; when part of the last check failed, the count it did find, if any, and **Could not check for updates** | `/usr/lib/proscenio/proscenio-packages plan ~/.cache/proscenio/pacman` lists the upgrade without a password; after the list is confirmed, `pkexec /usr/lib/proscenio/proscenio-packages session` upgrades the repositories through libalpm (see below); then, when AUR packages are pending, `paru -Sa` or `yay -Sa` with the names of the AUR packages listed, without questions, `--noconfirm` and no PKGBUILD review, with `proscenio-packages` in place of `sudo`; then, when Flatpak updates are pending, `flatpak update --noninteractive --assumeyes --user` and `flatpak update --noninteractive --assumeyes --system`, each only when its installation has an update, as the user (see below) |
 | Shell | **Commits**: how many commits `main` is ahead | after the commits are listed and confirmed, downloads `packaging/PKGBUILD` from `main` into `~/.cache/proscenio/package`, builds and installs it with `makepkg -Acfsi --noconfirm` in a root session of `proscenio-packages`, then restarts `proscenio.service` |
-| the registration's `name`, with the `settings_applications` icon | **Commits**: how many commits the upstream branch is ahead of the installed commit, **No upstream branch**, or **Could not check for updates** | after the commits are listed and confirmed, pulls and runs the registration's install command; see [Dotfiles](#dotfiles) |
+| the registration's `name`, with the `settings_applications` icon | **Commits**: how many commits the upstream branch is ahead of the installed commit, **No upstream branch**, or **Could not check for updates** | after the commits are listed and confirmed, pulls, builds and installs the registration's package when its version changed, and runs the registration's install command; see [Dotfiles](#dotfiles) |
 
 The **Hyprland plugin** section after Shell, or after the dotfiles' section when one is registered,
 holds the [title bars](title-bars.md#installing)
@@ -306,7 +306,8 @@ The Flatpak commands run once the session has ended, only when the packages succ
 which the shell's [polkit agent](polkit.md) answers. Their output follows the packages' in the log,
 and the progress bar ends with them. A command that fails does not keep the other from running.
 When only Flatpak updates are pending, no session opens and no `proscenio-packages` password is
-asked for.
+asked for. A dotfiles update opens the session only to install its package (see
+[Dotfiles](#dotfiles)).
 
 #### Dotfiles
 
@@ -323,7 +324,23 @@ in the **Update** section's log:
 1. `git -C <repository> pull --ff-only`, with a two-minute limit and the check's environment,
    which stops when local changes conflict with the incoming commits or the branch has diverged,
    with git's message in the log.
-2. The registration's `install` command in the repository, without a shell and without root.
+2. When the registration has a `package`: `makepkg --printsrcinfo` in that folder gives the
+   package's name, version and dependencies, the package's own lists in place of the base ones.
+   It and the `pacman` queries below run with a one-minute limit and `LC_ALL=C`. When
+   `pacman -Q <name>` reports the same `epoch:pkgver-pkgrel` (the epoch only when it is not 0),
+   the step ends there; when it fails for any reason but a package that is not installed, the
+   update ends. Otherwise, `pacman -T` lists the `depends` and `makedepends`, with those for the
+   machine's architecture such as `depends_x86_64`, that are not installed, and the password is
+   asked for once to open a root session of `proscenio-packages`. With `paru` or `yay`, the
+   missing dependencies come first, by name without their version constraint: `paru -S` or
+   `yay -S` with `--asdeps --needed`, the same
+   unattended options as an AUR upgrade and `proscenio-packages` in place of `sudo`. Without
+   either, only dependencies from the repositories can be installed, and the log says so. Then
+   `makepkg -Acfsi --nocheck --noconfirm` builds the package in its folder, with `BUILDDIR`,
+   `PKGDEST` and `SRCDEST` in `~/.cache/proscenio/dotfiles/` (`build`, `packages`, `sources`),
+   installs what it is missing and the package itself through the session, with
+   `proscenio-packages` as `PACMAN_AUTH`, and the session ends.
+3. The registration's `install` command in the repository, without a shell and without root.
 
 When the update ends, the shell reads the registration again, which the install command rewrote,
 and checks again.
@@ -350,7 +367,9 @@ install = ["./install.sh", "configs"]
 | `install` | The command that installs the configs: an array of strings whose first element is not empty; it runs in `repository` as the user, without a shell, and a program with a `/` in a relative path is taken relative to `repository` |
 
 A file that breaks any of these is ignored, with one line in the shell's journal naming the file
-and the reason. The check counts the commits from `commit` to the upstream of the branch checked
+and the reason. The `PKGBUILD` builds one package and has a static `pkgname`, `pkgver` and
+`pkgrel`, and no dependency starts with `-`; an update whose `PKGBUILD` breaks this ends with the
+reason in its log. The check counts the commits from `commit` to the upstream of the branch checked
 out in `repository`, so the install command writes the commit it installed, and the shell sees the
 update as done once it has. The other keys are not read.
 

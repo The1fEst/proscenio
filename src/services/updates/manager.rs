@@ -27,7 +27,23 @@ pub fn install_command<'a>(packages: &[&'a str]) -> Option<Vec<&'a str>> {
 }
 
 pub(super) fn aur_upgrade<'a>(manager: &'a str, packages: &[&'a str]) -> Vec<&'a str> {
-    let mut command: Vec<&str> = unattended_command(manager, "-Sa", &[])
+    let mut command = replace_sudo(unattended_command(manager, "-Sa", &[]));
+    command.extend_from_slice(packages);
+    command
+}
+
+pub(super) fn build_dependency_install<'a>(
+    manager: &'a str,
+    packages: &[&'a str],
+) -> Option<Vec<&'a str>> {
+    aur_query(manager)?;
+    let mut command = replace_sudo(unattended_command(manager, "-S", &["--asdeps", "--needed"]));
+    command.extend_from_slice(packages);
+    Some(command)
+}
+
+fn replace_sudo(command: Vec<&str>) -> Vec<&str> {
+    command
         .into_iter()
         .map(|argument| {
             if argument == "pkexec" {
@@ -36,9 +52,7 @@ pub(super) fn aur_upgrade<'a>(manager: &'a str, packages: &[&'a str]) -> Vec<&'a
                 argument
             }
         })
-        .collect();
-    command.extend_from_slice(packages);
-    command
+        .collect()
 }
 
 fn unattended_command<'a>(
@@ -94,6 +108,18 @@ mod tests {
             assert_eq!(command[command.len() - 2..], ["zen-browser-bin", "foo-git"]);
         }
         assert!(!aur_upgrade("paru", &["pkexec"]).ends_with(&[HELPER]));
+    }
+
+    #[test]
+    fn missing_dependencies_are_installed_by_the_aur_helpers_with_the_helper_in_place_of_sudo() {
+        for manager in ["paru", "yay"] {
+            let command = build_dependency_install(manager, &["foo-bin", "bar>=2"]).unwrap();
+            let mut expected = aur_upgrade(manager, &[]);
+            expected[1] = "-S";
+            expected.extend(["--asdeps", "--needed", "foo-bin", "bar>=2"]);
+            assert_eq!(command, expected, "{manager}");
+        }
+        assert_eq!(build_dependency_install("pacman", &["foo-bin"]), None);
     }
 
     #[test]
