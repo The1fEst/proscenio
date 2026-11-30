@@ -153,6 +153,96 @@ fn box_line(
     }
 }
 
+pub async fn decode_shared_cover(
+    path: PathBuf,
+    screens: Vec<(i32, i32)>,
+    sigma: Option<f64>,
+) -> Option<(gdk::Texture, (i32, i32))> {
+    gio::spawn_blocking(move || {
+        if screens.is_empty() {
+            return None;
+        }
+        let (_, width, height) = Pixbuf::file_info(&path)?;
+        let is_vector = path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
+        let size = if is_vector {
+            let scale = compute_screen_scale((width, height), &screens);
+            (
+                ((width as f64 * scale).round() as i32).max(1),
+                ((height as f64 * scale).round() as i32).max(1),
+            )
+        } else {
+            compute_cover_size((width, height), &screens)
+        };
+        let visible_size = compute_visible_size(size, &screens);
+        let sigma = sigma.map(|sigma| sigma / compute_screen_scale(visible_size, &screens));
+        let shrink_factor = sigma.map_or(1.0, |sigma| {
+            (sigma / BLUR_PIXELS_PER_SIGMA)
+                .floor()
+                .clamp(1.0, BLUR_MAX_SHRINK)
+        });
+        let shrink_size = |(width, height): (i32, i32)| {
+            (
+                ((width as f64 / shrink_factor).round() as i32).max(1),
+                ((height as f64 / shrink_factor).round() as i32).max(1),
+            )
+        };
+        let (decode_width, decode_height) = shrink_size(size);
+        let pixbuf = Pixbuf::from_file_at_scale(&path, decode_width, decode_height, false).ok()?;
+        let crop = cover(&pixbuf, shrink_size(visible_size))?;
+        drop(pixbuf);
+        let (width, height, stride, alpha, bytes) = pixels(&crop);
+        let Some(sigma) = sigma else {
+            return Some(((width, height, stride, alpha, bytes), visible_size));
+        };
+        let mut data = bytes.to_vec();
+        drop(bytes);
+        drop(crop);
+        gaussian_blur(
+            &mut data,
+            (width as usize, height as usize),
+            stride,
+            if alpha { 4 } else { 3 },
+            sigma / shrink_factor,
+        );
+        let blurred = (width, height, stride, alpha, glib::Bytes::from_owned(data));
+        Some((blurred, visible_size))
+    })
+    .await
+    .ok()
+    .flatten()
+    .map(|(pixels, visible_size)| (upload(pixels), visible_size))
+}
+
+fn compute_visible_size((width, height): (i32, i32), screens: &[(i32, i32)]) -> (i32, i32) {
+    screens
+        .iter()
+        .map(|&(screen_width, screen_height)| {
+            let scale =
+                (screen_width as f64 / width as f64).max(screen_height as f64 / height as f64);
+            (
+                ((screen_width as f64 / scale).round() as i32).clamp(1, width),
+                ((screen_height as f64 / scale).round() as i32).clamp(1, height),
+            )
+        })
+        .fold(
+            (1, 1),
+            |(max_width, max_height), (visible_width, visible_height)| {
+                (max_width.max(visible_width), max_height.max(visible_height))
+            },
+        )
+}
+
+fn compute_screen_scale((width, height): (i32, i32), screens: &[(i32, i32)]) -> f64 {
+    screens
+        .iter()
+        .map(|&(screen_width, screen_height)| {
+            (screen_width as f64 / width as f64).max(screen_height as f64 / height as f64)
+        })
+        .fold(f64::MIN_POSITIVE, f64::max)
+}
+
 pub async fn cover_texture(path: PathBuf, size: (i32, i32)) -> Option<gdk::Texture> {
     let pixels = gio::spawn_blocking(move || {
         let pixbuf = Pixbuf::from_file(&path).ok()?;
@@ -234,6 +324,40 @@ mod tests {
         assert_eq!(compute_cover_size((6600, 3600), &sizes), (420, 229));
         assert_eq!(compute_cover_size((300, 3000), &sizes), (300, 3000));
         assert_eq!(compute_cover_size((3000, 300), &sizes), (1400, 140));
+    }
+
+    #[test]
+    fn a_shared_cover_keeps_only_what_some_screen_shows() {
+        let cases = [
+            ((2560, 1440), vec![(2560, 1440)], (2560, 1440)),
+            ((2560, 5120), vec![(2560, 1440)], (2560, 1440)),
+            ((2880, 1440), vec![(1920, 1080), (2560, 1440)], (2560, 1440)),
+            ((3000, 2000), vec![(2560, 1440), (1440, 2560)], (3000, 2000)),
+            ((1280, 720), vec![(2560, 1440)], (1280, 720)),
+        ];
+        for (size, screens, visible_size) in cases {
+            assert_eq!(
+                compute_visible_size(size, &screens),
+                visible_size,
+                "{size:?} {screens:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shared_cover_blurs_for_the_screen_that_enlarges_it_most() {
+        let cases = [
+            ((2560, 1440), vec![(2560, 1440)], 1.0),
+            ((1280, 720), vec![(2560, 1440)], 2.0),
+            ((2560, 1440), vec![(1920, 1080), (2560, 1440)], 1.0),
+        ];
+        for (visible_size, screens, screen_scale) in cases {
+            assert_eq!(
+                compute_screen_scale(visible_size, &screens),
+                screen_scale,
+                "{visible_size:?} {screens:?}"
+            );
+        }
     }
 
     #[test]

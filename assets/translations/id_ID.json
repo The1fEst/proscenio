@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Tidak dapat memasang plugin Hyprland",
   "Show on": "Tampilkan pada",
   "Floating windows": "Jendela mengambang",
-  "All windows": "Semua jendela"
+  "All windows": "Semua jendela",
+  "Same as desktop": "Sama dengan desktop",
+  "Shown on the lock screen of every monitor": "Ditampilkan di layar kunci setiap monitor"
 }

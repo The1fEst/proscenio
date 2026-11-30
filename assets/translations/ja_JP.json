@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Hyprland プラグインをインストールできませんでした",
   "Show on": "表示する対象",
   "Floating windows": "フローティングウィンドウ",
-  "All windows": "すべてのウィンドウ"
+  "All windows": "すべてのウィンドウ",
+  "Same as desktop": "デスクトップと同じ",
+  "Shown on the lock screen of every monitor": "すべてのモニターのロック画面に表示されます"
 }

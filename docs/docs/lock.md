@@ -78,12 +78,13 @@ shows through:
 
 - The background color (`colLayer0Base`) fills the surface, and shows wherever the wallpaper
   does not cover the screen.
-- Over it, the wallpaper the monitor's [background](background.md) has loaded, at the same place
-  on the screen. With `lock.blur.enable` on (the default), the lock screen shows the background's
-  copy of it blurred by `lock.blur.radius` (100), under `colLayer0` at 30 % of its opacity, and
-  zooms it in by `lock.blur.extraZoom` (110 %) over 400 ms. Until the blurred copy is ready, and
-  always with a radius of 0, it shows the sharp wallpaper that way. With the blur off, it shows the
-  sharp wallpaper as the desktop does.
+- Over it, the [lock screen wallpaper](#a-lock-screen-wallpaper) when one is set, or the wallpaper
+  the monitor's [background](background.md) has loaded, at the same place on the screen. With
+  `lock.blur.enable` on (the default), the lock screen shows a copy blurred by `lock.blur.radius`
+  (100): the lock screen wallpaper's own, or the background's. It lies under `colLayer0` at 30 % of
+  its opacity and zooms in by `lock.blur.extraZoom` (110 %) over 400 ms. Until the blurred copy is
+  ready, and always with a radius of 0, the sharp wallpaper shows that way. With the blur off, the
+  sharp wallpaper shows as on the desktop.
 - Its own copy of the background's clock, in the locked style
   (`background.widgets.clock.styleLocked`): at the center of the screen with `lock.centerClock`,
   otherwise at the clock's own place (its `x` and `y`, or the desktop clock's random spot) without
@@ -91,10 +92,29 @@ shows through:
 
 A monitor with a video wallpaper, no wallpaper, the work safety veil, or a wallpaper that has not
 loaded yet shows the background color with the clock. A shell started with `--no-background` shows
-the background color only. A monitor connected while the screen is locked gets a lock surface of
-its own; one added after the lock was confirmed starts at its final zoom, as does a replacement
-surface. The bar, the dock, the notification popups and the on-screen keyboard hide, and the
-session screen closes. Keyring prompts wait until the screen unlocks.
+no clock, and no wallpaper unless a lock screen wallpaper is set. A monitor connected while the
+screen is locked gets a lock surface of its own; one added after the lock was confirmed starts at
+its final zoom, as does a replacement surface. The bar, the dock, the notification popups and the
+on-screen keyboard hide, and the session screen closes. Keyring prompts wait until the screen
+unlocks.
+
+### A lock screen wallpaper
+
+`lock.wallpaperPath` names an image that every monitor's lock screen shows instead of the desktop
+wallpaper; empty, the default, keeps the desktop wallpaper of each monitor. The image covers each
+screen, centered, and takes the same blur, wash and zoom. Videos are not supported: with a video
+file, or a file that cannot be read, the lock screen shows the desktop wallpaper. The work safety
+check also looks at this path.
+
+proscenio decodes the image once, when the key is set, and again only when the key, the file's
+modification time, the blur settings or the monitors' sizes change, or after a failed read; it
+checks these at each lock and on changes of the settings, and does not decode at each lock. It
+decodes the image at the size that covers the largest monitor, never above the image's own size
+except for an SVG, and keeps only the part that some monitor shows. With the blur on it keeps only
+the blurred copy, decoded at a reduced size like the background's, and blurred so that it matches
+`lock.blur.radius` on the monitor that enlarges it most. Clearing the key drops the image. Until a
+newly set image has loaded, the lock screen shows the background color there; while the same file is
+decoded again, it keeps showing the previous copy.
 
 Keep Hyprland's `misc.session_lock_xray` off, its default: only then does Hyprland draw no
 workspaces under the lock. Until a monitor's lock surface has drawn its first frame, Hyprland then
@@ -191,6 +211,7 @@ automatic lock timeout and **Lock before sleep**, which edit `hypridle.conf`.
 | `lock.launchOnStartup` | `false` | Launch on startup |
 | `lock.security.requirePasswordToPower` | `false` | Require password to power off/restart |
 | `lock.security.unlockKeyring` | `true` | Also unlock keyring |
+| `lock.wallpaperPath` | empty | Wallpaper (empty: Same as desktop) |
 | `lock.centerClock` | `true` | Center clock |
 | `lock.showLockedText` | `true` | Show "Locked" text |
 | `lock.materialShapeChars` | `true` | Use varying shapes for password characters |

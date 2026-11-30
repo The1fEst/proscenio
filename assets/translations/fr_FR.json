@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Impossible d’installer le plugin Hyprland",
   "Show on": "Afficher sur",
   "Floating windows": "Fenêtres flottantes",
-  "All windows": "Toutes les fenêtres"
+  "All windows": "Toutes les fenêtres",
+  "Same as desktop": "Comme sur le bureau",
+  "Shown on the lock screen of every monitor": "Affiché sur l'écran de verrouillage de chaque moniteur"
 }

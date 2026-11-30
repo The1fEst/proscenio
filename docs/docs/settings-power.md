@@ -126,8 +126,14 @@ keyring as it is.
 
 **Style: general**
 
+**Wallpaper** opens the file picker (`kdialog`, inactive without it) on the Pictures folder to pick
+the image every monitor's lock screen shows; videos show the desktop wallpaper instead. See
+[A lock screen wallpaper](lock.md#a-lock-screen-wallpaper).
+
 | Control | Key, default |
 |---|---|
+| Wallpaper | `lock.wallpaperPath`, empty; the row shows the file's name, or "Same as desktop" |
+| Reset | empties `lock.wallpaperPath`; inactive while it is empty |
 | Center clock | `lock.centerClock`, on |
 | Show "Locked" text | `lock.showLockedText`, on |
 | Use varying shapes for password characters | `lock.materialShapeChars`, on |

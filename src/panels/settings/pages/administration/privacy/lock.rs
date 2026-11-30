@@ -1,15 +1,22 @@
+use gtk4::glib;
+use gtk4::prelude::*;
+use serde_json::Value;
+use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 
 use crate::core::i18n::{tr, trf};
-use crate::core::{config, shell, tools};
+use crate::core::{config, process, shell, tools};
 use crate::panels::settings::content::{Context, Page};
 use crate::panels::settings::pages::desktop::power::{
     IdleTimeout, check_hypridle_available, general_switch, idle_timeout_row,
 };
 use crate::platform::hyprland::hypridle::locks;
+use crate::services::files::wallpapers::EXTENSIONS;
 use crate::services::hyprland::idleoptions::IdleOptions;
 
 const BLUR: &str = "/lock/blur/enable";
+const WALLPAPER_PATH: &str = "/lock/wallpaperPath";
 const BEFORE_SLEEP: &str = "before_sleep_cmd";
 const LOCK_COMMAND: &str = "loginctl lock-session";
 const SHELL_SYNTAX: &str = "'\"`\\(){}#\n";
@@ -39,6 +46,76 @@ fn before_sleep_command(current: Option<&str>, locks_before_sleep: bool) -> Opti
         })
         .collect();
     (!sequences.is_empty()).then(|| sequences.join("; "))
+}
+
+thread_local! {
+    static IS_CHOOSING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn choose_wallpaper() {
+    if IS_CHOOSING.replace(true) {
+        return;
+    }
+    glib::spawn_future_local(async move {
+        let folder =
+            glib::user_special_dir(glib::UserDirectory::Pictures).unwrap_or_else(glib::home_dir);
+        let patterns: Vec<String> = EXTENSIONS
+            .iter()
+            .flat_map(|extension| [extension.to_string(), extension.to_uppercase()])
+            .map(|extension| format!("*.{extension}"))
+            .collect();
+        let picker = process::command(&[
+            "kdialog",
+            "--getopenfilename",
+            &folder.to_string_lossy(),
+            &format!("{}|{}", patterns.join(" "), tr("Pictures")),
+            "--title",
+            &tr("Choose wallpaper"),
+        ]);
+        let file = process::capture_text(picker)
+            .await
+            .map(|file| file.trim().to_owned())
+            .filter(|file| !file.is_empty());
+        IS_CHOOSING.set(false);
+        if let Some(file) = file {
+            config::store_value(WALLPAPER_PATH, Value::from(file));
+        }
+    });
+}
+
+fn add_wallpaper_row(page: &Page, parent: &gtk4::Box) {
+    let (choose_button, detail_label) =
+        page.link_row_with_button(parent, "wallpaper", &tr("Wallpaper"), "", choose_wallpaper);
+    page.track(WALLPAPER_PATH, Value::from(""), &choose_button);
+    let missing_tools = tools::find_missing(&[&tools::KDIALOG]);
+    if missing_tools.is_empty() {
+        page.tip(
+            &choose_button,
+            &tr("Shown on the lock screen of every monitor"),
+        );
+    } else {
+        choose_button.set_sensitive(false);
+        page.tip(
+            &choose_button,
+            &tools::missing_message(&missing_tools, &tr("there is no file picker")),
+        );
+    }
+    let (reset_button, _) = page.icon_button("hide_image", false, &tr("Reset"), || {
+        config::store_value(WALLPAPER_PATH, Value::from(""));
+    });
+    parent.append(&reset_button);
+    let update = move || {
+        let path = config::value_str(WALLPAPER_PATH).unwrap_or_default();
+        let name = Path::new(&path)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| tr("Same as desktop"));
+        detail_label.set_text(&name);
+        detail_label.set_visible(true);
+        reset_button.set_sensitive(!path.is_empty());
+    };
+    update();
+    page.watch(WALLPAPER_PATH, update);
 }
 
 pub fn build(context: &Context) -> Rc<Page> {
@@ -135,6 +212,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
 
     let general_section = page.subsection(&main_section, &tr("Style: general"), "");
+    add_wallpaper_row(&page, &general_section);
     page.config_switch(
         &general_section,
         "center_focus_weak",

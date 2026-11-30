@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Hyprland eklentisi kurulamadı",
   "Show on": "Gösterildiği yer",
   "Floating windows": "Yüzen pencereler",
-  "All windows": "Tüm pencereler"
+  "All windows": "Tüm pencereler",
+  "Same as desktop": "Masaüstüyle aynı",
+  "Shown on the lock screen of every monitor": "Her monitörün kilit ekranında gösterilir"
 }

@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Не удалось установить плагин Hyprland",
   "Show on": "Окна с заголовком",
   "Floating windows": "Плавающие окна",
-  "All windows": "Все окна"
+  "All windows": "Все окна",
+  "Same as desktop": "Как на рабочем столе",
+  "Shown on the lock screen of every monitor": "Показываются на экране блокировки каждого монитора"
 }

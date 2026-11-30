@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "无法安装 Hyprland 插件",
   "Show on": "显示于",
   "Floating windows": "浮动窗口",
-  "All windows": "所有窗口"
+  "All windows": "所有窗口",
+  "Same as desktop": "与桌面相同",
+  "Shown on the lock screen of every monitor": "显示在每个显示器的锁屏上"
 }

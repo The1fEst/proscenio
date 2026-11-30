@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Không thể cài đặt plugin Hyprland",
   "Show on": "Hiện trên",
   "Floating windows": "Cửa sổ nổi",
-  "All windows": "Mọi cửa sổ"
+  "All windows": "Mọi cửa sổ",
+  "Same as desktop": "Giống màn hình chính",
+  "Shown on the lock screen of every monitor": "Hiển thị trên màn hình khóa của mọi màn hình"
 }

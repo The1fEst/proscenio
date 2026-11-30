@@ -1,6 +1,7 @@
 mod keyring;
 mod scene;
 mod surfaces;
+mod wallpaper;
 
 use gtk4::gdk;
 use gtk4::gio;
@@ -24,6 +25,7 @@ use crate::services::Services;
 use crate::ui::theme::SharedTheme;
 use keyring::unlock_keyring;
 use surfaces::Surface;
+use wallpaper::LockWallpaper;
 
 const PAM_SERVICE: &str = "login";
 const CLEAR_AFTER: Duration = Duration::from_secs(10);
@@ -117,6 +119,7 @@ pub struct Lock {
     services: Rc<Services>,
     instance: RefCell<Option<Rc<SessionLock>>>,
     context: Rc<Context>,
+    wallpaper: Rc<LockWallpaper>,
     surfaces: RefCell<Vec<Rc<Surface>>>,
     retired_surfaces: RefCell<Vec<Rc<Surface>>>,
     replacement_counts: RefCell<HashMap<String, u32>>,
@@ -181,6 +184,7 @@ impl Lock {
             services: services.clone(),
             instance: RefCell::new(None),
             context: Rc::new(Context::default()),
+            wallpaper: LockWallpaper::new(&services.net),
             surfaces: RefCell::new(Vec::new()),
             retired_surfaces: RefCell::new(Vec::new()),
             replacement_counts: RefCell::new(HashMap::new()),
@@ -425,6 +429,7 @@ impl Lock {
         }
         self.context.pam_message.replace(None);
         self.context.reset();
+        self.wallpaper.reload();
         let instance = Rc::new(SessionLock::new());
         instance.connect_monitor({
             let lock = Rc::downgrade(self);

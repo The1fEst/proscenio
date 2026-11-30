@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Could not install the Hyprland plugin",
   "Show on": "Show on",
   "Floating windows": "Floating windows",
-  "All windows": "All windows"
+  "All windows": "All windows",
+  "Same as desktop": "Same as desktop",
+  "Shown on the lock screen of every monitor": "Shown on the lock screen of every monitor"
 }

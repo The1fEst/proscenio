@@ -368,13 +368,11 @@ impl Background {
 
     fn check_safety(self: &Rc<Self>) {
         let config = config::current();
-        let wallpaper = config.wallpaper_for(&self.monitor).to_lowercase();
-        let network = self.net.name.borrow().to_lowercase();
-        let is_video = VIDEOS.iter().any(|suffix| wallpaper.ends_with(suffix));
-        let is_safety_enforced = config.safety_wallpaper
-            && !is_video
-            && contains_any(&wallpaper, &config.safety_files)
-            && contains_any(&network, &config.safety_networks);
+        let is_safety_enforced = is_safety_required(
+            &config,
+            config.wallpaper_for(&self.monitor),
+            &self.net.name.borrow(),
+        );
         if self.is_safety_enforced.replace(is_safety_enforced) != is_safety_enforced {
             self.follow_margins();
             self.paint.queue_draw();
@@ -385,7 +383,7 @@ impl Background {
 
     fn reload(self: &Rc<Self>) {
         let wallpaper = config::current().wallpaper_for(&self.monitor).to_owned();
-        let is_video = VIDEOS.iter().any(|suffix| wallpaper.ends_with(suffix));
+        let is_video = is_video(&wallpaper);
         if self.source.replace(wallpaper.clone()) == wallpaper && self.image.borrow().is_some() {
             return;
         }
@@ -455,22 +453,19 @@ impl Background {
         else {
             return;
         };
-        let radius = config::value_f64("/lock/blur/radius", LOCK_BLUR_RADIUS);
-        if !config::value_bool("/lock/blur/enable", true) || radius <= 0.0 {
+        let Some(sigma) = read_blur_sigma() else {
             return;
-        }
+        };
         let background = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let path = PathBuf::from(&wallpaper);
-            let sigma = gsk_blur(radius) / 2.0;
             let Some(texture) = crate::ui::image::blurred_texture(path, size, sigma).await else {
                 return;
             };
             let Some(background) = background.upgrade() else {
                 return;
             };
-            let current = config::value_f64("/lock/blur/radius", LOCK_BLUR_RADIUS);
-            if *background.source.borrow() != wallpaper || current != radius {
+            if *background.source.borrow() != wallpaper || read_blur_sigma() != Some(sigma) {
                 return;
             }
             background.blur_texture.replace(Some(texture));
@@ -584,8 +579,28 @@ impl Background {
     }
 }
 
+pub fn read_blur_sigma() -> Option<f64> {
+    let radius = config::value_f64("/lock/blur/radius", LOCK_BLUR_RADIUS);
+    if !config::value_bool("/lock/blur/enable", true) || radius <= 0.0 {
+        return None;
+    }
+    Some(gsk_blur(radius) / 2.0)
+}
+
 fn gsk_blur(radius: f64) -> f64 {
     3.0 * (radius + 1.0) / 3.3333
+}
+
+pub fn is_video(path: &str) -> bool {
+    VIDEOS.iter().any(|suffix| path.ends_with(suffix))
+}
+
+pub fn is_safety_required(config: &Config, wallpaper: &str, network: &str) -> bool {
+    let wallpaper = wallpaper.to_lowercase();
+    config.safety_wallpaper
+        && !is_video(&wallpaper)
+        && contains_any(&wallpaper, &config.safety_files)
+        && contains_any(&network.to_lowercase(), &config.safety_networks)
 }
 
 fn contains_any(text: &str, keywords: &[String]) -> bool {

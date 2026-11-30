@@ -5,6 +5,7 @@ use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use super::wallpaper::{LockWallpaper, compute_cover_bounds};
 use crate::core::config;
 use crate::core::listeners::Subscription;
 use crate::panels::background::{self, clock::Clock};
@@ -16,6 +17,12 @@ const ZOOM: f64 = 1.1;
 const ZOOM_MILLIS: f64 = 400.0;
 const WASH: f32 = 0.3;
 
+struct Layer {
+    sharp_texture: Option<gdk::Texture>,
+    blur_texture: Option<gdk::Texture>,
+    bounds: graphene::Rect,
+}
+
 pub(super) struct Scene {
     pub(super) root: gtk4::Overlay,
     paint: Paint,
@@ -23,18 +30,22 @@ pub(super) struct Scene {
     zoom: Rc<Motion>,
     is_blur_enabled: Cell<bool>,
     connector: String,
+    monitor: gdk::Monitor,
+    wallpaper: Rc<LockWallpaper>,
     theme: SharedTheme,
-    subscription: RefCell<Option<Subscription>>,
+    subscriptions: RefCell<Vec<Subscription>>,
 }
 
 impl Scene {
     pub(super) fn new(
         theme: &SharedTheme,
         monitor: &gdk::Monitor,
+        wallpaper: &Rc<LockWallpaper>,
         should_animate: bool,
     ) -> Rc<Self> {
         let area = monitor.geometry();
-        let clock = Clock::new(theme, (area.width() as f64, area.height() as f64));
+        let screen = (area.width() as f64, area.height() as f64);
+        let clock = Clock::new(theme, screen);
         clock.set_locked(true);
         clock.root.set_can_target(false);
         let paint = Paint::new(|_, _, _| {});
@@ -48,8 +59,10 @@ impl Scene {
             clock: clock.clone(),
             is_blur_enabled: Cell::new(true),
             connector: crate::connector(monitor),
+            monitor: monitor.clone(),
+            wallpaper: wallpaper.clone(),
             theme: theme.clone(),
-            subscription: RefCell::new(None),
+            subscriptions: RefCell::new(Vec::new()),
         });
 
         root.connect_get_child_position({
@@ -89,7 +102,7 @@ impl Scene {
                 }
             }
         });
-        let subscription = background::subscribe_backdrops({
+        let backdrop_subscription = background::subscribe_backdrops({
             let scene = Rc::downgrade(&scene);
             move |connector| {
                 if let Some(scene) = scene.upgrade().filter(|scene| scene.connector == connector) {
@@ -97,7 +110,17 @@ impl Scene {
                 }
             }
         });
-        scene.subscription.replace(Some(subscription));
+        let wallpaper_subscription = wallpaper.subscribe({
+            let scene = Rc::downgrade(&scene);
+            move || {
+                if let Some(scene) = scene.upgrade() {
+                    scene.follow_backdrop();
+                }
+            }
+        });
+        scene
+            .subscriptions
+            .replace(vec![backdrop_subscription, wallpaper_subscription]);
         if !should_animate {
             scene.zoom.jump(read_blur().1);
         }
@@ -112,9 +135,14 @@ impl Scene {
     fn follow_backdrop(&self) {
         let backdrop = background::backdrop(&self.connector);
         self.clock.root.set_visible(backdrop.is_some());
-        let is_safety_enforced = backdrop
-            .as_ref()
-            .is_some_and(|backdrop| backdrop.is_safety_enforced);
+        let is_safety_enforced =
+            if self.wallpaper.picture().is_some() || self.wallpaper.is_pending() {
+                self.wallpaper.is_safety_enforced()
+            } else {
+                backdrop
+                    .as_ref()
+                    .is_some_and(|backdrop| backdrop.is_safety_enforced)
+            };
         self.clock.set_safety_enforced(is_safety_enforced);
         self.root.queue_allocate();
         let (is_blur_enabled, zoom) = read_blur();
@@ -123,13 +151,33 @@ impl Scene {
         self.paint.queue_draw();
     }
 
-    fn draw(&self, snapshot: &gtk4::Snapshot) {
-        let Some(backdrop) = background::backdrop(&self.connector) else {
-            return;
-        };
-        let Some(texture) = backdrop.texture.filter(|_| !backdrop.is_safety_enforced) else {
-            return;
-        };
+    fn read_layer(&self) -> Option<Layer> {
+        if let Some(picture) = self.wallpaper.picture() {
+            if self.wallpaper.is_safety_enforced()
+                || picture.is_blurred && !self.is_blur_enabled.get()
+            {
+                return None;
+            }
+            let area = self.monitor.geometry();
+            let screen = (area.width() as f64, area.height() as f64);
+            let (x, y, width, height) = compute_cover_bounds(picture.size, screen);
+            let texture = Some(picture.texture);
+            let (sharp_texture, blur_texture) = if picture.is_blurred {
+                (None, texture)
+            } else {
+                (texture, None)
+            };
+            return Some(Layer {
+                sharp_texture,
+                blur_texture,
+                bounds: graphene::Rect::new(x as f32, y as f32, width as f32, height as f32),
+            });
+        }
+        if self.wallpaper.is_pending() {
+            return None;
+        }
+        let backdrop = background::backdrop(&self.connector)?;
+        let texture = backdrop.texture.filter(|_| !backdrop.is_safety_enforced)?;
         let (x, y) = backdrop.origin;
         let bounds = graphene::Rect::new(
             x as f32,
@@ -137,10 +185,34 @@ impl Scene {
             texture.width() as f32,
             texture.height() as f32,
         );
+        Some(Layer {
+            sharp_texture: Some(texture),
+            blur_texture: backdrop.blur_texture,
+            bounds,
+        })
+    }
+
+    fn draw(&self, snapshot: &gtk4::Snapshot) {
+        let Some(layer) = self.read_layer() else {
+            return;
+        };
+        let bounds = layer.bounds;
         if !self.is_blur_enabled.get() {
-            snapshot.append_scaled_texture(&texture, gsk::ScalingFilter::Nearest, &bounds);
+            if let Some(texture) = layer.sharp_texture {
+                let is_unscaled = texture.width() as f32 == bounds.width()
+                    && texture.height() as f32 == bounds.height();
+                let filter = if is_unscaled {
+                    gsk::ScalingFilter::Nearest
+                } else {
+                    gsk::ScalingFilter::Linear
+                };
+                snapshot.append_scaled_texture(&texture, filter, &bounds);
+            }
             return;
         }
+        let Some(texture) = layer.blur_texture.or(layer.sharp_texture) else {
+            return;
+        };
         let center = graphene::Point::new(
             bounds.x() + bounds.width() / 2.0,
             bounds.y() + bounds.height() / 2.0,
@@ -150,7 +222,6 @@ impl Scene {
         snapshot.translate(&center);
         snapshot.scale(scale, scale);
         snapshot.translate(&graphene::Point::new(-center.x(), -center.y()));
-        let texture = backdrop.blur_texture.unwrap_or(texture);
         snapshot.append_scaled_texture(&texture, gsk::ScalingFilter::Linear, &bounds);
         let mut wash = self.theme.borrow().colors.col_layer0;
         wash.set_alpha(wash.alpha() * WASH);

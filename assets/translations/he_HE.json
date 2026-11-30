@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "לא ניתן להתקין את תוסף Hyprland",
   "Show on": "להציג על",
   "Floating windows": "חלונות צפים",
-  "All windows": "כל החלונות"
+  "All windows": "כל החלונות",
+  "Same as desktop": "כמו בשולחן העבודה",
+  "Shown on the lock screen of every monitor": "מוצגת במסך הנעילה של כל צג"
 }

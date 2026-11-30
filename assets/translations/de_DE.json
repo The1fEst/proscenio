@@ -1658,5 +1658,7 @@
   "Could not install the Hyprland plugin": "Das Hyprland-Plugin konnte nicht installiert werden",
   "Show on": "Fenster mit Titelleiste",
   "Floating windows": "Schwebende Fenster",
-  "All windows": "Alle Fenster"
+  "All windows": "Alle Fenster",
+  "Same as desktop": "Wie auf dem Desktop",
+  "Shown on the lock screen of every monitor": "Wird auf dem Sperrbildschirm jedes Monitors angezeigt"
 }
