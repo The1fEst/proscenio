@@ -152,7 +152,17 @@ clicking or pressing a key gives the field the keyboard.
 Enter or the confirm button checks the password with PAM's `login` service, on a thread of its own so
 the screen stays responsive.
 
-- Right: the lock lifts.
+- Right: the lock screen turns into the monitor's desktop background over 400 ms, then the lock
+  lifts. The zoom, blur and wash go away, the lock screen wallpaper, when set, fades into the
+  desktop wallpaper at the place the background shows it, and the clock and the groups along the
+  bottom fade out, so the last frame of the lock shows the background's wallpaper; the windows and
+  the desktop widgets appear when the lock lifts. A monitor without a desktop wallpaper fades to the
+  lock screen's background color, which can differ from what the desktop shows there, and one with
+  the work safety veil to the veil. The field and the power buttons do nothing meanwhile, and a
+  monitor that gets a lock surface during the fade starts at its end. If a lock surface draws no
+  frames, the lock lifts after one second at the latest. A lock request or a coming sleep during the
+  fade keeps the screen locked and puts the lock screen back. A fingerprint unlocks the same way; a
+  lock lifted by another program or by Hyprland ends at once.
 - Wrong: the field empties and shakes. Error and informational messages PAM sent during the check
   show above the field in the error color, one per line, and the field reads "Enter password";
   `pam_faillock`, for example, says that the account is locked and for how many minutes. Without a

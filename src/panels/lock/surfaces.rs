@@ -258,6 +258,7 @@ pub(super) struct Surface {
     pub(super) window: gtk4::Window,
     pub(super) monitor: gdk::Monitor,
     pub(super) is_settled: Cell<bool>,
+    pub(super) has_left: Cell<bool>,
     pub(super) field: gtk4::Text,
     dots: gtk4::DrawingArea,
     shift: Shift,
@@ -364,6 +365,30 @@ impl Surface {
     pub(super) fn destroy(&self) {
         self.window.destroy();
         self.scene.take();
+    }
+
+    pub(super) fn leave(self: &Rc<Self>, is_immediate: bool, on_left: impl FnOnce() + 'static) {
+        let scene = self.scene.borrow().clone();
+        let Some(scene) = scene else {
+            return;
+        };
+        let now = frame_time(&self.dots);
+        let (scale, mut fade) = self.appear_tweens.get();
+        if is_immediate {
+            fade.jump(0.0);
+        } else {
+            fade.retarget(0.0, now);
+        }
+        self.appear_tweens.set((scale, fade));
+        self.islands.set_opacity(fade.value(now));
+        start_ticking(self);
+        let surface = Rc::downgrade(self);
+        scene.leave(is_immediate, move || {
+            if let Some(surface) = surface.upgrade() {
+                surface.has_left.set(true);
+            }
+            on_left();
+        });
     }
 
     fn step(&self, now: i64) {
@@ -534,6 +559,7 @@ impl Lock {
             window: window.clone(),
             monitor: monitor.clone(),
             is_settled: Cell::new(false),
+            has_left: Cell::new(false),
             field: field.clone(),
             dots: dots.clone(),
             shift,
@@ -827,7 +853,7 @@ impl Lock {
             button.connect_clicked({
                 let lock = Rc::downgrade(self);
                 move |_| {
-                    let Some(lock) = lock.upgrade() else {
+                    let Some(lock) = lock.upgrade().filter(|lock| !lock.is_unlocking()) else {
                         return;
                     };
                     if !config::value_bool("/lock/security/requirePasswordToPower", false) {

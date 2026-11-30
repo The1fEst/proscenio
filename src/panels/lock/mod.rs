@@ -36,6 +36,7 @@ const DRAW_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_REPLACEMENTS: u32 = 2;
 const STALL_LIMIT: Duration = Duration::from_secs(1);
 const XRAY_OPTION: &str = "misc:session_lock_xray";
+const UNLOCK_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
@@ -54,6 +55,7 @@ struct Context {
     target: Cell<Option<Target>>,
     should_also_inhibit: Cell<bool>,
     is_ctrl_held: Cell<bool>,
+    attempt: Cell<u64>,
     clear_timer: Cell<Option<glib::SourceId>>,
     changed: Listeners,
     shake_requested: Listeners,
@@ -129,6 +131,7 @@ pub struct Lock {
     is_granted: Cell<bool>,
     has_seen_session_lock: Cell<bool>,
     grant_timer: RefCell<Option<glib::SourceId>>,
+    unlock_timer: RefCell<Option<glib::SourceId>>,
     sleep_watcher: RefCell<Option<Rc<SleepWatcher>>>,
     sleep_timer: RefCell<Option<glib::SourceId>>,
 }
@@ -194,6 +197,7 @@ impl Lock {
             is_granted: Cell::new(false),
             has_seen_session_lock: Cell::new(false),
             grant_timer: RefCell::new(None),
+            unlock_timer: RefCell::new(None),
             sleep_watcher: RefCell::new(None),
             sleep_timer: RefCell::new(None),
         });
@@ -257,6 +261,7 @@ impl Lock {
             self.renew_surfaces();
             return;
         }
+        self.cancel_unlock();
         self.start_sleep_timer(LOCK_WAIT, |lock| {
             if lock.instance.borrow().is_none() {
                 lock.release_sleep();
@@ -354,6 +359,7 @@ impl Lock {
             .borrow_mut()
             .remove(&crate::connector(&surface.monitor));
         self.check_sleep();
+        self.check_left();
     }
 
     fn is_tracked(&self, surface: &Rc<Surface>) -> bool {
@@ -418,6 +424,10 @@ impl Lock {
     }
 
     pub fn lock(self: &Rc<Self>) {
+        if self.is_unlocking() {
+            self.cancel_unlock();
+            return;
+        }
         if config::value_bool("/lock/useHyprlock", false)
             && crate::core::process::exists("hyprlock")
         {
@@ -499,7 +509,7 @@ impl Lock {
             };
             let Some(lock) = lock
                 .upgrade()
-                .filter(|lock| lock.instance.borrow().is_some())
+                .filter(|lock| lock.instance.borrow().is_some() && !lock.is_unlocking())
             else {
                 return;
             };
@@ -597,6 +607,9 @@ impl Lock {
         }
         self.has_seen_session_lock.set(false);
         self.instance.replace(None);
+        if let Some(unlock_timer) = self.unlock_timer.take() {
+            unlock_timer.remove();
+        }
         self.stop_finger();
         self.surfaces.borrow_mut().clear();
         self.replacement_counts.borrow_mut().clear();
@@ -622,12 +635,16 @@ impl Lock {
         let password = self.context.text.borrow().clone();
         let unlock_password = password.clone();
         let target = self.context.target();
+        let attempt = self.context.attempt.get();
         let user = glib::user_name().to_string_lossy().into_owned();
         let lock = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let auth_result =
                 gio::spawn_blocking(move || pam::authenticate(PAM_SERVICE, &user, password)).await;
-            let Some(lock) = lock.upgrade() else {
+            let Some(lock) = lock
+                .upgrade()
+                .filter(|lock| lock.context.attempt.get() == attempt)
+            else {
                 pam::wipe(&mut unlock_password.into_bytes());
                 return;
             };
@@ -637,6 +654,9 @@ impl Lock {
                 return;
             }
             pam::wipe(&mut unlock_password.into_bytes());
+            if lock.is_unlocking() {
+                return;
+            }
             lock.context.replace_text(String::new());
             lock.context.is_in_progress.set(false);
             lock.context.has_failed.set(true);
@@ -658,6 +678,10 @@ impl Lock {
                 pam::wipe(&mut password.into_bytes());
             }
         }
+        if self.is_unlocking() {
+            self.keep_awake_if_asked();
+            return;
+        }
         match target {
             Target::Poweroff => {
                 self.context.reset();
@@ -671,15 +695,98 @@ impl Lock {
             }
             Target::Unlock => {}
         }
-        let instance = self.instance.borrow().clone();
-        if let Some(instance) = instance {
-            instance.unlock();
-        }
+        self.start_unlock();
         self.context.reset();
+        if self.is_unlocking() {
+            self.context.is_in_progress.set(true);
+            self.context.changed.notify();
+        }
+        self.keep_awake_if_asked();
+    }
+
+    fn keep_awake_if_asked(&self) {
         if self.context.should_also_inhibit.replace(false)
             && !self.services.session.keeps_awake.get()
         {
             self.services.session.toggle_keep_awake();
+        }
+    }
+
+    fn is_unlocking(&self) -> bool {
+        self.unlock_timer.borrow().is_some()
+    }
+
+    fn start_unlock(self: &Rc<Self>) {
+        let Some(instance) = self.instance.borrow().clone() else {
+            return;
+        };
+        if !self.is_granted.get() {
+            instance.unlock();
+            return;
+        }
+        if self.is_unlocking() {
+            return;
+        }
+        let unlock_timer = glib::timeout_add_local_once(UNLOCK_TIMEOUT, {
+            let lock = Rc::downgrade(self);
+            move || {
+                if let Some(lock) = lock.upgrade() {
+                    lock.unlock_timer.take();
+                    lock.release_instance();
+                }
+            }
+        });
+        self.unlock_timer.replace(Some(unlock_timer));
+        self.stop_finger();
+        let surfaces = self.surfaces.borrow().clone();
+        for surface in &surfaces {
+            self.leave(surface, false);
+        }
+        self.check_left();
+    }
+
+    fn cancel_unlock(self: &Rc<Self>) {
+        let Some(unlock_timer) = self.unlock_timer.take() else {
+            return;
+        };
+        unlock_timer.remove();
+        self.context.attempt.set(self.context.attempt.get() + 1);
+        self.context.reset();
+        self.renew_surfaces();
+        self.watch_finger();
+    }
+
+    fn leave(self: &Rc<Self>, surface: &Rc<Surface>, is_immediate: bool) {
+        let lock = Rc::downgrade(self);
+        surface.leave(is_immediate, move || {
+            if let Some(lock) = lock.upgrade() {
+                lock.check_left();
+            }
+        });
+    }
+
+    fn check_left(&self) {
+        if !self.is_unlocking() {
+            return;
+        }
+        let has_every_surface_left = self
+            .surfaces
+            .borrow()
+            .iter()
+            .all(|surface| surface.has_left.get());
+        if !has_every_surface_left {
+            return;
+        }
+        if let Some(unlock_timer) = self.unlock_timer.take() {
+            unlock_timer.remove();
+        }
+        self.release_instance();
+    }
+
+    fn release_instance(&self) {
+        let instance = self.instance.borrow().clone();
+        if let Some(instance) = instance {
+            instance.unlock();
         }
     }
 
@@ -725,6 +832,9 @@ impl Lock {
         self.watch_settled(&surface);
         if was_granted {
             self.watch_frames(&surface);
+        }
+        if self.is_unlocking() {
+            self.leave(&surface, true);
         }
     }
 

@@ -19,7 +19,7 @@ use crate::services::hyprland::fullscreen::Fullscreen;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 use crate::services::network::net::Net;
 use crate::ui::anim;
-use crate::ui::theme::{SharedTheme, mix};
+use crate::ui::theme::{SharedTheme, Theme, mix};
 use crate::ui::widgets::display::paint::Paint;
 
 pub mod clock;
@@ -210,8 +210,7 @@ pub fn open(
                 return;
             };
             if background.is_safety_enforced.get() {
-                let theme = background.theme.borrow();
-                let veil = mix(theme.colors.col_layer0, theme.colors.col_primary, VEIL);
+                let veil = mix_veil_color(&background.theme.borrow());
                 snapshot.append_color(&veil, &graphene::Rect::new(0.0, 0.0, width, height));
                 return;
             }
@@ -577,6 +576,10 @@ impl Background {
             glib::ControlFlow::Break
         });
     }
+}
+
+pub fn mix_veil_color(theme: &Theme) -> gdk::RGBA {
+    mix(theme.colors.col_layer0, theme.colors.col_primary, VEIL)
 }
 
 pub fn read_blur_sigma() -> Option<f64> {
