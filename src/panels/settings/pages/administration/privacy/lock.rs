@@ -16,7 +16,7 @@ use crate::services::files::wallpapers::EXTENSIONS;
 use crate::services::hyprland::idleoptions::IdleOptions;
 
 const BLUR: &str = "/lock/blur/enable";
-const WALLPAPER_PATH: &str = "/lock/wallpaperPath";
+pub const WALLPAPER_PATH: &str = "/lock/wallpaperPath";
 const BEFORE_SLEEP: &str = "before_sleep_cmd";
 const LOCK_COMMAND: &str = "loginctl lock-session";
 const SHELL_SYNTAX: &str = "'\"`\\(){}#\n";
@@ -52,7 +52,7 @@ thread_local! {
     static IS_CHOOSING: Cell<bool> = const { Cell::new(false) };
 }
 
-fn choose_wallpaper() {
+pub fn choose_wallpaper() {
     if IS_CHOOSING.replace(true) {
         return;
     }

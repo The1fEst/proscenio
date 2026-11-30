@@ -1661,5 +1661,9 @@
   "Floating windows": "Jendela mengambang",
   "All windows": "Semua jendela",
   "Same as desktop": "Sama dengan desktop",
+  "Choose desktop wallpaper": "Pilih wallpaper desktop",
+  "Choose lock screen wallpaper": "Pilih wallpaper layar kunci",
+  "Reset to the default wallpaper": "Setel ulang ke wallpaper bawaan",
+  "Use the desktop wallpaper": "Gunakan wallpaper desktop",
   "Shown on the lock screen of every monitor": "Ditampilkan di layar kunci setiap monitor"
 }

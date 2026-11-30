@@ -1661,5 +1661,9 @@
   "Floating windows": "Schwebende Fenster",
   "All windows": "Alle Fenster",
   "Same as desktop": "Wie auf dem Desktop",
+  "Choose desktop wallpaper": "Desktop-Hintergrund wählen",
+  "Choose lock screen wallpaper": "Sperrbildschirm-Hintergrund wählen",
+  "Reset to the default wallpaper": "Auf den Standardhintergrund zurücksetzen",
+  "Use the desktop wallpaper": "Desktop-Hintergrund verwenden",
   "Shown on the lock screen of every monitor": "Wird auf dem Sperrbildschirm jedes Monitors angezeigt"
 }

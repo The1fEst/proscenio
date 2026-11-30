@@ -1661,5 +1661,9 @@
   "Floating windows": "Floating windows",
   "All windows": "All windows",
   "Same as desktop": "Same as desktop",
+  "Choose desktop wallpaper": "Choose desktop wallpaper",
+  "Choose lock screen wallpaper": "Choose lock screen wallpaper",
+  "Reset to the default wallpaper": "Reset to the default wallpaper",
+  "Use the desktop wallpaper": "Use the desktop wallpaper",
   "Shown on the lock screen of every monitor": "Shown on the lock screen of every monitor"
 }

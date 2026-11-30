@@ -187,8 +187,8 @@ The first page gathers the settings changed most often.
 
 | Control | Does |
 |---|---|
-| Wallpaper preview | shows `background.wallpaperPath` |
-| Choose file | runs `proscenio switchwall`, which asks `kdialog` for an image, starting in the Pictures folder, and makes it the wallpaper; disabled without `kdialog` |
+| Desktop wallpaper tile | previews `background.wallpaperPath`; its upper part runs `proscenio switchwall`, which asks `kdialog` for an image, starting in the Pictures folder, and makes it the wallpaper (disabled without `kdialog`), its lower **Reset** strip runs `proscenio switchwall --image` with the bundled default wallpaper and is disabled while that wallpaper is set |
+| Lock screen wallpaper tile | previews `lock.wallpaperPath`, or the desktop wallpaper while it is empty; its upper part opens the file picker for the lock wallpaper, its lower strip empties `lock.wallpaperPath` and is disabled while it is empty |
 | Light, Dark | run `proscenio switchwall --mode light` or `--mode dark` with `--noswitch`, which regenerates the colors in that mode without changing the wallpaper; the current mode is highlighted |
 | Automatic dark mode | switches between dark and light mode on a schedule (`appearance.darkMode.automatic`, off) |
 | Fixed times, Sunset to sunrise | the schedule: the times below, or dark from the day's sunset to its sunrise at the position GeoClue gives (`appearance.darkMode.schedule`: `times` or `sun`, `times`) |

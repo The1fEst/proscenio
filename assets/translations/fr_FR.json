@@ -1661,5 +1661,9 @@
   "Floating windows": "Fenêtres flottantes",
   "All windows": "Toutes les fenêtres",
   "Same as desktop": "Comme sur le bureau",
+  "Choose desktop wallpaper": "Choisir le fond d'écran du bureau",
+  "Choose lock screen wallpaper": "Choisir le fond d'écran de verrouillage",
+  "Reset to the default wallpaper": "Rétablir le fond d'écran par défaut",
+  "Use the desktop wallpaper": "Utiliser le fond d'écran du bureau",
   "Shown on the lock screen of every monitor": "Affiché sur l'écran de verrouillage de chaque moniteur"
 }

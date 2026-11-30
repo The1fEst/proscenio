@@ -327,6 +327,9 @@ listview.plain-list > row:hover, listview.plain-list > row:selected {
     border-radius: 17px;
     padding: 8px;
 }
+.settings-wallpaper-tile {
+    border-radius: 17px;
+}
 .settings-key {
     background-color: var(--colOnLayer0);
     border-radius: 5px;

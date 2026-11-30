@@ -1661,5 +1661,9 @@
   "Floating windows": "Yüzen pencereler",
   "All windows": "Tüm pencereler",
   "Same as desktop": "Masaüstüyle aynı",
+  "Choose desktop wallpaper": "Masaüstü duvar kağıdını seç",
+  "Choose lock screen wallpaper": "Kilit ekranı duvar kağıdını seç",
+  "Reset to the default wallpaper": "Varsayılan duvar kağıdına sıfırla",
+  "Use the desktop wallpaper": "Masaüstü duvar kağıdını kullan",
   "Shown on the lock screen of every monitor": "Her monitörün kilit ekranında gösterilir"
 }

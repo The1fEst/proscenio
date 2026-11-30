@@ -1661,5 +1661,9 @@
   "Floating windows": "Ventanas flotantes",
   "All windows": "Todas las ventanas",
   "Same as desktop": "Igual que en el escritorio",
+  "Choose desktop wallpaper": "Elegir fondo del escritorio",
+  "Choose lock screen wallpaper": "Elegir fondo de la pantalla de bloqueo",
+  "Reset to the default wallpaper": "Restablecer el fondo predeterminado",
+  "Use the desktop wallpaper": "Usar el fondo del escritorio",
   "Shown on the lock screen of every monitor": "Se muestra en la pantalla de bloqueo de cada monitor"
 }

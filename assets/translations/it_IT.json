@@ -1661,5 +1661,9 @@
   "Floating windows": "Finestre fluttuanti",
   "All windows": "Tutte le finestre",
   "Same as desktop": "Come sulla scrivania",
+  "Choose desktop wallpaper": "Scegli lo sfondo della scrivania",
+  "Choose lock screen wallpaper": "Scegli lo sfondo della schermata di blocco",
+  "Reset to the default wallpaper": "Ripristina lo sfondo predefinito",
+  "Use the desktop wallpaper": "Usa lo sfondo della scrivania",
   "Shown on the lock screen of every monitor": "Mostrato nella schermata di blocco di ogni monitor"
 }

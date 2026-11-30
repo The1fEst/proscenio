@@ -1661,5 +1661,9 @@
   "Floating windows": "Cửa sổ nổi",
   "All windows": "Mọi cửa sổ",
   "Same as desktop": "Giống màn hình chính",
+  "Choose desktop wallpaper": "Chọn hình nền màn hình chính",
+  "Choose lock screen wallpaper": "Chọn hình nền màn hình khóa",
+  "Reset to the default wallpaper": "Đặt lại hình nền mặc định",
+  "Use the desktop wallpaper": "Dùng hình nền màn hình chính",
   "Shown on the lock screen of every monitor": "Hiển thị trên màn hình khóa của mọi màn hình"
 }

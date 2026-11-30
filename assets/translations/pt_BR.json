@@ -1661,5 +1661,9 @@
   "Floating windows": "Janelas flutuantes",
   "All windows": "Todas as janelas",
   "Same as desktop": "Igual à área de trabalho",
+  "Choose desktop wallpaper": "Escolher papel de parede da área de trabalho",
+  "Choose lock screen wallpaper": "Escolher papel de parede da tela de bloqueio",
+  "Reset to the default wallpaper": "Redefinir para o papel de parede padrão",
+  "Use the desktop wallpaper": "Usar o papel de parede da área de trabalho",
   "Shown on the lock screen of every monitor": "Exibido na tela de bloqueio de cada monitor"
 }
