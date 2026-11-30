@@ -5,6 +5,7 @@ use gtk4::subclass::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use super::scene::Scene;
 use super::{Lock, Target};
 use crate::core::config;
 use crate::core::i18n::tr;
@@ -266,6 +267,7 @@ pub(super) struct Surface {
     power_button: RippleButton,
     reboot_button: RippleButton,
     pub(super) islands: Islands,
+    scene: RefCell<Option<Rc<Scene>>>,
     appear_tweens: Cell<(Tween, Tween)>,
     birth_times: RefCell<Vec<i64>>,
     scroll: Cell<Tween>,
@@ -351,7 +353,17 @@ impl Surface {
         let is_moving = [scale, fade, self.scroll.get(), self.caret.get()]
             .iter()
             .any(|tween| tween.is_running(now));
-        is_moving || are_chars_animating || is_shaking
+        let is_scene_animating = self
+            .scene
+            .borrow()
+            .as_ref()
+            .is_some_and(|scene| scene.is_animating());
+        is_moving || are_chars_animating || is_shaking || is_scene_animating
+    }
+
+    pub(super) fn destroy(&self) {
+        self.window.destroy();
+        self.scene.take();
     }
 
     fn step(&self, now: i64) {
@@ -507,9 +519,11 @@ impl Lock {
             notice_frame.upcast_ref(),
         );
         islands.set_opacity(0.0);
+        let scene = Scene::new(theme, monitor, !self.is_granted.get());
+        scene.root.add_overlay(&islands);
         let window = gtk4::Window::new();
         window.add_css_class("lock-surface");
-        window.set_child(Some(&islands));
+        window.set_child(Some(&scene.root));
 
         let now = glib::monotonic_time();
         let mut scale = Tween::new(APPEAR_SCALE, APPEAR_SCALE_MILLIS, EXPRESSIVE_FAST);
@@ -529,6 +543,7 @@ impl Lock {
             power_button: power_button.clone(),
             reboot_button: reboot_button.clone(),
             islands: islands.clone(),
+            scene: RefCell::new(Some(scene)),
             appear_tweens: Cell::new((scale, fade)),
             birth_times: RefCell::new(Vec::new()),
             scroll: Cell::new(Tween::new(0.0, SCROLL_MILLIS, EMPHASIZED_DECEL)),

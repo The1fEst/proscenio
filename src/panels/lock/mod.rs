@@ -1,4 +1,5 @@
 mod keyring;
+mod scene;
 mod surfaces;
 mod workspaces;
 
@@ -296,7 +297,7 @@ impl Lock {
         self.replacement_counts.borrow_mut().clear();
         let surfaces = self.surfaces.take();
         for surface in &surfaces {
-            surface.window.destroy();
+            surface.destroy();
         }
         self.retired_surfaces.borrow_mut().extend(surfaces);
         let monitors: Vec<gdk::Monitor> = gdk::Display::default()
@@ -317,7 +318,7 @@ impl Lock {
         self.surfaces
             .borrow_mut()
             .retain(|tracked_surface| !Rc::ptr_eq(tracked_surface, surface));
-        surface.window.destroy();
+        surface.destroy();
         self.retired_surfaces.borrow_mut().push(surface.clone());
     }
 

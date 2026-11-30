@@ -8,9 +8,10 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use crate::core::config::{self, Config};
+use crate::core::listeners::{Listeners, Subscription};
 use crate::core::scope::Scope;
 use crate::core::watch;
 use crate::services::Services;
@@ -22,7 +23,7 @@ use crate::ui::anim;
 use crate::ui::theme::{SharedTheme, mix};
 use crate::ui::widgets::display::paint::Paint;
 
-mod clock;
+pub mod clock;
 mod cookie;
 mod weather;
 
@@ -37,6 +38,43 @@ const LOCK_BLUR_RADIUS: f64 = 100.0;
 const LOCK_WASH: f32 = 0.3;
 const ROUNDING_TOLERANCE_PX: f64 = 1.0;
 const VIDEOS: [&str; 5] = [".mp4", ".webm", ".mkv", ".avi", ".mov"];
+
+thread_local! {
+    static BACKGROUNDS: RefCell<Vec<Weak<Background>>> = const { RefCell::new(Vec::new()) };
+    static BACKDROP_LISTENERS: Listeners<String> = Listeners::default();
+}
+
+#[derive(Clone)]
+pub struct Backdrop {
+    pub texture: Option<gdk::Texture>,
+    pub blur_texture: Option<gdk::Texture>,
+    pub origin: (f64, f64),
+    pub is_safety_enforced: bool,
+    pub clock_random_position: Option<(f64, f64)>,
+}
+
+pub fn backdrop(connector: &str) -> Option<Backdrop> {
+    if connector.is_empty() {
+        return None;
+    }
+    BACKGROUNDS.with_borrow(|backgrounds| {
+        backgrounds
+            .iter()
+            .rev()
+            .filter_map(Weak::upgrade)
+            .find(|background| background.monitor == connector)
+            .map(|background| background.to_backdrop())
+    })
+}
+
+pub fn subscribe_backdrops(listener: impl Fn(&str) + 'static) -> Subscription {
+    BACKDROP_LISTENERS
+        .with(|listeners| listeners.add_with(move |connector: &String| listener(connector)))
+}
+
+fn notify_backdrop(connector: &str) {
+    BACKDROP_LISTENERS.with(|listeners| listeners.notify_with(&connector.to_owned()));
+}
 
 struct Image {
     texture: gdk::Texture,
@@ -231,6 +269,18 @@ pub fn open(
 
     background.reload();
     scope.hold(background.clone());
+    BACKGROUNDS.with_borrow_mut(|backgrounds| backgrounds.push(Rc::downgrade(&background)));
+    notify_backdrop(&background.monitor);
+    scope.defer({
+        let monitor = background.monitor.clone();
+        let background = Rc::downgrade(&background);
+        move || {
+            BACKGROUNDS.with_borrow_mut(|backgrounds| {
+                backgrounds.retain(|entry| entry.strong_count() > 0 && !entry.ptr_eq(&background))
+            });
+            notify_backdrop(&monitor);
+        }
+    });
     scope.keep(services.hypr.subscribe({
         let background = Rc::downgrade(&background);
         move || {
@@ -320,6 +370,20 @@ pub fn open(
 }
 
 impl Background {
+    fn to_backdrop(&self) -> Backdrop {
+        Backdrop {
+            texture: self
+                .image
+                .borrow()
+                .as_ref()
+                .map(|image| image.texture.clone()),
+            blur_texture: self.blur_texture.borrow().clone(),
+            origin: (self.x.target().round(), self.y.target().round()),
+            is_safety_enforced: self.is_safety_enforced.get(),
+            clock_random_position: self.clock.random_position(),
+        }
+    }
+
     fn canvas_shift(&self) -> (f64, f64) {
         let factor = self.clock.parallax();
         let image = self.image.borrow();
@@ -449,6 +513,7 @@ impl Background {
             self.follow_margins();
             self.paint.queue_draw();
             self.report_cover();
+            notify_backdrop(&self.monitor);
         }
         self.clock.set_safety_enforced(is_safety_enforced);
     }
@@ -467,6 +532,7 @@ impl Background {
             self.follow_margins();
             self.paint.queue_draw();
             self.report_cover();
+            notify_backdrop(&self.monitor);
             if had_image && self.window.is_visible() {
                 self.window.set_visible(false);
                 self.window.set_visible(true);
@@ -508,12 +574,14 @@ impl Background {
             background.is_placed.set(false);
             background.place();
             background.paint.queue_draw();
+            notify_backdrop(&background.monitor);
             background.reblur();
         });
     }
 
     fn reblur(self: &Rc<Self>) {
         self.blur_texture.replace(None);
+        notify_backdrop(&self.monitor);
         self.is_blur_enabled
             .set(config::value_bool("/lock/blur/enable", true));
         self.report_cover();
@@ -545,6 +613,7 @@ impl Background {
                 return;
             }
             background.blur_texture.replace(Some(texture));
+            notify_backdrop(&background.monitor);
             if background.is_locked.get() {
                 background.paint.queue_draw();
             }
@@ -623,6 +692,7 @@ impl Background {
         let Some((x, y)) = self.target(view.fraction) else {
             return;
         };
+        let has_moved = (self.x.target(), self.y.target()) != (x, y);
         if self.is_placed.replace(true) {
             self.x.to(x);
             self.y.to(y);
@@ -632,6 +702,9 @@ impl Background {
             self.y.jump(from_y);
             self.x.to_over(x, ENTRY);
             self.y.to_over(y, ENTRY);
+        }
+        if has_moved {
+            notify_backdrop(&self.monitor);
         }
         self.follow_margins();
         if self.is_sliding.replace(true) {

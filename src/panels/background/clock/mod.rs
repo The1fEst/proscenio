@@ -519,6 +519,14 @@ impl Clock {
         (x.value(now), y.value(now))
     }
 
+    pub fn random_position(&self) -> Option<(f64, f64)> {
+        self.random.get()
+    }
+
+    pub fn set_random_position(&self, position: (f64, f64)) {
+        self.random.set(Some(position));
+    }
+
     pub fn parallax(&self) -> f64 {
         if self.is_locked.get() {
             return 0.0;
