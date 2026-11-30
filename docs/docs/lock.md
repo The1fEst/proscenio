@@ -116,6 +116,17 @@ the blurred copy, decoded at a reduced size like the background's, and blurred s
 newly set image has loaded, the lock screen shows the background color there; while the same file is
 decoded again, it keeps showing the previous copy.
 
+The lock screen then also takes its colors from that image: the clock, the badge, the password
+field, the buttons and the wash use a palette made from the image's main color, with the scheme
+generated for the desktop palette (or `appearance.palette.type` before the first generation) and the
+desktop's light or dark mode. The color is picked from the whole image while it is decoded, so it
+costs no second read, and the palette is made again only when the image, the desktop palette, the
+accent or the shell theming switch changes; while a new image decodes, the lock keeps its previous
+colors. With an accent color set (`appearance.palette.accentColor`), or with shell theming off
+(`appearance.wallpaperTheming.enableAppsAndShell`), the lock screen keeps the desktop's colors, as
+the desktop itself does. Nothing outside the lock screen changes, and on unlock the lock's colors
+fade out with it.
+
 Keep Hyprland's `misc.session_lock_xray` off, its default: only then does Hyprland draw no
 workspaces under the lock. Until a monitor's lock surface has drawn its first frame, Hyprland then
 shows black there, and its "lockdead" screen when the surface is missing for longer than

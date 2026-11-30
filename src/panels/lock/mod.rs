@@ -1,4 +1,5 @@
 mod keyring;
+mod palette;
 mod scene;
 mod surfaces;
 mod wallpaper;
@@ -24,6 +25,7 @@ use crate::platform::wayland::sessionlock::SessionLock;
 use crate::services::Services;
 use crate::ui::theme::SharedTheme;
 use keyring::unlock_keyring;
+use palette::LockPalette;
 use surfaces::Surface;
 use wallpaper::LockWallpaper;
 
@@ -117,7 +119,7 @@ impl Context {
 }
 
 pub struct Lock {
-    theme: SharedTheme,
+    palette: Rc<LockPalette>,
     services: Rc<Services>,
     instance: RefCell<Option<Rc<SessionLock>>>,
     context: Rc<Context>,
@@ -182,12 +184,13 @@ fn should_lock_at_start(
 
 impl Lock {
     pub fn new(theme: &SharedTheme, services: &Rc<Services>) -> Rc<Self> {
+        let wallpaper = LockWallpaper::new(&services.net);
         let lock = Rc::new(Lock {
-            theme: theme.clone(),
+            palette: LockPalette::new(theme, &wallpaper),
             services: services.clone(),
             instance: RefCell::new(None),
             context: Rc::new(Context::default()),
-            wallpaper: LockWallpaper::new(&services.net),
+            wallpaper,
             surfaces: RefCell::new(Vec::new()),
             retired_surfaces: RefCell::new(Vec::new()),
             replacement_counts: RefCell::new(HashMap::new()),
@@ -220,6 +223,27 @@ impl Lock {
             },
         );
         lock.notifier.replace(notifier);
+        lock.palette
+            .listeners
+            .add({
+                let lock = Rc::downgrade(&lock);
+                move || {
+                    let Some(lock) = lock.upgrade() else {
+                        return;
+                    };
+                    let surfaces: Vec<Rc<Surface>> = lock
+                        .surfaces
+                        .borrow()
+                        .iter()
+                        .chain(lock.retired_surfaces.borrow().iter())
+                        .cloned()
+                        .collect();
+                    for surface in &surfaces {
+                        surface.follow_palette();
+                    }
+                }
+            })
+            .detach();
         services
             .events
             .subscribe({

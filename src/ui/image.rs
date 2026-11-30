@@ -153,11 +153,12 @@ fn box_line(
     }
 }
 
-pub async fn decode_shared_cover(
+pub async fn decode_shared_cover<T: Send + 'static>(
     path: PathBuf,
     screens: Vec<(i32, i32)>,
     sigma: Option<f64>,
-) -> Option<(gdk::Texture, (i32, i32))> {
+    measurer: impl FnOnce(&Pixbuf) -> T + Send + 'static,
+) -> Option<(gdk::Texture, (i32, i32), T)> {
     gio::spawn_blocking(move || {
         if screens.is_empty() {
             return None;
@@ -190,11 +191,16 @@ pub async fn decode_shared_cover(
         };
         let (decode_width, decode_height) = shrink_size(size);
         let pixbuf = Pixbuf::from_file_at_scale(&path, decode_width, decode_height, false).ok()?;
+        let measurement = measurer(&pixbuf);
         let crop = cover(&pixbuf, shrink_size(visible_size))?;
         drop(pixbuf);
         let (width, height, stride, alpha, bytes) = pixels(&crop);
         let Some(sigma) = sigma else {
-            return Some(((width, height, stride, alpha, bytes), visible_size));
+            return Some((
+                (width, height, stride, alpha, bytes),
+                visible_size,
+                measurement,
+            ));
         };
         let mut data = bytes.to_vec();
         drop(bytes);
@@ -207,12 +213,12 @@ pub async fn decode_shared_cover(
             sigma / shrink_factor,
         );
         let blurred = (width, height, stride, alpha, glib::Bytes::from_owned(data));
-        Some((blurred, visible_size))
+        Some((blurred, visible_size, measurement))
     })
     .await
     .ok()
     .flatten()
-    .map(|(pixels, visible_size)| (upload(pixels), visible_size))
+    .map(|(pixels, visible_size, measurement)| (upload(pixels), visible_size, measurement))
 }
 
 fn compute_visible_size((width, height): (i32, i32), screens: &[(i32, i32)]) -> (i32, i32) {

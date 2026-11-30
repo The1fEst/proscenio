@@ -444,11 +444,37 @@ fn image_source(path: &Path, size: u32) -> Result<Argb, String> {
         .chunks_exact(image.channels)
         .map(|pixel| ((pixel[0] as u32) << 16) | ((pixel[1] as u32) << 8) | pixel[2] as u32)
         .collect();
-    let colors = quantize::celebi(&pixels, QUANTIZE_COLORS);
+    find_source_color(&pixels).ok_or_else(|| "no colors in the image".to_owned())
+}
+
+fn find_source_color(pixels: &[u32]) -> Option<Argb> {
+    if pixels.is_empty() {
+        return None;
+    }
+    let colors = quantize::celebi(pixels, QUANTIZE_COLORS);
     quantize::score(&colors)
         .first()
         .map(|&argb| Argb::from_u32(argb))
-        .ok_or_else(|| "no colours in the image".to_owned())
+}
+
+pub fn find_pixbuf_source_color(pixbuf: &Pixbuf, side_pixels: u32) -> Option<Argb> {
+    let area = (pixbuf.width() * pixbuf.height()) as f64;
+    let scale = ((side_pixels as f64).powi(2) / area).sqrt().min(1.0);
+    let width = ((pixbuf.width() as f64 * scale).round() as i32).max(1);
+    let height = ((pixbuf.height() as f64 * scale).round() as i32).max(1);
+    let sample = pixbuf.scale_simple(width, height, gtk4::gdk_pixbuf::InterpType::Bilinear)?;
+    let channels = sample.n_channels() as usize;
+    let stride = sample.rowstride() as usize;
+    let bytes = sample.read_pixel_bytes();
+    let pixels: Vec<u32> = (0..height as usize)
+        .flat_map(|row| {
+            let line = &bytes[row * stride..];
+            (0..width as usize).map(move |column| &line[column * channels..])
+        })
+        .filter(|pixel| channels < 4 || pixel[3] > 0)
+        .map(|pixel| ((pixel[0] as u32) << 16) | ((pixel[1] as u32) << 8) | pixel[2] as u32)
+        .collect();
+    find_source_color(&pixels)
 }
 
 pub fn scheme_for_image(arguments: &[String]) -> Result<String, String> {
@@ -811,6 +837,15 @@ fn with_newline(mut text: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_s_transparent_pixels_do_not_pick_its_color() {
+        let pixbuf = Pixbuf::new(gtk4::gdk_pixbuf::Colorspace::Rgb, true, 8, 40, 40).unwrap();
+        pixbuf.fill(0x2040e000);
+        pixbuf.new_subpixbuf(0, 0, 10, 10).fill(0xe02020ff);
+        let source = find_pixbuf_source_color(&pixbuf, 128).unwrap();
+        assert!(source.red > source.blue, "{}", hex(source));
+    }
 
     #[test]
     fn a_hex_color_reads_only_hex_digits() {

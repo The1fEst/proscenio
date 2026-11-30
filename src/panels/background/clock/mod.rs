@@ -293,7 +293,7 @@ impl Clock {
         }
     }
 
-    fn refresh(self: &Rc<Self>) {
+    pub fn refresh(self: &Rc<Self>) {
         let Some(settings) = self.settings.borrow().clone() else {
             return;
         };

@@ -146,6 +146,11 @@ impl Scene {
         scene
     }
 
+    pub(super) fn follow_palette(&self) {
+        self.clock.refresh();
+        self.paint.queue_draw();
+    }
+
     pub(super) fn is_animating(&self) -> bool {
         self.zoom.is_running() || self.unlock_progress.is_running()
     }

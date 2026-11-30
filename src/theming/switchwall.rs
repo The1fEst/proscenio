@@ -603,7 +603,7 @@ fn apply_bar_colors(source: Argb, scheme_name: &str, is_dark: bool, is_qt_themed
 }
 
 pub fn refresh_bar_colors() {
-    if config::value(&format!("{THEMING}/enableAppsAndShell")) == Some(Value::Bool(false)) {
+    if !is_shell_themed() {
         return;
     }
     let _generation_lock =
@@ -611,13 +611,21 @@ pub fn refresh_bar_colors() {
     let Some(source) = read_source_color() else {
         return;
     };
-    let scheme = std::fs::read_to_string(paths::generated_dir().join(SCHEME_FILE))
+    let scheme = read_scheme_name();
+    apply_bar_colors(source, &scheme, gsettings::prefers_dark(), is_qt_themed());
+}
+
+pub fn read_scheme_name() -> String {
+    std::fs::read_to_string(paths::generated_dir().join(SCHEME_FILE))
         .ok()
         .map(|text| text.trim().to_owned())
         .or_else(|| config_string("/appearance/palette/type"))
         .filter(|scheme| SCHEMES.contains(&scheme.as_str()))
-        .unwrap_or_else(|| FALLBACK_SCHEME.to_owned());
-    apply_bar_colors(source, &scheme, gsettings::prefers_dark(), is_qt_themed());
+        .unwrap_or_else(|| FALLBACK_SCHEME.to_owned())
+}
+
+pub fn is_shell_themed() -> bool {
+    config::value(&format!("{THEMING}/enableAppsAndShell")) != Some(Value::Bool(false))
 }
 
 fn apply_kde(scheme: &str) {
@@ -700,7 +708,7 @@ fn config_string(pointer: &str) -> Option<String> {
     config::value(pointer)?.as_str().map(str::to_owned)
 }
 
-pub(super) fn is_hex(text: &str) -> bool {
+pub fn is_hex(text: &str) -> bool {
     let digits = text.strip_prefix('#').unwrap_or(text);
     digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
 }

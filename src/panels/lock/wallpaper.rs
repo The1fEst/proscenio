@@ -11,8 +11,11 @@ use crate::core::listeners::{Listeners, Subscription};
 use crate::core::watch;
 use crate::panels::background;
 use crate::services::network::net::Net;
+use crate::theming::colors;
+use material_colors::color::Argb;
 
 const WALLPAPER_PATH: &str = "/lock/wallpaperPath";
+const SOURCE_COLOR_SIDE_PIXELS: u32 = 128;
 
 #[derive(Clone, PartialEq)]
 struct Source {
@@ -27,6 +30,7 @@ pub(super) struct Picture {
     pub(super) texture: gdk::Texture,
     pub(super) size: (f64, f64),
     pub(super) is_blurred: bool,
+    pub(super) source_color: Option<Argb>,
 }
 
 pub(super) struct LockWallpaper {
@@ -170,9 +174,13 @@ impl LockWallpaper {
         let wallpaper = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let path = PathBuf::from(&source.path);
-            let cover =
-                crate::ui::image::decode_shared_cover(path, source.screens.clone(), source.sigma)
-                    .await;
+            let cover = crate::ui::image::decode_shared_cover(
+                path,
+                source.screens.clone(),
+                source.sigma,
+                |pixbuf| colors::find_pixbuf_source_color(pixbuf, SOURCE_COLOR_SIDE_PIXELS),
+            )
+            .await;
             let Some(wallpaper) = wallpaper.upgrade() else {
                 return;
             };
@@ -181,7 +189,7 @@ impl LockWallpaper {
                 wallpaper.load();
                 return;
             }
-            let Some((texture, (width, height))) = cover else {
+            let Some((texture, (width, height), source_color)) = cover else {
                 wallpaper.drop_picture();
                 wallpaper.has_failed.set(true);
                 wallpaper.listeners.notify();
@@ -192,6 +200,7 @@ impl LockWallpaper {
                 texture,
                 size: (width as f64, height as f64),
                 is_blurred: source.sigma.is_some(),
+                source_color,
             }));
             wallpaper.picture_source.replace(Some(source));
             wallpaper.listeners.notify();

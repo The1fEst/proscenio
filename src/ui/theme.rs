@@ -8,9 +8,18 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::core::config::Config;
+use crate::core::listeners::{Listeners, Subscription};
 use crate::core::watch;
 
 pub type SharedTheme = Rc<RefCell<Theme>>;
+
+thread_local! {
+    static RELOAD_LISTENERS: Listeners = Listeners::default();
+}
+
+pub fn subscribe_reloads(listener: impl Fn() + 'static) -> Subscription {
+    RELOAD_LISTENERS.with(|listeners| listeners.add(listener))
+}
 
 pub mod rounding {
     pub const UNSHARPEN: i32 = 2;
@@ -64,6 +73,14 @@ macro_rules! palette {
                 let mut out = String::new();
                 $(out.push_str(&format!("  --{}: {};\n", m3_name(stringify!($key)), css_rgba(self.$key)));)*
                 out
+            }
+
+            pub fn set(&mut self, key: &str, color: RGBA) {
+                match key {
+                    $(stringify!($key) => self.$key = color,)*
+                    _ => return,
+                }
+                self.is_dark_mode = hsl_lightness(self.background) < 0.5;
             }
 
             fn foregrounds() -> String {
@@ -419,6 +436,7 @@ impl Colors {
 pub struct Theme {
     pub m3: M3,
     pub colors: Colors,
+    background_transparency: f32,
     font_main: String,
     font_title: String,
     font_monospace: String,
@@ -429,7 +447,10 @@ pub struct Theme {
 
 impl Theme {
     pub fn load(config: &Config) -> Self {
-        let m3 = M3::read(&read_palette().unwrap_or(Value::Null));
+        Theme::from_m3(M3::read(&read_palette().unwrap_or(Value::Null)), config)
+    }
+
+    fn from_m3(m3: M3, config: &Config) -> Self {
         let background_transparency =
             match (config.transparency_enable, config.transparency_automatic) {
                 (false, _) => 0.0,
@@ -439,6 +460,7 @@ impl Theme {
         Theme {
             colors: Colors::compute(&m3, config, background_transparency),
             m3,
+            background_transparency,
             font_main: config.font_main.clone(),
             font_title: config.font_title.clone(),
             font_monospace: config.font_monospace.clone(),
@@ -455,6 +477,18 @@ impl Theme {
         } else {
             RGBA::new(0.0, 0.0, 0.0, 0.38)
         }
+    }
+
+    pub fn with_m3(&self, m3: M3, config: &Config) -> Self {
+        Theme {
+            colors: Colors::compute(&m3, config, self.background_transparency),
+            m3,
+            ..self.clone()
+        }
+    }
+
+    pub fn css_variables(&self) -> String {
+        format!("{}{}", self.colors.variables(), self.m3.variables())
     }
 
     pub fn css(&self) -> String {
@@ -555,6 +589,7 @@ pub fn watch(
             for window in app.windows() {
                 queue_draw_all(window.upcast_ref());
             }
+            RELOAD_LISTENERS.with(Listeners::notify);
         }
     });
     let palette = gio::File::for_path(palette_path())

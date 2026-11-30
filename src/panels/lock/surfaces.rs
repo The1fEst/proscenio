@@ -15,7 +15,7 @@ use crate::panels::bar::tray;
 use crate::platform::security::pam;
 use crate::ui::anim::{EMPHASIZED_DECEL, EXPRESSIVE_EFFECTS, EXPRESSIVE_FAST, Tween};
 use crate::ui::shapes::{self, Shape};
-use crate::ui::theme::{SharedTheme, Theme, pixel_size};
+use crate::ui::theme::{SharedTheme, Theme, pixel_size, queue_draw_all};
 use crate::ui::widgets::display::text::{self, Shift};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
@@ -362,6 +362,13 @@ impl Surface {
         is_moving || are_chars_animating || is_shaking || is_scene_animating
     }
 
+    pub(super) fn follow_palette(&self) {
+        queue_draw_all(self.window.upcast_ref());
+        if let Some(scene) = self.scene.borrow().as_ref() {
+            scene.follow_palette();
+        }
+    }
+
     pub(super) fn destroy(&self) {
         self.window.destroy();
         self.scene.take();
@@ -427,7 +434,7 @@ fn mix(from: gdk::RGBA, to: gdk::RGBA, part: f64) -> gdk::RGBA {
 
 impl Lock {
     pub(super) fn surface(self: &Rc<Self>, monitor: &gdk::Monitor) -> Rc<Surface> {
-        let theme = &self.theme;
+        let theme = &self.palette.theme;
         let context = &self.context;
 
         let field = gtk4::Text::with_buffer(&gtk4::PasswordEntryBuffer::new());
