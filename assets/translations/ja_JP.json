@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "ロック画面の壁紙を選択",
   "Reset to the default wallpaper": "既定の壁紙に戻す",
   "Use the desktop wallpaper": "デスクトップの壁紙を使用",
-  "Shown on the lock screen of every monitor": "すべてのモニターのロック画面に表示されます"
+  "Shown on the lock screen of every monitor": "すべてのモニターのロック画面に表示されます",
+  "No upstream branch": "上流ブランチがありません"
 }

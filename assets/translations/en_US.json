@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Choose lock screen wallpaper",
   "Reset to the default wallpaper": "Reset to the default wallpaper",
   "Use the desktop wallpaper": "Use the desktop wallpaper",
-  "Shown on the lock screen of every monitor": "Shown on the lock screen of every monitor"
+  "Shown on the lock screen of every monitor": "Shown on the lock screen of every monitor",
+  "No upstream branch": "No upstream branch"
 }

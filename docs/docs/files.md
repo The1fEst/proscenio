@@ -74,6 +74,7 @@ array of its plural forms. Where both have a string, the catalog's wins.
 | `~/.local/state/proscenio/frecency.json` | How often and when each app was last started from the launcher; see [Apps](overview.md#apps) |
 | `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt` each, and `index.json` with their order and the open tab; see [Left sidebar](sidebar-left.md#what-is-kept) |
 | `~/.local/state/proscenio/shaders/<filter>.frag` | The color filter shaders the accessibility settings hand to Hyprland's `decoration:screen_shader` |
+| `~/.local/state/proscenio/dotfiles.toml` | Written by a dotfiles installer, not by the shell: the registration of a dotfiles repository; see [Registering dotfiles](settings-system.md#registering-dotfiles) |
 | `~/.local/state/proscenio/first_run.txt` | Present once the welcome window has been shown |
 | `~/.local/state/proscenio/defaults_applied.txt` | Present once the first-run defaults have been applied |
 | `~/.local/state/proscenio/launcher-focus.log` | Written only when `PROSCENIO_FOCUS_LOG=1` is set in the shell's environment: one line per shell start and one multi-line report whenever the open launcher does not get or loses the keyboard focus, with the events around it; past 1 MiB it moves to `launcher-focus.log.1` |

@@ -14,21 +14,28 @@ use crate::ui::theme::{SharedTheme, pixel_size};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::layout::centered::Centered;
 
-pub fn build(context: &Context) -> Rc<Page> {
+pub fn build(context: &Context, job: Job) -> Rc<Page> {
     let page = Page::new(&context.theme, true);
     let updates = context.services.updates.clone();
 
     let empty_section = page.section("", "");
-    empty_section.append(&up_to_date_label());
+    let empty_label = up_to_date_label();
+    empty_section.append(&empty_label);
     let commit_section = page.section("commit", &tr("Commits"));
-    let update_button = add_update_button(&page, &commit_section, &updates, Job::Shell);
+    let update_button = add_update_button(&page, &commit_section, &updates, job);
 
     let show_commits = {
         let updates = updates.clone();
         let theme = context.theme.clone();
         move || {
-            update_button.set_sensitive(updates.can_start(Job::Shell));
-            let commits = updates.commits.borrow();
+            update_button.set_sensitive(updates.can_start(job));
+            let commits = match job {
+                Job::Dotfiles => {
+                    empty_label.set_text(&updates.dotfiles_status.get().summary());
+                    updates.dotfiles_commits.borrow()
+                }
+                Job::System | Job::Shell => updates.commits.borrow(),
+            };
             fill(&commit_section, &commits, |commit| {
                 commit_row(&theme, commit)
             });

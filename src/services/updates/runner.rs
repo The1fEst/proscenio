@@ -2,6 +2,7 @@ use gtk4::glib;
 use proscenio_protocol::{Decoder, Event, Message, Request};
 use std::cell::{Cell, RefCell};
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::{ChildStdin, Stdio};
 use std::rc::Rc;
 
@@ -17,7 +18,7 @@ use crate::core::i18n::trf;
 use crate::core::{paths, process};
 use crate::services::updates::updateprogress::UpdateProgress;
 
-const FAILED_STATUS: i32 = 1 << 8;
+pub(super) const FAILED_STATUS: i32 = 1 << 8;
 const SHELL_UPDATE: &str = "exec 2>&1
 set -e
 mkdir -p \"$1\"
@@ -27,10 +28,11 @@ makepkg -Acfsi --noconfirm
 systemctl --user restart proscenio";
 const SHELL_COMMAND: &str = "makepkg -Acfsi --noconfirm && systemctl --user restart proscenio";
 
-struct LoggedCommand {
-    text: String,
-    line: Vec<String>,
-    environment: Vec<(&'static str, String)>,
+pub(super) struct LoggedCommand {
+    pub text: String,
+    pub line: Vec<String>,
+    pub current_dir: Option<PathBuf>,
+    pub environment: Vec<(&'static str, String)>,
 }
 
 pub(super) struct Session {
@@ -68,7 +70,7 @@ impl Session {
 }
 
 impl Updates {
-    fn end(&self, status: i32) {
+    pub(super) fn end(&self, status: i32) {
         let elapsed = elapsed_text(glib::monotonic_time() - self.start_time_micros.get());
         let summary = match exit_code(status) {
             Some(0) => trf("Finished in %1", &[&elapsed]),
@@ -94,13 +96,16 @@ impl Updates {
         self.refresh();
     }
 
-    fn run_logged(
+    pub(super) fn run_logged(
         &self,
         command: &LoggedCommand,
         on_line: impl Fn(&str) + 'static,
         on_exit: impl FnOnce(i32) + 'static,
     ) -> Option<u32> {
         let mut scope_command = process::own_scope(None, &command.line);
+        if let Some(dir) = &command.current_dir {
+            scope_command.current_dir(dir);
+        }
         for (name, value) in &command.environment {
             scope_command.env(name, value);
         }
@@ -208,6 +213,7 @@ impl Updates {
                 match session.job {
                     Job::System => self.install_plan(session),
                     Job::Shell => self.start_build(session),
+                    Job::Dotfiles => session.close(),
                 }
             }
             Event::Stage(stage) => self.push_log(stage_text(stage)),
@@ -292,6 +298,7 @@ impl Updates {
             LoggedCommand {
                 text: line.join(" "),
                 line: line.into_iter().map(str::to_owned).collect(),
+                current_dir: None,
                 environment: Vec::new(),
             },
             move |line| {
@@ -325,6 +332,7 @@ impl Updates {
             LoggedCommand {
                 text: SHELL_COMMAND.to_owned(),
                 line,
+                current_dir: None,
                 environment: vec![("PACMAN_AUTH", HELPER.to_owned())],
             },
             |_| {},
@@ -388,6 +396,7 @@ impl Updates {
             &LoggedCommand {
                 text: line.join(" "),
                 line,
+                current_dir: None,
                 environment: Vec::new(),
             },
             |_| {},

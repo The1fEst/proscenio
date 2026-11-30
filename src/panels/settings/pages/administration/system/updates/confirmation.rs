@@ -2,7 +2,7 @@ use gtk4::prelude::*;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use super::shellcommits::commit_row;
+use super::commits::commit_row;
 use super::updatepackages::{flatpak_row, package_row};
 use crate::core::i18n::{tr, trn};
 use crate::services::updates::packages::{build_aur_page_url, version_change};
@@ -48,6 +48,7 @@ pub fn build(
     match job {
         Job::System => fill_packages(&list, theme, &review),
         Job::Shell => fill_commits(&list, theme, &updates.commits.borrow()),
+        Job::Dotfiles => fill_commits(&list, theme, &updates.dotfiles_commits.borrow()),
     }
     let scroll = gtk4::ScrolledWindow::new();
     scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::External);
@@ -87,7 +88,7 @@ pub fn build(
             "Update %1 packages",
             review.count() as u64,
         ),
-        Job::Shell => tr("Update"),
+        Job::Shell | Job::Dotfiles => tr("Update"),
     };
     let update_button = windowdialog::button(theme, &update_text);
     update_button.connect_clicked({

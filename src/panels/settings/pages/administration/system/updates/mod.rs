@@ -1,6 +1,7 @@
+pub mod commits;
 mod confirmation;
+mod dotfiles;
 mod hyprlandplugin;
-pub mod shellcommits;
 pub mod updatepackages;
 
 use gtk4::glib;
@@ -54,6 +55,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         context.subpage_opener("shellcommits"),
     );
 
+    dotfiles::add_section(&page, context);
     hyprlandplugin::add_section(&page);
 
     let (output_section, loading_indicator) = page.busy_section("downloading", &tr("Update"));

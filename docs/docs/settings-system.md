@@ -235,18 +235,23 @@ on `PATH`. The runtime folder is emptied at logout, so restarting the shell star
 
 ![The Updates subpage with the System section's pending packages and the Shell section's commits](/img/screenshots/settings-system-updates.webp)
 
-Two sections show what is pending. Each has one button beside its title: **Update** when there is
+Two sections show what is pending, and a third when a dotfiles repository is
+[registered](#registering-dotfiles). Each has one button beside its title: **Update** when there is
 something to install, otherwise **Check now**, which counts that section's part again, the way the
 [sidebar](sidebar.md#updates) describes: the pending packages under System, the commits the shell is
-behind under Shell. While a section's check runs, a loading indicator turns beside its title and its
-**Check now** is unavailable, and System's also while a system update runs.
+behind under Shell, the commits the dotfiles are behind under the dotfiles' section. While a
+section's check runs, a loading indicator turns beside its title and its **Check now** is
+unavailable, System's also while a system update runs, and the dotfiles' also while a dotfiles
+update runs.
 
 | Section | Row under the title | Update runs |
 |---|---|---|
 | System | **Packages**: how many packages can be upgraded, from the repositories, from AUR and, with Flatpak installed, from Flatpak; when part of the last check failed, the count it did find, if any, and **Could not check for updates** | `/usr/lib/proscenio/proscenio-packages plan ~/.cache/proscenio/pacman` lists the upgrade without a password; after the list is confirmed, `pkexec /usr/lib/proscenio/proscenio-packages session` upgrades the repositories through libalpm (see below); then, when AUR packages are pending, `paru -Sa` or `yay -Sa` with the names of the AUR packages listed, without questions, `--noconfirm` and no PKGBUILD review, with `proscenio-packages` in place of `sudo`; then, when Flatpak updates are pending, `flatpak update --noninteractive --assumeyes --user` and `flatpak update --noninteractive --assumeyes --system`, each only when its installation has an update, as the user (see below) |
 | Shell | **Commits**: how many commits `main` is ahead | after the commits are listed and confirmed, downloads `packaging/PKGBUILD` from `main` into `~/.cache/proscenio/package`, builds and installs it with `makepkg -Acfsi --noconfirm` in a root session of `proscenio-packages`, then restarts `proscenio.service` |
+| the registration's `name`, with the `settings_applications` icon | **Commits**: how many commits the upstream branch is ahead of the installed commit, **No upstream branch**, or **Could not check for updates** | after the commits are listed and confirmed, pulls and runs the registration's install command; see [Dotfiles](#dotfiles) |
 
-The **Hyprland plugin** section after Shell holds the [title bars](title-bars.md#installing)
+The **Hyprland plugin** section after Shell, or after the dotfiles' section when one is registered,
+holds the [title bars](title-bars.md#installing)
 plugin: its card, with a status line showing the progress or outcome of an install, an update or a
 rebuild, and a wavy progress bar that fills with the finished `hyprpm` commands and the stages of `hyprpm update` while one runs. The section's header has an
 **Install** button while `proscenio_hyprland` is not enabled in `hyprpm`, with the notice that says so
@@ -267,14 +272,16 @@ database, an AUR package to `https://aur.archlinux.org/packages/<name>`. A packa
 `http` or `https` address has no such button; a Flatpak update has none.
 **Commits** opens a page with every new commit: its subject and, below it, the first seven
 characters of its hash, which can be selected; the copy button at the end of the row copies the
-full hash. Each of the two pages has an **Update** button beside the title of its first list
+full hash. The dotfiles' **Commits** row opens the same page with the dotfiles' commits. Each of
+these pages has an **Update** button beside the title of its first list
 (**Repositories**, or **AUR** when no repository package is pending, or **Flatpak** when neither is; **Commits**). It starts the same
 update as the button on this page, with the same confirmation dialog. The **Packages** and
 **Commits** rows are unavailable while their count is 0, so a check
 that failed and found no package leaves **Packages** closed, with **Could not check for updates**
 on the row. When part of the last check failed and some packages
 were found, the Packages page reads **Could not check for updates** above them. A page that is open
-when its last item goes reads **Up to date**. Updates run without a terminal, in a systemd scope
+when its last item goes reads **Up to date**; the dotfiles' Commits page reads what their last
+check found. Updates run without a terminal, in a systemd scope
 of their own so that restarting the shell does not stop them, and one at a time: every **Update**
 button is disabled while one runs.
 
@@ -300,6 +307,52 @@ which the shell's [polkit agent](polkit.md) answers. Their output follows the pa
 and the progress bar ends with them. A command that fails does not keep the other from running.
 When only Flatpak updates are pending, no session opens and no `proscenio-packages` password is
 asked for.
+
+#### Dotfiles
+
+The dotfiles' section shows only while `~/.local/state/proscenio/dotfiles.toml` (under
+`$XDG_STATE_HOME` when that is set) holds a valid [registration](#registering-dotfiles). The shell
+reads the file at start and again with every check, so the section's title follows the registration's
+`name` and the section goes when the file does. Its check runs with the shell's and on the same
+schedule, as the [sidebar](sidebar.md#updates) describes. **Update** is unavailable while that check
+runs. It reads the registration and lists the commits again, the way the check finds them, and
+opens the confirmation dialog only when there are any. After the dialog
+the update runs these steps as the user, each only when the one before succeeded, with their output
+in the **Update** section's log:
+
+1. `git -C <repository> pull --ff-only`, with a two-minute limit and the check's environment,
+   which stops when local changes conflict with the incoming commits or the branch has diverged,
+   with git's message in the log.
+2. The registration's `install` command in the repository, without a shell and without root.
+
+When the update ends, the shell reads the registration again, which the install command rewrote,
+and checks again.
+
+#### Registering dotfiles
+
+A dotfiles repository registers itself by writing `$XDG_STATE_HOME/proscenio/dotfiles.toml`
+(`~/.local/state/proscenio/dotfiles.toml` by default) at the end of every successful installation:
+
+```toml
+name = "my-dots"
+repository = "/home/user/Git/my-dots"
+commit = "040c4e44a926ab1f94fcea110a313445daa7ae7c"
+package = "pkg/my-dots"
+install = ["./install.sh", "configs"]
+```
+
+| Key | Value |
+|---|---|
+| `name` | The title of the section on this page and of the sidebar button: a non-empty line |
+| `repository` | The absolute path of the clone, without `..`; it must hold a `.git` |
+| `commit` | The installed commit: its full hash, 40 lowercase hexadecimal digits |
+| `package` | Optional: a folder relative to `repository`, without `..`, that resolves inside it, links included, and holds a `PKGBUILD` |
+| `install` | The command that installs the configs: an array of strings whose first element is not empty; it runs in `repository` as the user, without a shell, and a program with a `/` in a relative path is taken relative to `repository` |
+
+A file that breaks any of these is ignored, with one line in the shell's journal naming the file
+and the reason. The check counts the commits from `commit` to the upstream of the branch checked
+out in `repository`, so the install command writes the commit it installed, and the shell sees the
+update as done once it has. The other keys are not read.
 
 When a system update succeeds, the shell checks whether the [title bars](title-bars.md) plugin was built
 for the installed Hyprland and, when it was not, rebuilds it with `hyprpm update`, as

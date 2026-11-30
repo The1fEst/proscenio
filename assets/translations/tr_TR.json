@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Kilit ekranı duvar kağıdını seç",
   "Reset to the default wallpaper": "Varsayılan duvar kağıdına sıfırla",
   "Use the desktop wallpaper": "Masaüstü duvar kağıdını kullan",
-  "Shown on the lock screen of every monitor": "Her monitörün kilit ekranında gösterilir"
+  "Shown on the lock screen of every monitor": "Her monitörün kilit ekranında gösterilir",
+  "No upstream branch": "Yukarı akış dalı yok"
 }

@@ -115,7 +115,13 @@ impl Index {
             };
             self.entry(hit, page.name, &[], &page.keywords.join(" "))
         });
-        let subpages = SUBPAGES.iter().map(|subpage| {
+        let subpages = SUBPAGES.iter().enumerate().filter_map(|(index, subpage)| {
+            let is_listed_earlier = SUBPAGES[..index]
+                .iter()
+                .any(|earlier| earlier.title == subpage.title && earlier.parent == subpage.parent);
+            if is_listed_earlier {
+                return None;
+            }
             let parent = page_name(subpage.parent);
             let hit = Hit {
                 page: subpage.id,
@@ -124,7 +130,7 @@ impl Index {
                 trail: localize(parent),
                 is_setting: false,
             };
-            self.entry(hit, subpage.title, &[parent], "")
+            Some(self.entry(hit, subpage.title, &[parent], ""))
         });
         let settings = SETTINGS
             .iter()
@@ -231,6 +237,18 @@ mod tests {
         assert!(ranks.windows(2).all(|pair| pair[0] <= pair[1]), "{ranks:?}");
         assert!(ranks.contains(&2));
         assert_eq!(hits[0].title, "Blur");
+    }
+
+    #[test]
+    fn subpages_with_the_same_title_and_parent_are_found_once() {
+        let hits: Vec<Hit> = search("en_US", "commits")
+            .into_iter()
+            .filter(|hit| !hit.is_setting)
+            .collect();
+        assert_eq!(
+            hits.iter().map(|hit| hit.page).collect::<Vec<_>>(),
+            ["shellcommits"]
+        );
     }
 
     #[test]

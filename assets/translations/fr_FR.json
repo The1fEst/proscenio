@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Choisir le fond d'écran de verrouillage",
   "Reset to the default wallpaper": "Rétablir le fond d'écran par défaut",
   "Use the desktop wallpaper": "Utiliser le fond d'écran du bureau",
-  "Shown on the lock screen of every monitor": "Affiché sur l'écran de verrouillage de chaque moniteur"
+  "Shown on the lock screen of every monitor": "Affiché sur l'écran de verrouillage de chaque moniteur",
+  "No upstream branch": "Aucune branche amont"
 }

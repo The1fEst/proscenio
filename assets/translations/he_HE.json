@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "בחירת רקע למסך הנעילה",
   "Reset to the default wallpaper": "איפוס לרקע ברירת המחדל",
   "Use the desktop wallpaper": "שימוש ברקע שולחן העבודה",
-  "Shown on the lock screen of every monitor": "מוצגת במסך הנעילה של כל צג"
+  "Shown on the lock screen of every monitor": "מוצגת במסך הנעילה של כל צג",
+  "No upstream branch": "אין ענף upstream"
 }

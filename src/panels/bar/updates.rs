@@ -10,7 +10,9 @@ pub fn build(updates: &Updates, is_vertical: bool, scope: &Scope) -> gtk4::Widge
     let label = text::symbol("deployed_code_update", pixel_size::LARGER as f64);
     label.set_valign(gtk4::Align::Center);
 
-    let should_show = |updates: &Updates| updates.is_shell_behind() || updates.is_upgrade_advised();
+    let should_show = |updates: &Updates| {
+        updates.is_shell_behind() || updates.is_dotfiles_behind() || updates.is_upgrade_advised()
+    };
     let (holder, set) = if is_vertical {
         label.set_halign(gtk4::Align::Center);
         reveal::vertical(

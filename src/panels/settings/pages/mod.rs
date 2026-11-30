@@ -12,6 +12,7 @@ use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
 use crate::platform::hyprland::hyprconfig::Area;
 use crate::platform::hyprland::settingsmigration;
+use crate::services::updates::Job;
 use crate::ui::widgets::display::text;
 
 pub struct Entry {
@@ -319,7 +320,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 44] = [
+pub const SUBPAGES: [Subpage; 45] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -467,6 +468,11 @@ pub const SUBPAGES: [Subpage; 44] = [
     },
     Subpage {
         id: "shellcommits",
+        title: "Commits",
+        parent: "updates",
+    },
+    Subpage {
+        id: "dotfilescommits",
         title: "Commits",
         parent: "updates",
     },
@@ -641,7 +647,10 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "shortcuts" => input::keyboard::shortcuts::build(context),
         "updates" => administration::system::updates::build(context),
         "updatepackages" => administration::system::updates::updatepackages::build(context),
-        "shellcommits" => administration::system::updates::shellcommits::build(context),
+        "shellcommits" => administration::system::updates::commits::build(context, Job::Shell),
+        "dotfilescommits" => {
+            administration::system::updates::commits::build(context, Job::Dotfiles)
+        }
         "about" => administration::system::about::build(context),
         "services" => administration::system::services::build(context),
         "advanced" => administration::system::advanced::build(context),

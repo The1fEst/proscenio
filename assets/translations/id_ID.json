@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Pilih wallpaper layar kunci",
   "Reset to the default wallpaper": "Setel ulang ke wallpaper bawaan",
   "Use the desktop wallpaper": "Gunakan wallpaper desktop",
-  "Shown on the lock screen of every monitor": "Ditampilkan di layar kunci setiap monitor"
+  "Shown on the lock screen of every monitor": "Ditampilkan di layar kunci setiap monitor",
+  "No upstream branch": "Tidak ada cabang upstream"
 }

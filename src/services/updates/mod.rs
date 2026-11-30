@@ -1,4 +1,6 @@
 mod commits;
+pub mod dotfiles;
+mod dotfilesupdate;
 pub mod flatpak;
 pub mod manager;
 mod output;
@@ -17,6 +19,7 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::{config, watch};
+use crate::services::updates::dotfiles::Registration;
 use crate::services::updates::flatpak::FlatpakUpdate;
 use crate::services::updates::updateprogress::UpdateProgress;
 
@@ -32,6 +35,7 @@ const HELPER: &str = "/usr/lib/proscenio/proscenio-packages";
 pub enum Job {
     System,
     Shell,
+    Dotfiles,
 }
 
 #[derive(Clone)]
@@ -44,6 +48,9 @@ pub struct Updates {
     pub has_package_check_failed: Rc<Cell<bool>>,
     pub commits_behind: Rc<Cell<i32>>,
     pub commits: Rc<RefCell<Vec<Commit>>>,
+    pub dotfiles: Rc<RefCell<Option<Registration>>>,
+    pub dotfiles_status: Rc<Cell<dotfiles::Status>>,
+    pub dotfiles_commits: Rc<RefCell<Vec<Commit>>>,
     pub job: Rc<Cell<Option<Job>>>,
     pub is_installing: Rc<Cell<bool>>,
     pub review: Rc<RefCell<Option<Review>>>,
@@ -61,6 +68,8 @@ pub struct Updates {
     is_package_refresh_queued: Rc<Cell<bool>>,
     pub is_refreshing_shell: Rc<Cell<bool>>,
     is_shell_refresh_queued: Rc<Cell<bool>>,
+    pub is_refreshing_dotfiles: Rc<Cell<bool>>,
+    is_dotfiles_refresh_queued: Rc<Cell<bool>>,
 }
 
 impl Updates {
@@ -74,6 +83,9 @@ impl Updates {
             has_package_check_failed: Rc::new(Cell::new(false)),
             commits_behind: Rc::new(Cell::new(0)),
             commits: Rc::default(),
+            dotfiles: Rc::new(RefCell::new(dotfiles::read_registration())),
+            dotfiles_status: Rc::default(),
+            dotfiles_commits: Rc::default(),
             job: Rc::default(),
             is_installing: Rc::default(),
             review: Rc::default(),
@@ -91,6 +103,8 @@ impl Updates {
             is_package_refresh_queued: Rc::default(),
             is_refreshing_shell: Rc::default(),
             is_shell_refresh_queued: Rc::default(),
+            is_refreshing_dotfiles: Rc::default(),
+            is_dotfiles_refresh_queued: Rc::default(),
         };
         let checker = updates.clone();
         let flatpak_checker = updates.clone();
@@ -135,6 +149,10 @@ impl Updates {
         self.commits_behind.get() > 0
     }
 
+    pub fn is_dotfiles_behind(&self) -> bool {
+        matches!(self.dotfiles_status.get(), dotfiles::Status::Behind(_))
+    }
+
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
         self.listeners.add(listener)
     }
@@ -146,17 +164,24 @@ impl Updates {
     pub fn refresh(&self) {
         self.refresh_packages();
         self.refresh_shell();
+        self.refresh_dotfiles();
     }
 
     pub fn check(&self, job: Job) {
         match job {
             Job::System => self.refresh_packages(),
             Job::Shell => self.refresh_shell(),
+            Job::Dotfiles => self.refresh_dotfiles(),
         }
     }
 
     pub fn can_start(&self, job: Job) -> bool {
-        is_start_allowed(job, self.job.get(), self.has_package_manager.get())
+        is_start_allowed(
+            job,
+            self.job.get(),
+            self.has_package_manager.get(),
+            self.dotfiles.borrow().is_some() && !self.is_refreshing_dotfiles.get(),
+        )
     }
 
     pub fn start(&self, job: Job) {
@@ -175,6 +200,7 @@ impl Updates {
         match job {
             Job::System => self.review_system(),
             Job::Shell => self.review_shell(),
+            Job::Dotfiles => self.review_dotfiles(),
         }
         self.listeners.notify();
         self.output_listeners.notify();
@@ -190,8 +216,18 @@ impl Updates {
     }
 }
 
-fn is_start_allowed(job: Job, running_job: Option<Job>, has_package_manager: bool) -> bool {
-    running_job.is_none() && (job == Job::Shell || has_package_manager)
+fn is_start_allowed(
+    job: Job,
+    running_job: Option<Job>,
+    has_package_manager: bool,
+    are_dotfiles_ready: bool,
+) -> bool {
+    running_job.is_none()
+        && match job {
+            Job::System => has_package_manager,
+            Job::Shell => true,
+            Job::Dotfiles => are_dotfiles_ready,
+        }
 }
 
 #[cfg(test)]
@@ -199,22 +235,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_job_starts_only_when_none_runs_and_a_system_job_also_needs_a_package_manager() {
+    fn a_job_starts_only_when_none_runs_and_has_what_it_updates() {
         let cases = [
-            (Job::System, None, true, true),
-            (Job::System, None, false, false),
-            (Job::System, Some(Job::System), true, false),
-            (Job::System, Some(Job::Shell), true, false),
-            (Job::Shell, None, true, true),
-            (Job::Shell, None, false, true),
-            (Job::Shell, Some(Job::System), false, false),
-            (Job::Shell, Some(Job::Shell), true, false),
+            (Job::System, None, true, false, true),
+            (Job::System, None, false, true, false),
+            (Job::System, Some(Job::System), true, true, false),
+            (Job::System, Some(Job::Shell), true, true, false),
+            (Job::System, Some(Job::Dotfiles), true, true, false),
+            (Job::Shell, None, true, false, true),
+            (Job::Shell, None, false, false, true),
+            (Job::Shell, Some(Job::System), false, true, false),
+            (Job::Shell, Some(Job::Shell), true, true, false),
+            (Job::Shell, Some(Job::Dotfiles), true, true, false),
+            (Job::Dotfiles, None, false, true, true),
+            (Job::Dotfiles, None, true, false, false),
+            (Job::Dotfiles, Some(Job::System), true, true, false),
+            (Job::Dotfiles, Some(Job::Shell), true, true, false),
+            (Job::Dotfiles, Some(Job::Dotfiles), true, true, false),
         ];
-        for (index, (job, running_job, has_package_manager, expected)) in
+        for (index, (job, running_job, has_package_manager, are_dotfiles_ready, expected)) in
             cases.into_iter().enumerate()
         {
             assert_eq!(
-                is_start_allowed(job, running_job, has_package_manager),
+                is_start_allowed(job, running_job, has_package_manager, are_dotfiles_ready),
                 expected,
                 "case {index}",
             );

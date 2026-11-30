@@ -68,8 +68,8 @@ From the top:
 ### Finding a setting
 
 While the search field holds text, the page list gives way to results: pages, found by name and by
-keywords (searching "volume" finds Sound), subpages, and every section, subsection and control by its
-title. Each result shows where it lives below its title, such as `Screen Lock › Style: Blurred`.
+keywords (searching "volume" finds Sound), subpages, once for each name under the same page, and
+every section, subsection and control by its title. Each result shows where it lives below its title, such as `Screen Lock › Style: Blurred`.
 
 - Every word typed has to appear in the title, in that trail, or in a page's keywords.
 - Titles that start with the query come first, then titles that hold every word, then the rest.

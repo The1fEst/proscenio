@@ -474,7 +474,7 @@ From left to right; the ones that come and go slide in and out:
 
 | Indicator | Shown | Looks like |
 |---|---|---|
-| Updates | while the shell is behind its GitHub repository or the package count reaches `updates.adviseUpdateThreshold`; see [Updates](sidebar.md#updates) | `deployed_code_update`, red from `updates.stronglyAdviseUpdateThreshold` packages |
+| Updates | while the shell is behind its GitHub repository, the registered dotfiles are behind theirs, or the package count reaches `updates.adviseUpdateThreshold`; see [Updates](sidebar.md#updates) | `deployed_code_update`, red from `updates.stronglyAdviseUpdateThreshold` packages |
 | Speaker muted | while the default output is muted | `volume_off` |
 | Microphone muted | while the default input is muted | `mic_off` |
 | Notifications | while Do Not Disturb is on, or unread notifications wait | a bell with a dot for unread ones, or `notifications_paused` under Do Not Disturb |

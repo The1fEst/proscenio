@@ -130,17 +130,20 @@ The volume of the default output and of the default input, 0 to 100 %. Muting is
 
 ## Updates
 
-Under the sliders, a row of two wide buttons appears while the shell is behind its repository or
-enough packages wait. The bar shows the `deployed_code_update` indicator at the same time (see
+Under the sliders, a row of two wide buttons appears while the shell or the registered dotfiles are
+behind their repository or enough packages wait. When dotfiles are
+[registered](settings-system.md#registering-dotfiles), the row has a third button and the three
+share its width. The bar shows the `deployed_code_update` indicator at the same time (see
 [Indicators](bar.md#indicators)).
 
 | Button | Status |
 |---|---|
 | Shell update | how many commits `main` of `The1fEst/proscenio` has that the running build lacks, or **Up to date** |
 | System update | how many packages can be upgraded, **Could not check for updates** when the last check failed and found nothing, or **Up to date** |
+| the registration's `name` | how many commits the dotfiles' upstream branch has after the installed commit, **No upstream branch**, **Could not check for updates**, or **Up to date** |
 
-A button with nothing to update is dimmed. While either update runs, both buttons read **Updating…**
-and are dimmed. The System update button turns the primary color from
+A button with nothing to update is dimmed. While any update runs, every button reads **Updating…**
+and is dimmed. The System update button turns the primary color from
 `updates.stronglyAdviseUpdateThreshold` packages (200). Clicking a button closes the sidebar and
 opens the [Updates](settings-system.md#updates) page, where an update starts after a dialog lists
 what it will install.
@@ -178,6 +181,15 @@ While `updates.enableCheck` is on, the shell checks at start and then every
   ahead. A build from a commit GitHub does not have, which it answers with **Not Found**, counts
   as up to date. When the request fails in any other way, such as no network or the API rate
   limit, the count and its commit list stay at the last result, 0 and empty before the first one.
+- **Dotfiles**: when dotfiles are [registered](settings-system.md#registering-dotfiles), the check
+  reads the registration again, finds the upstream of the branch checked out in its repository with
+  `git symbolic-ref` and `git for-each-ref`, runs `git fetch --quiet` with a two-minute limit, and
+  counts the commits from the installed commit to the upstream with `git rev-list --count`, listing
+  them with `git log`. A detached checkout or a branch without an upstream reads **No upstream
+  branch** and counts nothing; a failed fetch or count reads **Could not check for updates** and
+  lists nothing. Git runs as the user with `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, an empty `GIT_ASKPASS` and
+  `SSH_ASKPASS_REQUIRE=never`, so it never asks for a password or passphrase. No check starts
+  while a dotfiles update runs; a check asked for meanwhile runs when the update ends.
 
 ## The notification list
 

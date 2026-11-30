@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "选择锁屏壁纸",
   "Reset to the default wallpaper": "重置为默认壁纸",
   "Use the desktop wallpaper": "使用桌面壁纸",
-  "Shown on the lock screen of every monitor": "显示在每个显示器的锁屏上"
+  "Shown on the lock screen of every monitor": "显示在每个显示器的锁屏上",
+  "No upstream branch": "没有上游分支"
 }

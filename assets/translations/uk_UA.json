@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Вибрати шпалери екрана блокування",
   "Reset to the default wallpaper": "Скинути до типових шпалер",
   "Use the desktop wallpaper": "Використовувати шпалери стільниці",
-  "Shown on the lock screen of every monitor": "Показуються на екрані блокування кожного монітора"
+  "Shown on the lock screen of every monitor": "Показуються на екрані блокування кожного монітора",
+  "No upstream branch": "Немає відстежуваної гілки"
 }

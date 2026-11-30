@@ -1665,5 +1665,6 @@
   "Choose lock screen wallpaper": "Scegli lo sfondo della schermata di blocco",
   "Reset to the default wallpaper": "Ripristina lo sfondo predefinito",
   "Use the desktop wallpaper": "Usa lo sfondo della scrivania",
-  "Shown on the lock screen of every monitor": "Mostrato nella schermata di blocco di ogni monitor"
+  "Shown on the lock screen of every monitor": "Mostrato nella schermata di blocco di ogni monitor",
+  "No upstream branch": "Nessun ramo upstream"
 }

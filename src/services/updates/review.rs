@@ -2,6 +2,7 @@ use gtk4::{gio, glib};
 use proscenio_protocol::Change;
 use std::path::Path;
 
+use super::dotfiles::{Status, read_registration};
 use super::flatpak::FlatpakUpdate;
 use super::packages::{LOCAL_DATABASE, version_change};
 use super::reboot::find_reboot_packages;
@@ -38,7 +39,58 @@ fn choose_commit_notice(is_loaded: bool, commit_count: usize) -> Option<Notice> 
     (commit_count == 0).then_some(Notice::UpToDate)
 }
 
+fn choose_dotfiles_notice(status: Status) -> Option<Notice> {
+    match status {
+        Status::Behind(_) => None,
+        Status::UpToDate => Some(Notice::UpToDate),
+        Status::NoUpstream | Status::CheckFailed => Some(Notice::CheckFailed),
+    }
+}
+
 impl Updates {
+    pub(super) fn review_dotfiles(&self) {
+        if self.is_refreshing_dotfiles.replace(true) {
+            self.abandon();
+            return;
+        }
+        let registration = read_registration();
+        self.dotfiles.replace(registration.clone());
+        let Some(registration) = registration else {
+            self.is_refreshing_dotfiles.set(false);
+            self.dotfiles_status.set(Status::default());
+            self.dotfiles_commits.replace(Vec::new());
+            self.notice.set(Some(Notice::CheckFailed));
+            self.abandon();
+            return;
+        };
+        let updates = self.clone();
+        let start_count = self.start_count.get();
+        glib::spawn_future_local(async move {
+            let status = updates.load_dotfiles_commits(&registration).await;
+            updates.is_refreshing_dotfiles.set(false);
+            let is_awaiting_review = updates.start_count.get() == start_count
+                && updates.job.get() == Some(Job::Dotfiles)
+                && !updates.is_installing.get();
+            if !is_awaiting_review {
+                updates.listeners.notify();
+                if updates.job.get().is_none() && updates.is_dotfiles_refresh_queued.get() {
+                    updates.refresh_dotfiles();
+                }
+                return;
+            }
+            match choose_dotfiles_notice(status) {
+                Some(notice) => {
+                    updates.notice.set(Some(notice));
+                    updates.abandon();
+                }
+                None => {
+                    updates.review.replace(Some(Review::default()));
+                    updates.listeners.notify();
+                }
+            }
+        });
+    }
+
     pub(super) fn review_shell(&self) {
         let updates = self.clone();
         glib::spawn_future_local(async move {
@@ -160,7 +212,11 @@ impl Updates {
         };
         self.is_installing.set(true);
         self.start_time_micros.set(glib::monotonic_time());
-        if !self.start_session(job, review) {
+        let is_started = match job {
+            Job::Dotfiles => self.start_dotfiles_update(),
+            Job::System | Job::Shell => self.start_session(job, review),
+        };
+        if !is_started {
             self.push_log("Could not start the update");
             self.last_job_succeeded.set(Some(false));
             self.abandon();
@@ -187,6 +243,9 @@ impl Updates {
         if self.is_package_refresh_queued.get() {
             self.refresh_packages();
         }
+        if self.is_dotfiles_refresh_queued.get() {
+            self.refresh_dotfiles();
+        }
     }
 }
 
@@ -201,6 +260,23 @@ mod tests {
         assert_eq!(choose_commit_notice(false, 5), Some(Notice::CheckFailed));
         assert_eq!(choose_commit_notice(true, 0), Some(Notice::UpToDate));
         assert_eq!(choose_commit_notice(true, 3), None);
+    }
+
+    #[test]
+    fn a_dotfiles_update_opens_a_dialog_only_with_commits_to_pull() {
+        assert_eq!(choose_dotfiles_notice(Status::Behind(2)), None);
+        assert_eq!(
+            choose_dotfiles_notice(Status::UpToDate),
+            Some(Notice::UpToDate)
+        );
+        assert_eq!(
+            choose_dotfiles_notice(Status::NoUpstream),
+            Some(Notice::CheckFailed)
+        );
+        assert_eq!(
+            choose_dotfiles_notice(Status::CheckFailed),
+            Some(Notice::CheckFailed)
+        );
     }
 
     #[test]
