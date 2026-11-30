@@ -116,10 +116,11 @@ Under **What gets themed**:
 | Shell & utilities | `appearance.wallpaperTheming.enableAppsAndShell` | on |
 | Qt apps | `appearance.wallpaperTheming.enableQtApps` | on |
 | Terminal | `appearance.wallpaperTheming.enableTerminal` | on |
+| sone | `appearance.wallpaperTheming.enableSone` | on |
 
 With **Shell & utilities** off, a wallpaper change runs neither `matugen` nor the shell's own color
-generation, so the Qt and terminal switches only count while it is on. A notice names `matugen` when
-it is missing.
+generation, so the Qt, terminal and sone switches only count while it is on. The sone switch appears only when `~/.config/sone`
+exists. A notice names `matugen` when it is missing.
 
 **Terminal colors** tune the terminal palette and are ignored while terminal theming is off:
 

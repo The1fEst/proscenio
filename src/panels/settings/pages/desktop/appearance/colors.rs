@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::core::i18n::tr;
 use crate::core::{config, tools};
 use crate::panels::settings::content::{Choice, Context, Page, Style};
-use crate::theming::{colors, switchwallqueue};
+use crate::theming::{colors, sone, switchwallqueue};
 
 const FIELD_MARGIN: i32 = 8;
 const PERCENT: f64 = 100.0;
@@ -34,7 +34,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/appearance/wallpaperTheming/enableAppsAndShell",
         true,
     );
-    for (icon, label, pointer) in [
+    let mut themed_apps = vec![
         (
             "tv_options_input_settings",
             "Qt apps",
@@ -45,7 +45,15 @@ pub fn build(context: &Context) -> Rc<Page> {
             "Terminal",
             "/appearance/wallpaperTheming/enableTerminal",
         ),
-    ] {
+    ];
+    if sone::is_installed() {
+        themed_apps.push((
+            "music_note",
+            "sone",
+            "/appearance/wallpaperTheming/enableSone",
+        ));
+    }
+    for (icon, label, pointer) in themed_apps {
         let switch = page.config_switch(&themed_section, icon, &tr(label), pointer, true);
         page.tip(
             &switch.button,

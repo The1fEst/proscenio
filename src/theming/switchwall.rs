@@ -20,7 +20,7 @@ use crate::services::updates;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
 use crate::theming::switchwallqueue::{ColorRequest, Request};
-use crate::theming::{colors, kde};
+use crate::theming::{colors, kde, sone};
 use material_colors::color::Argb;
 use material_colors::hct::Hct;
 
@@ -612,7 +612,9 @@ pub fn refresh_bar_colors() {
         return;
     };
     let scheme = read_scheme_name();
-    apply_bar_colors(source, &scheme, gsettings::prefers_dark(), is_qt_themed());
+    let is_dark = gsettings::prefers_dark();
+    apply_bar_colors(source, &scheme, is_dark, is_qt_themed());
+    apply_sone(source, &scheme, is_dark);
 }
 
 pub fn read_scheme_name() -> String {
@@ -628,6 +630,15 @@ pub fn is_shell_themed() -> bool {
     config::value(&format!("{THEMING}/enableAppsAndShell")) != Some(Value::Bool(false))
 }
 
+fn apply_sone(source: Argb, scheme: &str, is_dark: bool) {
+    if config::value(&format!("{THEMING}/enableSone")) == Some(Value::Bool(false)) {
+        return;
+    }
+    if let Err(error) = sone::apply(source, scheme, is_dark) {
+        eprintln!("sone theme.json: {error}");
+    }
+}
+
 fn apply_kde(scheme: &str) {
     let is_qt_themed = is_qt_themed();
     if let Some(source) = read_source_color() {
@@ -636,6 +647,7 @@ fn apply_kde(scheme: &str) {
             eprintln!("{error}");
         }
         apply_bar_colors(source, scheme, is_dark, is_qt_themed);
+        apply_sone(source, scheme, is_dark);
     }
     if !is_qt_themed {
         return;

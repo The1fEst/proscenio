@@ -276,6 +276,20 @@ The [title bars](title-bars.md#the-bars-colors) take the `Colors:Header` backgro
 With `enableQtApps` off, a run writes nothing for Qt, and the title bars take `surface_container`
 instead.
 
+## sone
+
+With `appearance.wallpaperTheming.enableSone` on, the default, and `~/.config/sone` present,
+proscenio writes `~/.config/sone/theme.json` after each color generation and each light/dark
+refresh, from the source color, the scheme type and the current mode:
+
+```json
+{ "version": 1, "preset": "custom", "custom": { "accent": "#E5B6F2", "background": "#161217" } }
+```
+
+`accent` is the scheme's `primary` and `background` its `surface`. The file is written through a
+temporary file in the same directory and renamed over `theme.json`, which sone reloads while it
+runs. With the switch off, proscenio leaves the file as it is.
+
 ## Code editors
 
 The source color in `color.txt` becomes `material-code.primaryColor` in every one of these editor
