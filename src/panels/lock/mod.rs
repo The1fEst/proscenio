@@ -1,7 +1,6 @@
 mod keyring;
 mod scene;
 mod surfaces;
-mod workspaces;
 
 use gtk4::gdk;
 use gtk4::gio;
@@ -12,7 +11,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use crate::core::listeners::{Listeners, Subscription};
+use crate::core::listeners::Listeners;
 use crate::core::{config, persistent};
 use crate::platform::dbus::fprint::Reader;
 use crate::platform::dbus::lockhint;
@@ -25,17 +24,16 @@ use crate::services::Services;
 use crate::ui::theme::SharedTheme;
 use keyring::unlock_keyring;
 use surfaces::Surface;
-use workspaces::{needs_hiding, parse_active_workspaces, plan_hiding};
 
 const PAM_SERVICE: &str = "login";
 const CLEAR_AFTER: Duration = Duration::from_secs(10);
-const RESTORE_DELAY: Duration = Duration::from_millis(150);
 const GRANT_TIMEOUT: Duration = Duration::from_secs(6);
 const LOCK_WAIT: Duration = Duration::from_millis(500);
 const SLEEP_DELAY_LIMIT: Duration = Duration::from_secs(2);
 const DRAW_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_REPLACEMENTS: u32 = 2;
 const STALL_LIMIT: Duration = Duration::from_secs(1);
+const XRAY_OPTION: &str = "misc:session_lock_xray";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
@@ -122,9 +120,6 @@ pub struct Lock {
     surfaces: RefCell<Vec<Rc<Surface>>>,
     retired_surfaces: RefCell<Vec<Rc<Surface>>>,
     replacement_counts: RefCell<HashMap<String, u32>>,
-    workspaces_to_restore: RefCell<Vec<(String, i64)>>,
-    monitor_names: RefCell<Vec<String>>,
-    monitor_subscription: RefCell<Option<Subscription>>,
     notifier: RefCell<Option<Rc<LockNotifier>>>,
     reader: RefCell<Option<Rc<Reader>>>,
     is_session_locked: Cell<bool>,
@@ -150,6 +145,14 @@ fn choose_stall_action(stall: Duration, replacement_count: u32) -> StallAction {
         return StallAction::GiveUp;
     }
     StallAction::Replace
+}
+
+fn report_workspaces_under_lock() {
+    if hypr::option_bool(XRAY_OPTION) == Some(true) {
+        eprintln!(
+            "lock: Hyprland keeps {XRAY_OPTION} on, so it shows the workspaces until each lock surface has drawn"
+        );
+    }
 }
 
 fn is_ready_for_sleep(is_granted: bool, settled_flags: &[bool]) -> bool {
@@ -181,9 +184,6 @@ impl Lock {
             surfaces: RefCell::new(Vec::new()),
             retired_surfaces: RefCell::new(Vec::new()),
             replacement_counts: RefCell::new(HashMap::new()),
-            workspaces_to_restore: RefCell::new(Vec::new()),
-            monitor_names: RefCell::new(Vec::new()),
-            monitor_subscription: RefCell::new(None),
             notifier: RefCell::new(None),
             reader: RefCell::new(None),
             is_session_locked: Cell::new(false),
@@ -212,6 +212,21 @@ impl Lock {
             },
         );
         lock.notifier.replace(notifier);
+        services
+            .events
+            .subscribe({
+                let lock = Rc::downgrade(&lock);
+                move |event, _| {
+                    let is_locking = lock
+                        .upgrade()
+                        .is_some_and(|lock| lock.instance.borrow().is_some());
+                    if event == "configreloaded" && is_locking {
+                        hypr::hide_workspaces_under_lock();
+                        report_workspaces_under_lock();
+                    }
+                }
+            })
+            .detach();
         let weak = Rc::downgrade(&lock);
         glib::spawn_future_local(async move {
             let Ok(system) = gio::bus_get_future(gio::BusType::System).await else {
@@ -450,11 +465,12 @@ impl Lock {
         self.is_granted.set(false);
         self.has_seen_session_lock.set(false);
         self.services.states.set_screen_locked(true);
+        hypr::hide_workspaces_under_lock();
         instance.lock();
         if self.instance.borrow().is_none() {
             return;
         }
-        self.hide_windows();
+        report_workspaces_under_lock();
         self.watch_finger();
         let grant_timer = glib::timeout_add_local_once(GRANT_TIMEOUT, {
             let lock = Rc::downgrade(self);
@@ -463,7 +479,7 @@ impl Lock {
                     lock.grant_timer.take();
                     if !lock.is_granted.get() {
                         lock.stop_finger();
-                        lock.restore_desktop();
+                        lock.services.states.set_screen_locked(false);
                     }
                 }
             }
@@ -518,24 +534,6 @@ impl Lock {
             self.services.states.set_screen_locked(true);
             self.watch_finger();
         }
-        self.hide_windows();
-        let monitor_names = self
-            .read_active_workspaces()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect();
-        self.monitor_names.replace(monitor_names);
-        let monitor_subscription = self.services.hypr.subscribe({
-            let lock = Rc::downgrade(self);
-            move || {
-                if let Some(lock) = lock.upgrade() {
-                    lock.hide_new_monitors();
-                }
-            }
-        });
-        self.monitor_subscription
-            .replace(Some(monitor_subscription));
         let surfaces = self.surfaces.borrow().clone();
         for surface in &surfaces {
             self.watch_frames(surface);
@@ -589,63 +587,6 @@ impl Lock {
         }
     }
 
-    fn hide_windows(&self) {
-        let monitors = hypr::json("monitors")
-            .and_then(|monitors| monitors.as_array().cloned())
-            .unwrap_or_default();
-        let active_workspaces = parse_active_workspaces(&monitors);
-        let hidden_workspaces = plan_hiding(
-            &mut self.workspaces_to_restore.borrow_mut(),
-            &active_workspaces,
-        );
-        for (name, workspace) in hidden_workspaces {
-            hypr::request(&format!("dispatch hl.dsp.focus({{monitor=\"{name}\"}})"));
-            hypr::request(&format!("dispatch hl.dsp.focus({{workspace={workspace}}})"));
-        }
-    }
-
-    fn read_active_workspaces(&self) -> Option<Vec<(String, i64)>> {
-        let snapshot = self.services.hypr.snapshot();
-        Some(parse_active_workspaces(snapshot.monitors.as_ref()?))
-    }
-
-    fn hide_new_monitors(&self) {
-        let Some(active_workspaces) = self.read_active_workspaces() else {
-            return;
-        };
-        let monitor_names = active_workspaces
-            .iter()
-            .map(|(name, _)| name.clone())
-            .collect();
-        let previous_names = self.monitor_names.replace(monitor_names);
-        if needs_hiding(
-            &active_workspaces,
-            &previous_names,
-            &self.workspaces_to_restore.borrow(),
-        ) {
-            self.hide_windows();
-        }
-    }
-
-    fn restore_windows(&self) {
-        let workspaces = self.workspaces_to_restore.take();
-        glib::timeout_add_local_once(RESTORE_DELAY, move || {
-            let monitors = hypr::json("monitors").and_then(|monitors| monitors.as_array().cloned());
-            for (name, workspace) in workspaces {
-                let is_connected = monitors.as_ref().is_none_or(|monitors| {
-                    monitors.iter().any(|monitor| {
-                        monitor.get("name").and_then(|name| name.as_str()) == Some(&name)
-                    })
-                });
-                if !is_connected {
-                    continue;
-                }
-                hypr::request(&format!("dispatch hl.dsp.focus({{monitor=\"{name}\"}})"));
-                hypr::request(&format!("dispatch hl.dsp.focus({{workspace={workspace}}})"));
-            }
-        });
-    }
-
     fn on_released(self: &Rc<Self>) {
         if let Some(grant_timer) = self.grant_timer.take() {
             grant_timer.remove();
@@ -655,13 +596,12 @@ impl Lock {
         }
         self.has_seen_session_lock.set(false);
         self.instance.replace(None);
-        self.monitor_subscription.take();
         self.stop_finger();
         self.surfaces.borrow_mut().clear();
         self.replacement_counts.borrow_mut().clear();
         let retired_surfaces = self.retired_surfaces.take();
         glib::idle_add_local_once(move || drop(retired_surfaces));
-        self.restore_desktop();
+        self.services.states.set_screen_locked(false);
     }
 
     fn stop_finger(&self) {
@@ -669,13 +609,6 @@ impl Lock {
             reader.stop();
         }
         self.context.is_fingerprint_active.set(false);
-    }
-
-    fn restore_desktop(&self) {
-        if self.services.states.is_screen_locked.get() {
-            self.services.states.set_screen_locked(false);
-            self.restore_windows();
-        }
     }
 
     fn try_unlock(self: &Rc<Self>, should_also_inhibit: bool) {
@@ -791,7 +724,6 @@ impl Lock {
         self.watch_settled(&surface);
         if was_granted {
             self.watch_frames(&surface);
-            self.hide_windows();
         }
     }
 

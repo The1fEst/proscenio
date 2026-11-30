@@ -57,7 +57,6 @@ pub struct WeatherWidget {
     scaled: Scaled,
     screen: (f64, f64),
     settings: Cell<Settings>,
-    is_locked: Cell<bool>,
     random: Cell<Option<(f64, f64)>>,
     drag_position: Cell<Option<(f64, f64)>>,
     x: Cell<Tween>,
@@ -126,7 +125,6 @@ impl WeatherWidget {
             scaled,
             screen,
             settings: Cell::new(Settings::read()),
-            is_locked: Cell::new(false),
             random: Cell::new(None),
             drag_position: Cell::new(None),
             x: Cell::new(Tween::new(0.0, MOVE_MILLIS, EXPRESSIVE_DEFAULT)),
@@ -227,19 +225,13 @@ impl WeatherWidget {
         self.refresh();
     }
 
-    pub fn set_locked(&self, is_locked: bool) {
-        if self.is_locked.replace(is_locked) != is_locked {
-            self.refresh();
-        }
-    }
-
     pub fn on_wallpaper_changed(&self) {
         self.random.set(None);
         self.notify_moved();
     }
 
     fn is_shown(&self) -> bool {
-        self.settings.get().enable && !self.is_locked.get()
+        self.settings.get().enable
     }
 
     fn refresh(&self) {

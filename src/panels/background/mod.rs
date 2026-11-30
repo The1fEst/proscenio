@@ -18,7 +18,6 @@ use crate::services::Services;
 use crate::services::hyprland::fullscreen::Fullscreen;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 use crate::services::network::net::Net;
-use crate::services::session::states::States;
 use crate::ui::anim;
 use crate::ui::theme::{SharedTheme, mix};
 use crate::ui::widgets::display::paint::Paint;
@@ -32,11 +31,7 @@ const SLIDE: f64 = 600.0;
 const ENTRY: f64 = 1000.0;
 const MIDDLE: f64 = 0.5;
 const VEIL: f32 = 0.75;
-const LOCK_ZOOM: f64 = 1.1;
-const LOCK_ZOOM_MILLIS: f64 = 400.0;
 const LOCK_BLUR_RADIUS: f64 = 100.0;
-const LOCK_WASH: f32 = 0.3;
-const ROUNDING_TOLERANCE_PX: f64 = 1.0;
 const VIDEOS: [&str; 5] = [".mp4", ".webm", ".mkv", ".avi", ".mov"];
 
 thread_local! {
@@ -97,21 +92,16 @@ struct Background {
     source: RefCell<String>,
     image: RefCell<Option<Image>>,
     blur_texture: RefCell<Option<gdk::Texture>>,
-    is_blur_enabled: Cell<bool>,
-    cover_tick_id: RefCell<Option<gtk4::TickCallbackId>>,
     x: Rc<anim::Motion>,
     y: Rc<anim::Motion>,
     margins: Cell<[i32; 4]>,
     is_sliding: Cell<bool>,
     is_placed: Cell<bool>,
     is_sidebar_open: Cell<bool>,
-    is_locked: Cell<bool>,
-    zoom: Rc<anim::Motion>,
     is_safety_enforced: Cell<bool>,
     net: Net,
     fullscreen: Fullscreen,
     hypr: HyprState,
-    states: States,
     theme: SharedTheme,
 }
 
@@ -168,17 +158,12 @@ pub fn open(
         source: RefCell::new(String::new()),
         image: RefCell::new(None),
         blur_texture: RefCell::new(None),
-        is_blur_enabled: Cell::new(config::value_bool("/lock/blur/enable", true)),
-        cover_tick_id: RefCell::new(None),
         is_placed: Cell::new(false),
         is_sidebar_open: Cell::new(false),
-        is_locked: Cell::new(false),
-        zoom: anim::Motion::new(&paint, 1.0, LOCK_ZOOM_MILLIS, anim::EXPRESSIVE_DEFAULT),
         is_safety_enforced: Cell::new(false),
         net: services.net.clone(),
         fullscreen: services.fullscreen.clone(),
         hypr: services.hypr.clone(),
-        states: services.states.clone(),
         theme: theme.clone(),
     });
 
@@ -235,35 +220,7 @@ pub fn open(
                 return;
             };
             let bounds = graphene::Rect::new(0.0, 0.0, image.width as f32, image.height as f32);
-            let is_locked = background.is_locked.get();
-            let is_blurred =
-                background.is_blur_enabled.get() && (is_locked || background.zoom.is_running());
-            if !is_blurred {
-                let nearest = gsk::ScalingFilter::Nearest;
-                snapshot.append_scaled_texture(&image.texture, nearest, &bounds);
-                return;
-            }
-            let center = graphene::Point::new(
-                bounds.x() + bounds.width() / 2.0,
-                bounds.y() + bounds.height() / 2.0,
-            );
-            let scale = background.zoom.get() as f32;
-            snapshot.save();
-            snapshot.translate(&center);
-            snapshot.scale(scale, scale);
-            snapshot.translate(&graphene::Point::new(-center.x(), -center.y()));
-            let blur_texture = background.blur_texture.borrow();
-            let texture = blur_texture
-                .as_ref()
-                .filter(|_| is_locked)
-                .unwrap_or(&image.texture);
-            snapshot.append_scaled_texture(texture, gsk::ScalingFilter::Linear, &bounds);
-            if is_locked {
-                let mut wash = background.theme.borrow().colors.col_layer0;
-                wash.set_alpha(wash.alpha() * LOCK_WASH);
-                snapshot.append_color(&wash, &bounds);
-            }
-            snapshot.restore();
+            snapshot.append_scaled_texture(&image.texture, gsk::ScalingFilter::Nearest, &bounds);
         }
     });
 
@@ -308,15 +265,6 @@ pub fn open(
             if background.is_sidebar_open.replace(is_sidebar_open) != is_sidebar_open {
                 background.place();
             }
-            let is_locked = states.is_screen_locked.get();
-            if background.is_locked.replace(is_locked) != is_locked {
-                background.follow_lock();
-            }
-            let is_cover_reported =
-                background.covers_monitor() == states.is_monitor_covered(&background.monitor);
-            if !is_cover_reported && background.cover_tick_id.borrow().is_none() {
-                background.report_cover();
-            }
         }
     }));
     for pointer in ["/background/wallpaperPath", "/background/perMonitor"] {
@@ -355,15 +303,6 @@ pub fn open(
         }
     }));
     background.check_safety();
-    scope.defer({
-        let states = services.states.clone();
-        let monitor = background.monitor.clone();
-        move || states.set_monitor_covered(&monitor, false)
-    });
-    if services.states.is_screen_locked.get() {
-        background.is_locked.set(true);
-        background.follow_lock();
-    }
 
     window.present();
     window
@@ -427,79 +366,6 @@ impl Background {
         surface.set_input_region(Some(&region));
     }
 
-    fn follow_lock(self: &Rc<Self>) {
-        let is_locked = self.is_locked.get();
-        self.clock.set_locked(is_locked);
-        self.weather.set_locked(is_locked);
-        let zoom = if is_locked {
-            config::value_f64("/lock/blur/extraZoom", LOCK_ZOOM)
-        } else {
-            1.0
-        };
-        self.zoom.to(zoom);
-        let layer = if is_locked {
-            Layer::Overlay
-        } else {
-            Layer::Bottom
-        };
-        self.window.set_layer(layer);
-        self.place();
-        let background = Rc::downgrade(self);
-        self.paint.add_tick_callback(move |paint, _| {
-            let Some(background) = background.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            paint.queue_draw();
-            if background.zoom.is_running() {
-                return glib::ControlFlow::Continue;
-            }
-            glib::ControlFlow::Break
-        });
-        self.report_cover();
-    }
-
-    fn covers_monitor(&self) -> bool {
-        let (screen_width, screen_height) = self.screen;
-        let is_image_covering = self.image.borrow().as_ref().is_some_and(|image| {
-            image.width + ROUNDING_TOLERANCE_PX >= screen_width
-                && image.height + ROUNDING_TOLERANCE_PX >= screen_height
-        });
-        let is_zoom_covering =
-            !self.is_blur_enabled.get() || self.zoom.get().min(self.zoom.target()) >= 1.0;
-        self.is_locked.get()
-            && !self.is_safety_enforced.get()
-            && is_image_covering
-            && is_zoom_covering
-    }
-
-    fn report_cover(self: &Rc<Self>) {
-        if let Some(cover_tick_id) = self.cover_tick_id.take() {
-            cover_tick_id.remove();
-        }
-        if !self.covers_monitor() {
-            self.states.set_monitor_covered(&self.monitor, false);
-            return;
-        }
-        self.paint.queue_draw();
-        let background = Rc::downgrade(self);
-        let has_drawn = Cell::new(false);
-        let cover_tick_id = self.paint.add_tick_callback(move |_, _| {
-            let Some(background) = background.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            if !has_drawn.replace(true) {
-                return glib::ControlFlow::Continue;
-            }
-            background.cover_tick_id.take();
-            let is_covered = background.covers_monitor();
-            background
-                .states
-                .set_monitor_covered(&background.monitor, is_covered);
-            glib::ControlFlow::Break
-        });
-        self.cover_tick_id.replace(Some(cover_tick_id));
-    }
-
     fn check_safety(self: &Rc<Self>) {
         let config = config::current();
         let wallpaper = config.wallpaper_for(&self.monitor).to_lowercase();
@@ -512,7 +378,6 @@ impl Background {
         if self.is_safety_enforced.replace(is_safety_enforced) != is_safety_enforced {
             self.follow_margins();
             self.paint.queue_draw();
-            self.report_cover();
             notify_backdrop(&self.monitor);
         }
         self.clock.set_safety_enforced(is_safety_enforced);
@@ -531,7 +396,6 @@ impl Background {
             self.blur_texture.replace(None);
             self.follow_margins();
             self.paint.queue_draw();
-            self.report_cover();
             notify_backdrop(&self.monitor);
             if had_image && self.window.is_visible() {
                 self.window.set_visible(false);
@@ -582,9 +446,6 @@ impl Background {
     fn reblur(self: &Rc<Self>) {
         self.blur_texture.replace(None);
         notify_backdrop(&self.monitor);
-        self.is_blur_enabled
-            .set(config::value_bool("/lock/blur/enable", true));
-        self.report_cover();
         let wallpaper = self.source.borrow().clone();
         let Some(size) = self
             .image
@@ -595,7 +456,7 @@ impl Background {
             return;
         };
         let radius = config::value_f64("/lock/blur/radius", LOCK_BLUR_RADIUS);
-        if !self.is_blur_enabled.get() || radius <= 0.0 {
+        if !config::value_bool("/lock/blur/enable", true) || radius <= 0.0 {
             return;
         }
         let background = Rc::downgrade(self);
@@ -614,9 +475,6 @@ impl Background {
             }
             background.blur_texture.replace(Some(texture));
             notify_backdrop(&background.monitor);
-            if background.is_locked.get() {
-                background.paint.queue_draw();
-            }
         });
     }
 
@@ -687,7 +545,7 @@ impl Background {
         );
         let is_covered = self.fullscreen.covers(&self.monitor);
         self.window
-            .set_visible(self.is_locked.get() || !(self.config.hide_when_fullscreen && is_covered));
+            .set_visible(!(self.config.hide_when_fullscreen && is_covered));
 
         let Some((x, y)) = self.target(view.fraction) else {
             return;
