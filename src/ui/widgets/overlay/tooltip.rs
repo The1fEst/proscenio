@@ -346,13 +346,22 @@ pub fn hover_delay(target: &impl IsA<gtk4::Widget>, tooltip: &Rc<Tooltip>, delay
             }
         }
     });
-    motion_controller.connect_leave({
+    let hide = {
         let tooltip = tooltip.clone();
-        move |_| {
+        move || {
             if let Some(timer) = show_timer.replace(None) {
                 timer.remove();
             }
             tooltip.show(false);
+        }
+    };
+    motion_controller.connect_leave({
+        let hide = hide.clone();
+        move |_| hide()
+    });
+    target.as_ref().connect_sensitive_notify(move |target| {
+        if !target.is_sensitive() {
+            hide();
         }
     });
     target.add_controller(motion_controller);
