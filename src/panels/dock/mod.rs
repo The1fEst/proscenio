@@ -114,7 +114,6 @@ struct Dock {
     root: gtk4::Box,
     preview: Rc<Preview>,
     menu: Rc<ContextMenu>,
-    is_locked: Rc<Cell<bool>>,
     is_covered: Cell<bool>,
     reserve: Reserve,
     urgent_windows: UrgentWindows,
@@ -257,7 +256,6 @@ pub fn open(
         root: root.clone(),
         preview: Preview::new(theme, &root),
         menu: ContextMenu::new(theme, &root),
-        is_locked: services.states.is_screen_locked.clone(),
         is_covered: Cell::new(services.fullscreen.covers(&connector)),
         reserve: Reserve::new(app, monitor, Edge::Bottom, RESERVE_NAMESPACE),
         urgent_windows: services.urgent_windows.clone(),
@@ -674,12 +672,12 @@ impl Dock {
     }
 
     fn swap_surfaces(&self, now: i64) {
-        if self.is_covered.get() && !self.is_locked.get() {
+        if self.is_covered.get() {
             self.reserve.hold(self.window.exclusive_zone());
         } else {
             self.reserve.release();
         }
-        if self.is_locked.get() || self.is_covered.get() {
+        if self.is_covered.get() {
             self.trigger.set_visible(false);
             self.window.set_visible(false);
             return;

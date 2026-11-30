@@ -44,7 +44,6 @@ surfaces, so no sidebar, dock or desktop background either.
 
 The bar hides:
 
-- while the screen is locked;
 - while a fullscreen window covers the active workspace of its screen. A 1×1 transparent surface on
   the background layer (namespace `proscenio:barReserve`) keeps the bar's exclusive zone in the
   meantime;

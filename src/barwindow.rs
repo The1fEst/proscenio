@@ -232,7 +232,7 @@ pub fn open_bar(
         let connector = connector(monitor);
         let window = window.clone();
         move || {
-            let is_bar_requested = states.is_bar_open.get() && !states.is_screen_locked.get();
+            let is_bar_requested = states.is_bar_open.get();
             if is_bar_requested && fullscreen.covers(&connector) {
                 reserve.hold(window.exclusive_zone());
                 window.set_visible(false);

@@ -127,7 +127,7 @@ drag onto it brings the dock back. With hover to reveal off, a hidden dock leave
 `dock.pinnedOnStartup` pins the dock on every monitor, and changing it also pins or unpins the
 running dock. While pinned, the dock reserves its height, so tiled windows end above it.
 
-The dock hides while the screen is locked and while a fullscreen window covers its monitor. Under a
+The dock hides while a fullscreen window covers its monitor. Under a
 fullscreen window a pinned dock keeps its space reserved, so the windows behind do not resize.
 
 ## Window previews

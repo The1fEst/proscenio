@@ -94,8 +94,8 @@ A monitor with a video wallpaper, no wallpaper, the work safety veil, or a wallp
 loaded yet shows the background color with the clock. A shell started with `--no-background` shows
 no clock, and no wallpaper unless a lock screen wallpaper is set. A monitor connected while the
 screen is locked gets a lock surface of its own; one added after the lock was confirmed starts at
-its final zoom, as does a replacement surface. The bar, the dock, the notification popups and the
-on-screen keyboard hide, and the session screen closes. Keyring prompts wait until the screen
+its final zoom, as does a replacement surface. The notification popups and the on-screen
+keyboard hide, and the session screen closes. Keyring prompts wait until the screen
 unlocks.
 
 ### A lock screen wallpaper
@@ -257,8 +257,8 @@ fprintd's `net.reactivated.Fprint` interface.
    replacements, counted afresh at each lock, each wake and each time the display reconnects. Each
    replacement writes a line starting with `lock:` to the journal, and so does a stalled window
    once both are used up.
-3. If Hyprland has not confirmed the lock within six seconds, proscenio shows the bar and the other
-   surfaces it hid again and stops the fingerprint reader, but keeps the request, because the
+3. If Hyprland has not confirmed the lock within six seconds, proscenio shows the surfaces it hid
+   again and stops the fingerprint reader, but keeps the request, because the
    library cannot withdraw a lock that is still pending. When Hyprland confirms it later, they hide
    again, the reader starts again, and the lock screen takes a password or fingerprint as usual.
    Locking again while the request is pending does nothing.
