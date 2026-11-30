@@ -96,13 +96,13 @@ its own; one added after the lock was confirmed starts at its final zoom, as doe
 surface. The bar, the dock, the notification popups and the on-screen keyboard hide, and the
 session screen closes. Keyring prompts wait until the screen unlocks.
 
-Hyprland draws no workspaces under the lock only while `misc:session_lock_xray` is off. Before each
-lock request of its own, and after each Hyprland config reload during the lock, proscenio turns it
-off through `hl.config`; it stays off after unlocking, until Hyprland reloads its config. Until a
-monitor's lock surface has drawn its first frame, Hyprland then shows black there, and its
-"lockdead" screen when the surface is missing for longer than `misc:lockdead_screen_delay`. When the
-option stays on, the journal gets a line starting with `lock:`. With `lock.useHyprlock`, proscenio
-leaves the option alone.
+Keep Hyprland's `misc.session_lock_xray` off, its default: only then does Hyprland draw no
+workspaces under the lock. Until a monitor's lock surface has drawn its first frame, Hyprland then
+shows black there, and its "lockdead" screen when the surface is missing for longer than
+`misc.lockdead_screen_delay`. With the option on, the windows show on a monitor until its lock
+surface has drawn. proscenio only reads the option: when it is on once Hyprland has confirmed the
+lock, or after a config reload during the lock, the journal gets a line starting with `lock:`. With
+`lock.useHyprlock`, proscenio does not read it.
 
 Along the bottom edge, three groups grow into place:
 
@@ -205,7 +205,7 @@ automatic lock timeout and **Lock before sleep**, which edit `hypridle.conf`.
 `src/platform/security/pam.rs` runs the PAM conversation, and `src/platform/dbus/fprint.rs` drives
 fprintd's `net.reactivated.Fprint` interface.
 
-1. proscenio turns `misc:session_lock_xray` off and asks Hyprland for the lock.
+1. proscenio asks Hyprland for the lock.
 2. For every monitor the library reports, proscenio assigns a lock surface and gives its password
    field the keyboard. Each monitor has one lock surface, also when it is connected while the
    screen is locked. A monitor that is disconnected loses its lock surfaces. For 2 seconds

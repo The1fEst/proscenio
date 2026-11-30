@@ -92,10 +92,6 @@ pub fn set_cursor_hides_on_key(should_hide: bool) {
     ));
 }
 
-pub fn hide_workspaces_under_lock() {
-    request("eval hl.config({ misc = { session_lock_xray = false } })");
-}
-
 pub fn option_bool(name: &str) -> Option<bool> {
     let reply = request(&format!("getoption {name}"))?;
     let line = reply.lines().find(|line| line.starts_with("bool: "))?;

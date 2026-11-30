@@ -150,7 +150,7 @@ fn choose_stall_action(stall: Duration, replacement_count: u32) -> StallAction {
 fn report_workspaces_under_lock() {
     if hypr::option_bool(XRAY_OPTION) == Some(true) {
         eprintln!(
-            "lock: Hyprland keeps {XRAY_OPTION} on, so it shows the workspaces until each lock surface has drawn"
+            "lock: Hyprland has {XRAY_OPTION} on, so it shows the workspaces until each lock surface has drawn"
         );
     }
 }
@@ -217,11 +217,8 @@ impl Lock {
             .subscribe({
                 let lock = Rc::downgrade(&lock);
                 move |event, _| {
-                    let is_locking = lock
-                        .upgrade()
-                        .is_some_and(|lock| lock.instance.borrow().is_some());
-                    if event == "configreloaded" && is_locking {
-                        hypr::hide_workspaces_under_lock();
+                    let is_granted = lock.upgrade().is_some_and(|lock| lock.is_granted.get());
+                    if event == "configreloaded" && is_granted {
                         report_workspaces_under_lock();
                     }
                 }
@@ -465,12 +462,10 @@ impl Lock {
         self.is_granted.set(false);
         self.has_seen_session_lock.set(false);
         self.services.states.set_screen_locked(true);
-        hypr::hide_workspaces_under_lock();
         instance.lock();
         if self.instance.borrow().is_none() {
             return;
         }
-        report_workspaces_under_lock();
         self.watch_finger();
         let grant_timer = glib::timeout_add_local_once(GRANT_TIMEOUT, {
             let lock = Rc::downgrade(self);
@@ -529,6 +524,7 @@ impl Lock {
         }
         self.is_granted.set(true);
         lockhint::set(true);
+        report_workspaces_under_lock();
         self.has_seen_session_lock.set(self.is_session_locked.get());
         if !self.services.states.is_screen_locked.get() {
             self.services.states.set_screen_locked(true);
