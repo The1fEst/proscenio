@@ -52,8 +52,7 @@ surface then gets one.
 When the shell crashes or restarts while the screen is locked, Hyprland keeps the session locked and
 shows its "lockdead" screen. The shell that starts next locks again at once and takes the password
 as before; for Hyprland to hand the session to the new lock, `misc.allow_session_lock_restore` has
-to be on, and without it the "lockdead" screen stays. Unlocking returns each monitor to the
-workspace it was on before the first lock.
+to be on, and without it the "lockdead" screen stays.
 
 While its lock holds, proscenio sets logind's `LockedHint` on the session, which
 `loginctl show-session --property=LockedHint` shows, and it clears the hint when the lock lifts. At
@@ -74,28 +73,36 @@ restarted inside the same logind session while locked, which would otherwise ope
 
 ## What the lock screen shows
 
-The lock surfaces are transparent, and what shows through is the desktop, changed for the lock:
+Each monitor's lock surface is opaque and draws the whole lock screen itself, so nothing under it
+shows through:
 
-- Every monitor moves to an empty workspace, numbered 2147483647 minus its current one, so no window
-  shows. 150 ms after unlocking, each monitor goes back to the workspace it was on.
-- The [background](background.md) moves above the other layers. With `lock.blur.enable` on (the
-  default), it zooms in by `lock.blur.extraZoom` (110 %) over 400 ms and draws the wallpaper blurred
-  by `lock.blur.radius` (100), washed with the background color.
-- The background's clock moves to the center of the screen with `lock.centerClock` and carries a
-  "Locked" badge with `lock.showLockedText`. Both are on by default.
-- The bar, the dock, the notification popups and the on-screen keyboard hide, and the session screen
-  closes. Keyring prompts wait until the screen unlocks.
+- The background color (`colLayer0Base`) fills the surface, and shows wherever the wallpaper
+  does not cover the screen.
+- Over it, the wallpaper the monitor's [background](background.md) has loaded, at the same place
+  on the screen. With `lock.blur.enable` on (the default), the lock screen shows the background's
+  copy of it blurred by `lock.blur.radius` (100), under `colLayer0` at 30 % of its opacity, and
+  zooms it in by `lock.blur.extraZoom` (110 %) over 400 ms. Until the blurred copy is ready, and
+  always with a radius of 0, it shows the sharp wallpaper that way. With the blur off, it shows the
+  sharp wallpaper as the desktop does.
+- Its own copy of the background's clock, in the locked style
+  (`background.widgets.clock.styleLocked`): at the center of the screen with `lock.centerClock`,
+  otherwise at the clock's own place (its `x` and `y`, or the desktop clock's random spot) without
+  the parallax slide, and with a "Locked" badge with `lock.showLockedText`. Both are on by default.
 
-A monitor connected while the screen is locked gets the same treatment: it moves to its own empty
-workspace, and its background starts out locked. A monitor that disconnects and comes back keeps
-the workspace it had when it was first hidden during this lock, and unlocking returns it there.
-Unlocking skips monitors that are no longer connected.
+A monitor with a video wallpaper, no wallpaper, the work safety veil, or a wallpaper that has not
+loaded yet shows the background color with the clock. A shell started with `--no-background` shows
+the background color only. A monitor connected while the screen is locked gets a lock surface of
+its own; one added after the lock was confirmed starts at its final zoom, as does a replacement
+surface. The bar, the dock, the notification popups and the on-screen keyboard hide, and the
+session screen closes. Keyring prompts wait until the screen unlocks.
 
-Each lock surface paints the opaque background color until that monitor's background, above the
-other layers, has drawn a wallpaper that fills the screen; then the color fades out over 200 ms. A
-monitor whose background is off, shows a video, has the work safety veil, or draws a wallpaper
-smaller than the screen (`background.parallax.workspaceZoom` below 1, or `lock.blur.extraZoom`
-below 1 with the blur on) keeps the opaque color for as long as the screen is locked.
+Hyprland draws no workspaces under the lock only while `misc:session_lock_xray` is off. Before each
+lock request of its own, and after each Hyprland config reload during the lock, proscenio turns it
+off through `hl.config`; it stays off after unlocking, until Hyprland reloads its config. Until a
+monitor's lock surface has drawn its first frame, Hyprland then shows black there, and its
+"lockdead" screen when the surface is missing for longer than `misc:lockdead_screen_delay`. When the
+option stays on, the journal gets a line starting with `lock:`. With `lock.useHyprlock`, proscenio
+leaves the option alone.
 
 Along the bottom edge, three groups grow into place:
 
@@ -198,8 +205,7 @@ automatic lock timeout and **Lock before sleep**, which edit `hypridle.conf`.
 `src/platform/security/pam.rs` runs the PAM conversation, and `src/platform/dbus/fprint.rs` drives
 fprintd's `net.reactivated.Fprint` interface.
 
-1. proscenio asks Hyprland for the lock first and only then moves the workspaces, so that another
-   locker cannot get in between.
+1. proscenio turns `misc:session_lock_xray` off and asks Hyprland for the lock.
 2. For every monitor the library reports, proscenio assigns a lock surface and gives its password
    field the keyboard. Each monitor has one lock surface, also when it is connected while the
    screen is locked. A monitor that is disconnected loses its lock surfaces. For 2 seconds
@@ -209,17 +215,17 @@ fprintd's `net.reactivated.Fprint` interface.
    replacements, counted afresh at each lock, each wake and each time the display reconnects. Each
    replacement writes a line starting with `lock:` to the journal, and so does a stalled window
    once both are used up.
-3. If Hyprland has not confirmed the lock within six seconds, proscenio puts the desktop back and
-   stops the fingerprint reader, but keeps the request, because the library cannot withdraw a lock
-   that is still pending. When Hyprland confirms it later, the workspaces are moved away again, the
-   reader starts again, and the lock screen takes a password or fingerprint as usual. Locking again
-   while the request is pending does nothing.
+3. If Hyprland has not confirmed the lock within six seconds, proscenio shows the bar and the other
+   surfaces it hid again and stops the fingerprint reader, but keeps the request, because the
+   library cannot withdraw a lock that is still pending. When Hyprland confirms it later, they hide
+   again, the reader starts again, and the lock screen takes a password or fingerprint as usual.
+   Locking again while the request is pending does nothing.
 
 proscenio also follows the session's lock state through `hyprland-lock-notify-v1`
 (`src/platform/wayland/locknotify.rs`). Once its lock has been confirmed, a session that turns
-unlocked means another program lifted it, and proscenio drops its own lock and puts the desktop
-back. At start, proscenio waits for Hyprland's answer to the lock notification request, which
-reports a session that is already locked, before it decides whether to lock.
+unlocked means another program lifted it, and proscenio drops its own lock. At start, proscenio
+waits for Hyprland's answer to the lock notification request, which reports a session that is
+already locked, before it decides whether to lock.
 `src/platform/dbus/lockhint.rs` reads and sets `LockedHint` on logind's
 `/org/freedesktop/login1/session/auto`.
 

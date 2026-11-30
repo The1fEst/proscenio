@@ -1,7 +1,7 @@
 ---
 title: The background
 sidebar_label: Background
-description: The wallpaper window on each monitor, how the wallpaper is sized and slides with the workspaces, its blur on the lock screen, and the clock and weather widgets drawn over it.
+description: The wallpaper window on each monitor, how the wallpaper is sized and slides with the workspaces, the wallpaper and clock it lends the lock screen, and the clock and weather widgets drawn over it.
 ---
 
 # The background
@@ -28,8 +28,7 @@ Most of what follows is set on the **Appearance › Background** page of the set
 
 **Fullscreen windows.** With `background.hideWhenFullscreen` on (the default, *Hide when a window
 is fullscreen*), the background hides while a fullscreen window is on the workspace the monitor
-shows. Only real fullscreen counts; a maximized window does not. While the screen is locked the
-background always shows.
+shows. Only real fullscreen counts; a maximized window does not.
 
 **Video wallpapers.** A `wallpaperPath` ending in `.mp4`, `.webm`, `.mkv`, `.avi` or `.mov` is
 played by `mpvpaper`, one instance per monitor, started when the wallpaper is picked (see
@@ -64,7 +63,7 @@ DP-2 = "/home/me/Pictures/Wallpapers/dunes.jpg"
   picture for a monitor other than the main display stops the video on that monitor only.
 - When Hyprland cannot be asked which monitor is the main display, a pick for a named monitor is
   stored as that monitor's entry and leaves `wallpaperPath` and the colors alone.
-- On the lock screen each monitor's background blurs that monitor's own wallpaper.
+- Each monitor's lock surface shows that monitor's own wallpaper.
 - The work safety check below looks at the path each monitor shows.
 
 ## Slideshow
@@ -150,11 +149,11 @@ background windows, so the change shows at once.
 
 ## On the lock screen
 
-When the session locks, the background zooms in by `lock.blur.extraZoom` (default `1.1`) over
-400 ms and shows a blurred copy of the wallpaper under a 30% wash of the shell's background color.
-Once the zoom settles, the window moves to the overlay layer. The lock screen's own surfaces are
-transparent, so this blurred wallpaper, with the clock, is what shows behind the password field.
-On unlock the window drops back to the bottom layer and the sharp wallpaper zooms back out.
+The [lock screen](lock.md) draws each monitor's wallpaper itself, from the pictures that monitor's
+background has already loaded, at the place the background shows it: the sharp one, or, with the
+blur on, a blurred copy that it zooms in by `lock.blur.extraZoom` (default `1.1`) over 400 ms, under
+the shell's `colLayer0` at 30% of its opacity. The background window itself stays on the bottom
+layer, under the lock.
 
 | Setting | Key | Default |
 |---|---|---|
@@ -163,13 +162,14 @@ On unlock the window drops back to the bottom layer and the sharp wallpaper zoom
 | Blur radius | `lock.blur.radius` | `100` |
 
 These are on **Privacy & Security › Screen Lock**, under *Style: Blurred* (see
-[Power settings](settings-power.md)). With the blur off, the wallpaper stays as it is while locked.
+[Power settings](settings-power.md)). With the blur off, the lock screen shows the sharp wallpaper.
 See [The lock screen](lock.md) for the rest of the lock.
 
-The blurred copy is made once per wallpaper and radius, off the main thread, not on every frame:
-the image is decoded at a reduced size (at most eight times smaller, depending on the radius),
-blurred with three box passes whose combined spread matches a Gaussian, and stretched over the
-wallpaper while locked.
+The background makes the blurred copy once per wallpaper and radius, whether or not the screen is
+locked, off the main thread, not on every frame: the image is decoded at a reduced size (at most
+eight times smaller, depending on the radius), blurred with three box passes whose combined spread
+matches a Gaussian, and stretched over the wallpaper by the lock screen. The lock screen shares
+the background's pictures and decodes none of its own.
 
 ## Desktop widgets
 
@@ -182,11 +182,10 @@ placement:
 | Random | `random` | The widget sits at a random spot at least 200 pixels from every edge, picked again for each new wallpaper. |
 
 The widgets slide with the wallpaper, by `widgetsFactor / workspaceZoom` times the wallpaper's own
-offset from center (about 1.12 times as far with the defaults). While the screen is locked they
-stop following the wallpaper.
+offset from center (about 1.12 times as far with the defaults).
 
-The window takes input only over a widget that can be dragged: one that is enabled, set to
-*Draggable*, and not on the lock screen. Everywhere else, clicks go through to the desktop.
+The window takes input only over a widget that can be dragged: one that is enabled and set to
+*Draggable*. Everywhere else, clicks go through to the desktop.
 
 ### The clock
 
@@ -209,12 +208,14 @@ There are two styles:
   with hands and a date in the styles below. The quote, when set, sits in a bubble under it.
 - **Digital**, the time in large type, with the date and the quote under it.
 
-On the lock screen the clock moves to the center of the screen over 500 ms when
-`lock.centerClock` is on (the default), and shows a "Locked" badge under it when
-`lock.showLockedText` is on (also the default). Both are on the *Screen Lock* page.
+The lock screen shows a clock of its own with these settings, in the `styleLocked` style: at the
+center of the screen when `lock.centerClock` is on (the default), otherwise at the clock's own place
+without the parallax slide, and with a "Locked" badge under it when `lock.showLockedText` is on
+(also the default). Both are on the *Screen Lock* page. With `showOnlyWhenLocked` on, only the lock
+screen's clock shows.
 
 The clock follows `time.format` and `time.dateFormat` (see [System settings](settings-system.md)).
-It updates once a minute, or every second while the screen is locked, while `time.secondPrecision`
+It updates once a minute, or every second on the lock screen, while `time.secondPrecision`
 is on, or when the time format shows seconds. A date format with seconds does the same while the
 digital clock shows the date. It does not update while it is turned off, or while
 `showOnlyWhenLocked` hides it. When the time moves back, or on by more than 90 seconds at once, such
@@ -263,8 +264,8 @@ variable-font axes, so only fonts that have them, such as Google Sans Flex, resp
 
 A 200-pixel pill in the primary container color, with the temperature at the top right and the
 weather symbol at the bottom left. Its keys are under `background.widgets.weather`: `enable`
-(default off), `placementStrategy` (default `free`), and `x` and `y` (default 400 and 100). It fades
-out while the screen is locked.
+(default off), `placementStrategy` (default `free`), and `x` and `y` (default 400 and 100). The lock
+screen does not show it.
 
 The card shows what the shell's weather service fetches, and the service runs only while
 `bar.weather.enable` is on; without it the card shows `--°`. The location and units are set there

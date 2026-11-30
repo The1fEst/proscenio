@@ -31,6 +31,7 @@ proscenio [--no-background]
 ```
 
 `--no-background` leaves out the background surfaces, for when another program draws the wallpaper.
+The lock screen then shows its background color without a wallpaper or a clock.
 
 The shell is a GTK application with the ID `dev.fEst.Proscenio` on the session bus. Started while
 another one runs, it hands over to that one and exits, so a session never gets two shells. When the
