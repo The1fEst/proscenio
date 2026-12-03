@@ -105,7 +105,11 @@ pub fn app_dialog(
             }
         });
         list.append(&item);
-        let words = format!("{name}\n{id}\n{}", app.executable().display()).to_lowercase();
+        let words = format!(
+            "{name}\n{id}\n{}",
+            app.executable().unwrap_or_default().display()
+        )
+        .to_lowercase();
         rows.push((words, item));
     }
     let scroll = gtk4::ScrolledWindow::new();
