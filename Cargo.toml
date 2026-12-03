@@ -13,7 +13,7 @@ aes = "0.9"
 bitflags = "2"
 cbc = { version = "0.2", features = ["alloc"] }
 crypto-bigint = "0.7"
-getrandom = "0.3"
+getrandom = "0.4"
 hkdf = "0.13"
 sha2 = "0.11"
 gdk4-wayland = { version = "0.11", features = ["wayland_crate"] }
