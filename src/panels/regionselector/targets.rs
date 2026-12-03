@@ -69,16 +69,17 @@ fn window_area(client: &Value, title_bars: &TitleBars) -> ((f64, f64), (f64, f64
     }
 }
 
+fn is_fullscreen(client: &Value) -> bool {
+    client
+        .get("fullscreen")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        > 0
+}
+
 fn order_by_stacking(mut clients: Vec<Value>) -> Vec<Value> {
     let is_floating =
         |client: &Value| client.get("floating").and_then(Value::as_bool) == Some(true);
-    let is_fullscreen = |client: &Value| {
-        client
-            .get("fullscreen")
-            .and_then(Value::as_i64)
-            .unwrap_or(0)
-            > 0
-    };
     let is_over_fullscreen = |client: &Value| {
         is_floating(client)
             && client.get("allowedOverFullscreen").and_then(Value::as_bool) == Some(true)
@@ -104,6 +105,31 @@ fn order_by_stacking(mut clients: Vec<Value>) -> Vec<Value> {
     clients
 }
 
+fn order_by_workspace_stack(
+    clients: Vec<Value>,
+    active_workspace_id: i64,
+    special_workspace_id: Option<i64>,
+) -> Vec<Value> {
+    let order_on_workspace = |id: i64| {
+        order_by_stacking(
+            clients
+                .iter()
+                .filter(|client| {
+                    client.pointer("/workspace/id").and_then(Value::as_i64) == Some(id)
+                })
+                .cloned()
+                .collect(),
+        )
+    };
+    let mut stack = special_workspace_id
+        .map(order_on_workspace)
+        .unwrap_or_default();
+    if !stack.iter().any(is_fullscreen) {
+        stack.extend(order_on_workspace(active_workspace_id));
+    }
+    stack
+}
+
 pub(super) fn targets(
     name: &str,
     offset: (f64, f64),
@@ -118,7 +144,17 @@ pub(super) fn targets(
         .as_ref()
         .and_then(|entry| entry.pointer("/activeWorkspace/id"))
         .and_then(Value::as_i64)
-        .unwrap_or(0) as i32;
+        .unwrap_or(0);
+    let special_workspace_id = monitor
+        .as_ref()
+        .filter(|entry| {
+            entry
+                .pointer("/specialWorkspace/name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| !name.is_empty())
+        })
+        .and_then(|entry| entry.pointer("/specialWorkspace/id"))
+        .and_then(Value::as_i64);
     let bounds = |position: (f64, f64), size: (f64, f64)| {
         [position.0 - offset.0, position.1 - offset.1, size.0, size.1]
     };
@@ -145,16 +181,12 @@ pub(super) fn targets(
             })
         })
         .collect();
-    let clients = order_by_stacking(
+    let clients = order_by_workspace_stack(
         hypr::json("clients")
             .and_then(|value| value.as_array().cloned())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|client| {
-                client.pointer("/workspace/id").and_then(Value::as_i64)
-                    == Some(active_workspace_id as i64)
-            })
-            .collect(),
+            .unwrap_or_default(),
+        active_workspace_id,
+        special_workspace_id,
     );
     let default_rounding = hypr::option_int("decoration:rounding").unwrap_or(0) as f64;
     let window_rounding = |client: &Value| {
@@ -268,6 +300,63 @@ mod tests {
         ];
         for (name, clients, expected) in cases {
             let ordered = order_by_stacking(clients);
+            let classes: Vec<&str> = ordered
+                .iter()
+                .map(|client| client["class"].as_str().unwrap())
+                .collect();
+            assert_eq!(classes, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn special_workspace_windows_come_first_and_fullscreen_applies_per_workspace() {
+        let build_client = |class: &str, workspace: i64, fullscreen: i64, focus_history_id: i64| {
+            let mut client = build_stacked_client(class, true, fullscreen, false, focus_history_id);
+            client["workspace"] = json!({ "id": workspace });
+            client
+        };
+        let cases = [
+            (
+                "special above normal",
+                vec![
+                    build_client("normal", 6, 0, 0),
+                    build_client("special", -98, 0, 1),
+                    build_client("elsewhere", 7, 0, 2),
+                ],
+                Some(-98),
+                vec!["special", "normal"],
+            ),
+            (
+                "special hidden",
+                vec![
+                    build_client("normal", 6, 0, 0),
+                    build_client("special", -98, 0, 1),
+                ],
+                None,
+                vec!["normal"],
+            ),
+            (
+                "normal fullscreen keeps special",
+                vec![
+                    build_client("full", 6, 2, 0),
+                    build_client("special", -98, 0, 1),
+                ],
+                Some(-98),
+                vec!["special", "full"],
+            ),
+            (
+                "special fullscreen drops normal",
+                vec![
+                    build_client("normal", 6, 0, 0),
+                    build_client("full", -98, 2, 1),
+                    build_client("hidden", -98, 0, 2),
+                ],
+                Some(-98),
+                vec!["full"],
+            ),
+        ];
+        for (name, clients, special_workspace_id, expected) in cases {
+            let ordered = order_by_workspace_stack(clients, 6, special_workspace_id);
             let classes: Vec<&str> = ordered
                 .iter()
                 .map(|client| client["class"].as_str().unwrap())
