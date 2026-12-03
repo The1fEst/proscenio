@@ -281,6 +281,9 @@ pub const PAGES: &[Entry] = &[
             "recording",
             "clipboard",
             "safety",
+            "mayido",
+            "permission",
+            "input",
         ],
     },
     Entry {
@@ -320,7 +323,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 45] = [
+pub const SUBPAGES: [Subpage; 46] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -434,6 +437,11 @@ pub const SUBPAGES: [Subpage; 45] = [
     Subpage {
         id: "capture",
         title: "Screenshots & Recording",
+        parent: "privacy",
+    },
+    Subpage {
+        id: "mayido",
+        title: "Input Permissions",
         parent: "privacy",
     },
     Subpage {
@@ -637,6 +645,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "search" => software::search::build(context),
         "privacy" => administration::privacy::build(context),
         "capture" => administration::privacy::capture::build(context),
+        "mayido" => administration::privacy::mayido::build(context),
         "system" => administration::system::build(context),
         "region" => administration::system::region::build(context),
         "datetime" => administration::system::datetime::build(context),

@@ -7,6 +7,7 @@ pub mod desktop;
 pub mod locale;
 pub mod loginshell;
 pub mod mayido;
+pub mod mayidopermissions;
 pub mod readiness;
 pub mod sessionenvironment;
 pub mod terminals;

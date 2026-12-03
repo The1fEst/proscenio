@@ -11,7 +11,7 @@ These settings span three pages of the settings window and their subpages:
 | Page | Subpages |
 |---|---|
 | Notifications | |
-| Privacy & Security | Screen Lock, Screenshots & Recording |
+| Privacy & Security | Screen Lock, Screenshots & Recording, Input Permissions |
 | System | Region & Language, Date & Time, Users, Autostart, Updates, About, Services, Advanced |
 
 Controls bound to the shell's config write `~/.config/proscenio/config.toml`. Its keys below are
@@ -64,8 +64,8 @@ and replaces the urgency the app asks for. See [Notifications](notifications.md#
 
 ## Privacy & Security
 
-**System** holds two link rows: **Screen Lock**, the settings of the [lock screen](lock.md),
-described on [Power and screen lock](settings-power.md), and **Screenshots & Recording**.
+**System** holds three link rows: **Screen Lock**, the settings of the [lock screen](lock.md),
+described on [Power and screen lock](settings-power.md), **Screenshots & Recording** and **Input Permissions**.
 
 ### Work safety
 
@@ -109,6 +109,30 @@ snip actions, `wf-recorder` and `slurp` for recording.
 A screenshot always goes to the clipboard; **Also save to a file** keeps a file in the folder as
 well. The region selector is the one screen snipping uses; see
 [Region selector](region-selector.md).
+
+### Input Permissions
+
+The page manages `mayido`, the daemon that lets programs type and click only with permission. Every
+change runs the `mayido` command. A notice names `mayido` when it is missing, and the page holds
+nothing else then. Failures show in red at the top of the page: `The mayido daemon is not running`
+when the daemon is stopped, and `mayido refused the change` with the daemon's reason when it
+refuses, for example a loosened rule while the session is locked.
+
+| Section | Control | Effect |
+|---|---|---|
+| Input permissions | Refresh | Reloads the lists and the prompt position and reconnects the event log |
+| App rules | Rule duration | Until changed, 10 minutes, 30 minutes, 1 hour, 8 hours or 1 day; applies to the next Allow, Deny or Ask |
+| App rules | one card per rule | Allow, Deny or Ask runs `mayido set`; the delete button runs `mayido forget`; a rule that expires shows the time left |
+| App rules | Add a rule | An app's file name or program path, then Allow, Deny or Ask |
+| Live grants | one card per grant | The process, its pid and how long it lasts: time left, until the session closes or until the process exits |
+| Live grants | Revoke all | `mayido revoke --all` |
+| Prompt window | Position | One of the nine anchors, such as Top right |
+| Prompt window | Horizontal gap, Vertical gap | 0–2000 px in steps of 4 |
+| Event log | | The last 50 events of `mayido watch`, newest first |
+
+The prompt controls stay disabled until the position has loaded. The lists load when the page is shown and again after every change and every grant or revoke event.
+The event stream runs only while the page is shown. The prompt position is the one `mayido prompt
+position` prints and stores in `~/.config/mayido/prompt.json`.
 
 ## System
 

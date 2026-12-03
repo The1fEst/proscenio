@@ -1,5 +1,6 @@
 pub mod capture;
 pub mod lock;
+pub mod mayido;
 
 use gtk4::prelude::*;
 use serde_json::Value;
@@ -36,6 +37,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Screenshots & Recording"),
         &tr("Where captures go and how the region selector behaves"),
         context.subpage_opener("capture"),
+    );
+    page.link_row(
+        &system_section,
+        "admin_panel_settings",
+        &tr("Input Permissions"),
+        &tr("Which apps may type and click for you"),
+        context.subpage_opener("mayido"),
     );
 
     let safety_section = page.section("work_alert", &tr("Work safety"));

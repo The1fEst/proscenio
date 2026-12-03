@@ -112,7 +112,7 @@ back.
 | [Keyboard](settings-input.md) | `keyboard` | Keyboard Shortcuts (`shortcuts`), Keyboard options (`keyoptions`) |
 | [Devices](settings-devices.md) | `devices` | — |
 | [Accessibility](settings-input.md) | `accessibility` | — |
-| [Privacy & Security](settings-system.md) | `privacy` | [Screen Lock](settings-power.md) (`lock`), Screenshots & Recording (`capture`) |
+| [Privacy & Security](settings-system.md) | `privacy` | [Screen Lock](settings-power.md) (`lock`), Screenshots & Recording (`capture`), Input Permissions (`mayido`) |
 | [System](settings-system.md) | `system` | Region & Language (`region`), Date & Time (`datetime`), Users (`users`), Autostart (`autostart`), About (`about`), Services (`services`), Advanced (`advanced`) |
 
 Quick and Search are described at the end of this page.
