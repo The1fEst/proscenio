@@ -116,17 +116,10 @@ pub fn build(context: &Context) -> Rc<Page> {
                 (false, false) => tr("Up to date"),
             });
             packages_button.set_sensitive(count > 0);
-            let commits_behind = updates.commits_behind.get();
-            commits_button.set_sensitive(commits_behind > 0);
-            commits_summary_label.set_text(&if commits_behind > 0 {
-                trn(
-                    "%1 commit behind",
-                    "%1 commits behind",
-                    commits_behind as u64,
-                )
-            } else {
-                tr("Up to date")
-            });
+            let shell_status = updates.shell_status.get();
+            let is_shell_behind = updates.is_shell_behind();
+            commits_button.set_sensitive(is_shell_behind);
+            commits_summary_label.set_text(&shell_status.summary());
 
             let job = updates.job.get();
             let is_checking_packages = updates.is_refreshing_packages.get();
@@ -142,8 +135,8 @@ pub fn build(context: &Context) -> Rc<Page> {
             system_check_button.set_visible(count == 0);
             system_update_button.set_visible(count > 0);
             system_update_button.set_sensitive(updates.can_start(Job::System));
-            shell_check_button.set_visible(commits_behind == 0);
-            shell_update_button.set_visible(commits_behind > 0);
+            shell_check_button.set_visible(!is_shell_behind);
+            shell_update_button.set_visible(is_shell_behind);
             shell_update_button.set_sensitive(updates.can_start(Job::Shell));
             loading_indicator.area.set_visible(job.is_some());
             loading_indicator.set_loading(job.is_some());

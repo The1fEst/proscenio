@@ -46,7 +46,7 @@ pub struct Updates {
     pub package_urls: Rc<RefCell<HashMap<String, String>>>,
     pub has_package_manager: Rc<Cell<bool>>,
     pub has_package_check_failed: Rc<Cell<bool>>,
-    pub commits_behind: Rc<Cell<i32>>,
+    pub shell_status: Rc<Cell<dotfiles::Status>>,
     pub commits: Rc<RefCell<Vec<Commit>>>,
     pub dotfiles: Rc<RefCell<Option<Registration>>>,
     pub dotfiles_status: Rc<Cell<dotfiles::Status>>,
@@ -81,7 +81,7 @@ impl Updates {
             package_urls: Rc::default(),
             has_package_manager: Rc::new(Cell::new(false)),
             has_package_check_failed: Rc::new(Cell::new(false)),
-            commits_behind: Rc::new(Cell::new(0)),
+            shell_status: Rc::default(),
             commits: Rc::default(),
             dotfiles: Rc::new(RefCell::new(dotfiles::read_registration())),
             dotfiles_status: Rc::default(),
@@ -146,7 +146,11 @@ impl Updates {
     }
 
     pub fn is_shell_behind(&self) -> bool {
-        self.commits_behind.get() > 0
+        matches!(self.shell_status.get(), dotfiles::Status::Behind(_))
+    }
+
+    pub fn has_shell_check_failed(&self) -> bool {
+        self.shell_status.get() == dotfiles::Status::CheckFailed
     }
 
     pub fn is_dotfiles_behind(&self) -> bool {

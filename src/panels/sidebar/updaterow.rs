@@ -71,6 +71,7 @@ pub fn build(
             let is_busy = updates.job.get().is_some();
             group.set_visible(
                 updates.is_shell_behind()
+                    || updates.has_shell_check_failed()
                     || updates.is_dotfiles_behind()
                     || updates.is_upgrade_advised(),
             );
@@ -98,7 +99,7 @@ pub fn build(
                     is_busy,
                 ));
             }
-            shell.show(&shell_look(updates.commits_behind.get(), is_busy));
+            shell.show(&shell_look(updates.shell_status.get(), is_busy));
             system.show(&system_look(
                 updates.count(),
                 updates.has_package_manager.get(),
@@ -147,26 +148,20 @@ fn build_dotfiles_look(name: &'static str, status: Status, is_busy: bool) -> Loo
     }
 }
 
-fn shell_look(commits_behind: i32, is_busy: bool) -> Look {
-    let status = if is_busy {
+fn shell_look(status: Status, is_busy: bool) -> Look {
+    let status_text = if is_busy {
         tr("Updating…")
-    } else if commits_behind > 0 {
-        trn(
-            "%1 commit behind",
-            "%1 commits behind",
-            commits_behind as u64,
-        )
     } else {
-        tr("Up to date")
+        status.summary()
     };
     Look {
         name: "Shell update",
         tooltip: String::new(),
-        status,
+        status: status_text,
         has_status: true,
         icon: "upgrade".to_owned(),
         is_toggled: false,
-        is_available: !is_busy && commits_behind > 0,
+        is_available: !is_busy && matches!(status, Status::Behind(_)),
     }
 }
 
@@ -210,7 +205,7 @@ mod tests {
     #[test]
     fn a_tile_has_no_tooltip() {
         for look in [
-            shell_look(3, false),
+            shell_look(Status::Behind(3), false),
             system_look(157, true, false, true, false),
             build_dotfiles_look("dots", Status::Behind(2), false),
         ] {
@@ -255,6 +250,45 @@ mod tests {
     }
 
     #[test]
+    fn a_shell_tile_shows_what_the_check_found() {
+        let look = shell_look(Status::Behind(3), false);
+        assert_eq!(
+            look,
+            Look {
+                name: "Shell update",
+                tooltip: String::new(),
+                status: trn("%1 commit behind", "%1 commits behind", 3),
+                has_status: true,
+                icon: "upgrade".to_owned(),
+                is_toggled: false,
+                is_available: true,
+            }
+        );
+        for status in [Status::UpToDate, Status::CheckFailed] {
+            assert_eq!(
+                shell_look(status, false),
+                Look {
+                    status: status.summary(),
+                    is_available: false,
+                    ..look.clone()
+                }
+            );
+        }
+        assert_eq!(
+            shell_look(Status::CheckFailed, false).status,
+            tr("Could not check for updates")
+        );
+        assert_eq!(
+            shell_look(Status::Behind(3), true),
+            Look {
+                status: tr("Updating…"),
+                is_available: false,
+                ..look
+            }
+        );
+    }
+
+    #[test]
     fn a_name_is_interned_once() {
         let name = intern_name(&String::from("dots-interned"));
         assert!(std::ptr::eq(name, intern_name("dots-interned")));
@@ -268,14 +302,14 @@ mod tests {
 
     #[test]
     fn a_running_update_disables_both_tiles() {
-        let mut shell = shell_look(3, false);
+        let mut shell = shell_look(Status::Behind(3), false);
         let mut system = system_look(157, true, false, true, false);
         assert!(shell.is_available && system.is_available);
         shell.status = tr("Updating…");
         shell.is_available = false;
         system.status = tr("Updating…");
         system.is_available = false;
-        assert_eq!(shell_look(3, true), shell);
+        assert_eq!(shell_look(Status::Behind(3), true), shell);
         assert_eq!(system_look(157, true, false, true, true), system);
     }
 

@@ -1,9 +1,13 @@
 use gtk4::glib;
-use serde_json::Value;
+use std::path::Path;
 
+use super::dotfiles::{
+    GIT_ENVIRONMENT, GIT_TIMEOUT_SECONDS, Status, parse_commit_count, parse_commit_log, run_git,
+};
 use super::{BRANCH, REPOSITORY, Updates};
-use crate::core::process;
+use crate::core::{paths, process};
 
+const CACHE_NAME: &str = "shell.git";
 const VERSION: &str = env!("PROSCENIO_VERSION");
 const SHORT_SHA_LENGTH: usize = 7;
 
@@ -40,33 +44,16 @@ impl Updates {
         });
     }
 
-    pub(super) async fn load_commits(&self) -> bool {
-        let Some(commit) = installed_commit(VERSION) else {
-            return false;
+    pub(super) async fn load_commits(&self) -> Status {
+        let Some(installed) = installed_commit(VERSION) else {
+            return Status::CheckFailed;
         };
-        let url = format!("https://api.github.com/repos/{REPOSITORY}/compare/{commit}...{BRANCH}");
-        let body = process::capture_text(process::command(&[
-            "curl",
-            "-s",
-            "--connect-timeout",
-            "15",
-            "--speed-limit",
-            "1",
-            "--speed-time",
-            "30",
-            "--max-time",
-            "120",
-            "-H",
-            "Accept: application/vnd.github+json",
-            &url,
-        ]))
-        .await;
-        let Some((commits_behind, commits)) = body.as_deref().and_then(read_comparison) else {
-            return false;
-        };
-        self.commits_behind.set(commits_behind);
+        let remote = format!("https://github.com/{REPOSITORY}.git");
+        let (status, commits) =
+            check_shell(&remote, &paths::cache().join(CACHE_NAME), installed).await;
+        self.shell_status.set(status);
         self.commits.replace(commits);
-        true
+        status
     }
 }
 
@@ -76,34 +63,100 @@ fn installed_commit(version: &str) -> Option<&str> {
     (is_numeric && !hash.is_empty()).then_some(hash)
 }
 
-fn read_comparison(body: &str) -> Option<(i32, Vec<Commit>)> {
-    let comparison = serde_json::from_str::<Value>(body).ok()?;
-    if comparison.get("message").and_then(Value::as_str) == Some("Not Found") {
-        return Some((0, Vec::new()));
+async fn check_shell(remote: &str, cache: &Path, installed: &str) -> (Status, Vec<Commit>) {
+    let failure = (Status::CheckFailed, Vec::new());
+    if !fetch_cache(remote, cache).await {
+        return failure;
     }
-    Some((read_commits_behind(&comparison)?, read_commits(&comparison)))
+    let Some(lookup) = run_git(
+        &["git"],
+        cache,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{installed}^{{commit}}"),
+        ],
+    )
+    .await
+    else {
+        return failure;
+    };
+    match lookup.status.code() {
+        Some(0) => {}
+        Some(1) => return (Status::UpToDate, Vec::new()),
+        _ => return failure,
+    }
+    let range = format!("{installed}..FETCH_HEAD");
+    let count = run_git(&["git"], cache, &["rev-list", "--count", &range])
+        .await
+        .filter(|output| output.status.success())
+        .and_then(|output| parse_commit_count(&String::from_utf8_lossy(&output.stdout)));
+    let log = run_git(&["git"], cache, &["log", "--format=%H%x09%s", &range])
+        .await
+        .filter(|output| output.status.success());
+    let (Some(count), Some(log)) = (count, log) else {
+        return failure;
+    };
+    let status = if count > 0 {
+        Status::Behind(count)
+    } else {
+        Status::UpToDate
+    };
+    (
+        status,
+        parse_commit_log(&String::from_utf8_lossy(&log.stdout)),
+    )
 }
 
-fn read_commits_behind(comparison: &Value) -> Option<i32> {
-    let count = comparison.get("ahead_by")?.as_u64()?;
-    Some(i32::try_from(count).unwrap_or(i32::MAX))
+async fn fetch_cache(remote: &str, cache: &Path) -> bool {
+    if !cache.exists() {
+        return clone_cache(remote, cache).await && fetch_branch(cache).await;
+    }
+    if fetch_branch(cache).await {
+        return true;
+    }
+    if is_repository(cache).await {
+        return false;
+    }
+    let _ = std::fs::remove_dir_all(cache);
+    clone_cache(remote, cache).await && fetch_branch(cache).await
 }
 
-fn read_commits(comparison: &Value) -> Vec<Commit> {
-    comparison
-        .get("commits")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|commit| {
-            let sha = commit.get("sha")?.as_str()?;
-            let message = commit.pointer("/commit/message")?.as_str()?;
-            Some(Commit {
-                sha: sha.to_owned(),
-                subject: message.lines().next().unwrap_or_default().to_owned(),
-            })
-        })
-        .collect()
+async fn is_repository(cache: &Path) -> bool {
+    run_git(&["git"], cache, &["rev-parse", "--git-dir"])
+        .await
+        .is_some_and(|output| output.status.success())
+}
+
+async fn fetch_branch(cache: &Path) -> bool {
+    run_git(
+        &["timeout", GIT_TIMEOUT_SECONDS, "git"],
+        cache,
+        &["fetch", "--quiet", "origin", BRANCH],
+    )
+    .await
+    .is_some_and(|output| output.status.success())
+}
+
+async fn clone_cache(remote: &str, cache: &Path) -> bool {
+    let mut command = process::command(&[
+        "timeout",
+        GIT_TIMEOUT_SECONDS,
+        "git",
+        "clone",
+        "--quiet",
+        "--bare",
+        "--filter=tree:0",
+        "--single-branch",
+        "--branch",
+        BRANCH,
+        remote,
+    ]);
+    command.arg(cache).envs(GIT_ENVIRONMENT);
+    process::capture(command)
+        .await
+        .is_some_and(|output| output.status.success())
 }
 
 #[cfg(test)]
@@ -117,75 +170,88 @@ mod tests {
         assert_eq!(installed_commit("r12."), None);
     }
 
-    #[test]
-    fn the_shell_is_as_far_behind_as_main_is_ahead_of_its_commit() {
-        let read = |json: &str| read_commits_behind(&serde_json::from_str(json).unwrap());
-        assert_eq!(
-            read(r#"{"status":"ahead","ahead_by":3,"behind_by":0}"#),
-            Some(3)
-        );
-        assert_eq!(
-            read(r#"{"status":"identical","ahead_by":0,"behind_by":0}"#),
-            Some(0)
-        );
-        assert_eq!(
-            read(r#"{"status":"diverged","ahead_by":2,"behind_by":5}"#),
-            Some(2)
-        );
-        assert_eq!(read(r#"{"message":"Not Found"}"#), None);
-        assert_eq!(read(r#"{"ahead_by":4294967299}"#), Some(i32::MAX));
-        assert_eq!(read(r#"{"ahead_by":-5}"#), None);
+    use crate::services::updates::dotfiles::tests::TempDir;
+
+    fn build_remote(temp_dir: &TempDir) -> String {
+        temp_dir.run_git(".", &["init", "--quiet", "-b", "main", "origin"]);
+        temp_dir.run_git("origin", &["config", "uploadpack.allowFilter", "true"]);
+        format!("file://{}", temp_dir.0.join("origin").display())
+    }
+
+    fn check(remote: &str, cache: &Path, installed: &str) -> (Status, Vec<Commit>) {
+        glib::MainContext::new().block_on(check_shell(remote, cache, installed))
     }
 
     #[test]
-    fn a_failed_comparison_gives_no_count_and_an_unknown_commit_counts_as_up_to_date() {
+    fn a_check_counts_the_upstream_commits_after_the_installed_one() {
+        let temp_dir = TempDir::new("shell-check");
+        let remote = build_remote(&temp_dir);
+        let cache = temp_dir.0.join("cache/shell.git");
+        let installed_commit = temp_dir.commit("origin", "First");
+        let short_commit = &installed_commit[..SHORT_SHA_LENGTH];
         assert_eq!(
-            read_comparison(
-                r#"{"ahead_by":1,"commits":[{"sha":"e28f698aa","commit":{"message":"Bar: clock"}}]}"#
-            ),
-            Some((
-                1,
-                vec![Commit {
-                    sha: "e28f698aa".to_owned(),
-                    subject: "Bar: clock".to_owned()
-                }]
-            ))
+            check(&remote, &cache, short_commit),
+            (Status::UpToDate, Vec::new())
         );
-        assert_eq!(read_comparison(""), None);
-        assert_eq!(
-            read_comparison(r#"{"message":"API rate limit exceeded for 127.0.0.1."}"#),
-            None
-        );
-        assert_eq!(
-            read_comparison(r#"{"message":"Not Found"}"#),
-            Some((0, Vec::new()))
-        );
-    }
 
-    #[test]
-    fn the_commits_are_the_hashes_and_first_message_lines_of_the_compared_commits() {
-        let comparison = serde_json::from_str(
-            r#"{"ahead_by":3,"commits":[
-                {"sha":"0123456789abcdef","commit":{"message":"Theme: redraw every widget\n\nBody"}},
-                {"sha":"fedcba9876543210","commit":{"message":"Docs: links"}},
-                {"commit":{"message":"No hash"}}
-            ]}"#,
-        )
-        .unwrap();
-        let commits = read_commits(&comparison);
+        temp_dir.commit("origin", "Second");
+        let third_commit = temp_dir.commit("origin", "Third");
+        let (status, commits) = check(&remote, &cache, short_commit);
+        assert_eq!(status, Status::Behind(2));
         assert_eq!(
             commits
                 .iter()
-                .map(|commit| (commit.sha.as_str(), commit.subject.as_str()))
+                .map(|commit| commit.subject.as_str())
                 .collect::<Vec<_>>(),
-            [
-                ("0123456789abcdef", "Theme: redraw every widget"),
-                ("fedcba9876543210", "Docs: links")
-            ]
+            ["Third", "Second"]
         );
-        assert_eq!(commits[0].short_sha(), "0123456");
-        assert!(
-            read_commits(&serde_json::from_str(r#"{"message":"Not Found"}"#).unwrap()).is_empty()
+        assert_eq!(commits[0].sha, third_commit);
+    }
+
+    #[test]
+    fn a_commit_missing_upstream_counts_as_up_to_date() {
+        let temp_dir = TempDir::new("shell-unknown");
+        let remote = build_remote(&temp_dir);
+        temp_dir.commit("origin", "First");
+        assert_eq!(
+            check(&remote, &temp_dir.0.join("shell.git"), "deadbee"),
+            (Status::UpToDate, Vec::new())
+        );
+    }
+
+    #[test]
+    fn an_unreachable_remote_fails_the_check() {
+        let temp_dir = TempDir::new("shell-unreachable");
+        let remote = build_remote(&temp_dir);
+        let cache = temp_dir.0.join("shell.git");
+        let installed_commit = temp_dir.commit("origin", "First");
+        assert_eq!(
+            check("file:///nonexistent", &cache, &installed_commit),
+            (Status::CheckFailed, Vec::new())
+        );
+        assert_eq!(
+            check(&remote, &cache, &installed_commit).0,
+            Status::UpToDate
+        );
+        std::fs::remove_dir_all(temp_dir.0.join("origin")).unwrap();
+        assert_eq!(
+            check(&remote, &cache, &installed_commit),
+            (Status::CheckFailed, Vec::new())
+        );
+        assert!(cache.join("HEAD").is_file());
+    }
+
+    #[test]
+    fn a_broken_cache_is_recreated() {
+        let temp_dir = TempDir::new("shell-broken");
+        let remote = build_remote(&temp_dir);
+        let installed_commit = temp_dir.commit("origin", "First");
+        let cache = temp_dir.0.join("shell.git");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("HEAD"), "garbage").unwrap();
+        assert_eq!(
+            check(&remote, &cache, &installed_commit),
+            (Status::UpToDate, Vec::new())
         );
     }
 

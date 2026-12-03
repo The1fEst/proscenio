@@ -94,7 +94,7 @@ impl Updates {
     pub(super) fn review_shell(&self) {
         let updates = self.clone();
         glib::spawn_future_local(async move {
-            let is_loaded = updates.load_commits().await;
+            let is_loaded = updates.load_commits().await != Status::CheckFailed;
             if updates.job.get() != Some(Job::Shell) || updates.is_installing.get() {
                 return;
             }

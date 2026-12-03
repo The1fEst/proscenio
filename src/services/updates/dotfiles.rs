@@ -250,7 +250,11 @@ async fn check_repository(registration: &Registration) -> (Status, Vec<Commit>) 
     )
 }
 
-async fn run_git(launcher: &[&str], repository: &Path, arguments: &[&str]) -> Option<Output> {
+pub(super) async fn run_git(
+    launcher: &[&str],
+    repository: &Path,
+    arguments: &[&str],
+) -> Option<Output> {
     process::capture(build_git_command(launcher, repository, arguments)).await
 }
 
@@ -268,12 +272,12 @@ pub(super) fn build_git_command(
     command
 }
 
-fn parse_commit_count(text: &str) -> Option<i32> {
+pub(super) fn parse_commit_count(text: &str) -> Option<i32> {
     let count = text.trim().parse::<u64>().ok()?;
     Some(i32::try_from(count).unwrap_or(i32::MAX))
 }
 
-fn parse_commit_log(text: &str) -> Vec<Commit> {
+pub(super) fn parse_commit_log(text: &str) -> Vec<Commit> {
     text.lines()
         .filter_map(|line| {
             let (sha, subject) = line.split_once('\t')?;
@@ -286,7 +290,7 @@ fn parse_commit_log(text: &str) -> Vec<Commit> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     const COMMIT: &str = "040c4e44a926ab1f94fcea110a313445daa7ae7c";
@@ -301,10 +305,10 @@ mod tests {
         }
     }
 
-    struct TempDir(PathBuf);
+    pub(in crate::services::updates) struct TempDir(pub(in crate::services::updates) PathBuf);
 
     impl TempDir {
-        fn new(name: &str) -> Self {
+        pub(in crate::services::updates) fn new(name: &str) -> Self {
             let root = std::env::temp_dir()
                 .join(format!("proscenio-dotfiles-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
@@ -312,7 +316,11 @@ mod tests {
             TempDir(root)
         }
 
-        fn run_git(&self, dir: &str, arguments: &[&str]) -> String {
+        pub(in crate::services::updates) fn run_git(
+            &self,
+            dir: &str,
+            arguments: &[&str],
+        ) -> String {
             let output = Command::new("git")
                 .arg("-C")
                 .arg(self.0.join(dir))
@@ -329,7 +337,7 @@ mod tests {
             String::from_utf8(output.stdout).unwrap().trim().to_owned()
         }
 
-        fn commit(&self, dir: &str, subject: &str) -> String {
+        pub(in crate::services::updates) fn commit(&self, dir: &str, subject: &str) -> String {
             self.run_git(dir, &["commit", "--allow-empty", "--quiet", "-m", subject]);
             self.run_git(dir, &["rev-parse", "HEAD"])
         }
