@@ -10,7 +10,7 @@ use std::rc::Rc;
 use crate::core::config;
 use crate::core::scope::Scope;
 use crate::core::watch;
-use crate::platform::system::ydotool::Ydotool;
+use crate::platform::system::mayido::Mayido;
 use crate::platform::wayland::grab;
 use crate::services::hardware::xkb::Xkb;
 use crate::services::session::states::States;
@@ -35,7 +35,7 @@ pub struct Osk {
     app: gtk4::Application,
     theme: SharedTheme,
     states: States,
-    ydotool: Ydotool,
+    mayido: Mayido,
     xkb: Xkb,
     is_pinned: Rc<Cell<bool>>,
     is_pin_touched: Cell<bool>,
@@ -62,7 +62,7 @@ impl Osk {
             app: app.clone(),
             theme: theme.clone(),
             states: states.clone(),
-            ydotool: Ydotool::default(),
+            mayido: Mayido::default(),
             xkb: xkb.clone(),
             is_pinned: Rc::new(Cell::new(config::value_bool(PINNED_ON_STARTUP, false))),
             is_pin_touched: Cell::new(false),
@@ -128,7 +128,7 @@ impl Osk {
             grab::remove_persistent(&surface);
         }
         unload::discard(open_window.window.upcast_ref());
-        self.ydotool.release_all_keys();
+        self.mayido.release_all_keys();
     }
 
     fn set_pinned(&self, is_pinned: bool) {
@@ -145,7 +145,7 @@ impl Osk {
         for keys in layouts::ROWS {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, SPACING);
             for key in keys.iter() {
-                let osk_key = OskKey::new(&self.theme, key, &self.ydotool, &self.xkb, &scope);
+                let osk_key = OskKey::new(&self.theme, key, &self.mayido, &self.xkb, &scope);
                 osk_key.button.set_valign(gtk4::Align::Center);
                 row.append(&osk_key.button);
                 scope.hold(osk_key);

@@ -65,7 +65,7 @@ proscenio runs only on Hyprland, and leans on it in three places:
 | [Media controls](media-controls.md) | Player cards colored from the album art |
 | [Volume mixer](volume-mixer.md) | The output device, the master volume and the volume of each app playing sound |
 | [On-screen display](osd.md) | The volume, brightness and gamma indicator |
-| [On-screen keyboard](on-screen-keyboard.md) | The keyboard that types through `ydotool` |
+| [On-screen keyboard](on-screen-keyboard.md) | The keyboard that types through `mayido` |
 | [Cheatsheet](cheatsheet.md) | Every Hyprland keybind, grouped |
 | [Screenshots and recording](region-selector.md) | The region selector and screen recording |
 | [Wallpaper selector](wallpaper-selector.md) | The folder browser that picks a wallpaper |

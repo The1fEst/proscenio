@@ -430,7 +430,7 @@ A link row opens this subpage. Each switch shows one button in the bar:
 | Performance Profile toggle | `bar.utilButtons.showPerformanceProfileToggle` | off |
 | Record | `bar.utilButtons.showScreenRecord` | off |
 
-A notice names whichever of `grim`, `magick`, `wl-copy`, `hyprpicker`, `ydotool`, `wpctl`,
+A notice names whichever of `grim`, `magick`, `wl-copy`, `hyprpicker`, `mayido`, `wpctl`,
 `wf-recorder` and `slurp` are missing, and another says so when power-profiles-daemon
 (`net.hadess.PowerProfiles`) is not on the system bus.
 
@@ -457,7 +457,7 @@ list, Han chars is 一 to 二十, and Roman is I to XX.
 |---|---|---|
 | Pinned on startup | `osk.pinnedOnStartup` | off |
 
-The [on-screen keyboard](on-screen-keyboard.md) follows the active keyboard layout. A notice names `ydotool` when it is missing, since the keyboard types through it.
+The [on-screen keyboard](on-screen-keyboard.md) follows the active keyboard layout. A notice names `mayido` when it is missing, since the keyboard types through it.
 
 ### Dock
 

@@ -225,7 +225,7 @@ settings page it belongs to names it along with the package it comes in.
 | `warp-cli` | cloudflare-warp-bin (AUR) | the Cloudflare WARP toggle stays unavailable |
 | `wg` | wireguard-tools | a WireGuard connection gets no key |
 | `wpctl` | wireplumber | the microphone button does nothing |
-| `ydotool` | ydotool | the on-screen keyboard types nothing |
+| `mayido` | mayido | the on-screen keyboard types nothing |
 
 ## Renderer
 

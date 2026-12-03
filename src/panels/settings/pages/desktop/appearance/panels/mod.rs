@@ -53,7 +53,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     let osk_section = page.section("keyboard", &tr("On-screen keyboard"));
     page.tools_notice(
         &osk_section,
-        &[&tools::YDOTOOL],
+        &[&tools::MAYIDO],
         &tr("the on-screen keyboard types nothing"),
     );
     page.config_switch(

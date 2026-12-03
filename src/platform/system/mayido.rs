@@ -16,12 +16,12 @@ pub enum Shift {
 }
 
 #[derive(Clone, Default)]
-pub struct Ydotool {
+pub struct Mayido {
     shift: Rc<Cell<Shift>>,
     listeners: Rc<Listeners>,
 }
 
-impl Ydotool {
+impl Mayido {
     pub fn shift(&self) -> Shift {
         self.shift.get()
     }
@@ -59,7 +59,7 @@ impl Ydotool {
 }
 
 fn send(keys: &[String]) {
-    let mut command = vec!["ydotool", "key", "--key-delay", "0"];
+    let mut command = vec!["mayido", "key", "--delay", "0"];
     command.extend(keys.iter().map(String::as_str));
     process::detach(&command);
 }

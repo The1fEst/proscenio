@@ -1,15 +1,15 @@
 ---
 title: On-screen keyboard
 sidebar_label: On-screen keyboard
-description: The keyboard along the bottom of the screen that types into the focused window through ydotool, its layout, its Shift and modifier keys, and pinning it in place.
+description: The keyboard along the bottom of the screen that types into the focused window through mayido, its layout, its Shift and modifier keys, and pinning it in place.
 ---
 
 # On-screen keyboard
 
 A full keyboard along the bottom edge of the screen. It never takes keyboard focus itself: each key
-is sent as a key event through `ydotool`, so it lands in whatever window has focus, as if typed on a
+is sent as a key event through `mayido`, so it lands in whatever window has focus, as if typed on a
 real keyboard. The source is in `src/panels/osk/`, with the key sender in
-`src/platform/system/ydotool.rs`.
+`src/platform/system/mayido.rs`.
 
 ![The on-screen keyboard with its function row, four letter rows and the bottom row](/img/screenshots/on-screen-keyboard.webp)
 
@@ -64,9 +64,9 @@ color.
 
 ## How keys are sent
 
-Pressing a key runs `ydotool key --key-delay 0 <code>:1`, and releasing it runs the same with
-`<code>:0`. The **Appearance › Panels** page says so when `ydotool` is missing, and without it the
-keyboard draws but types nothing.
+Pressing a key runs `mayido key --delay 0 <code>:1`, and releasing it runs the same with
+`<code>:0`. The first use asks for permission in mayido's prompt window. The **Appearance › Panels**
+page says so when `mayido` is missing, and without it the keyboard draws but types nothing.
 
 The window sits on the overlay layer, anchored to the bottom edge, on the monitor the compositor
 picks. It never asks for keyboard focus, and only the keyboard itself takes pointer input; the

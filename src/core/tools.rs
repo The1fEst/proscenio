@@ -23,6 +23,7 @@ pub const HYPRPICKER: Tool = tool("hyprpicker", "hyprpicker");
 pub const KDIALOG: Tool = tool("kdialog", "kdialog");
 pub const MAGICK: Tool = tool("magick", "imagemagick");
 pub const MATUGEN: Tool = tool("matugen", "matugen");
+pub const MAYIDO: Tool = tool("mayido", "mayido");
 pub const NMCLI: Tool = tool("nmcli", "networkmanager");
 pub const QALC: Tool = tool("qalc", "libqalculate");
 pub const SATTY: Tool = tool("satty", "satty");
@@ -32,7 +33,6 @@ pub const WF_RECORDER: Tool = tool("wf-recorder", "wf-recorder");
 pub const WG: Tool = tool("wg", "wireguard-tools");
 pub const WL_COPY: Tool = tool("wl-copy", "wl-clipboard");
 pub const WPCTL: Tool = tool("wpctl", "wireplumber");
-pub const YDOTOOL: Tool = tool("ydotool", "ydotool");
 
 pub fn find_missing<'a>(tools: &[&'a Tool]) -> Vec<&'a Tool> {
     tools

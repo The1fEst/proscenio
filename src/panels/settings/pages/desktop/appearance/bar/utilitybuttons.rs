@@ -18,7 +18,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             &tools::MAGICK,
             &tools::WL_COPY,
             &tools::HYPRPICKER,
-            &tools::YDOTOOL,
+            &tools::MAYIDO,
             &tools::WPCTL,
             &tools::WF_RECORDER,
             &tools::SLURP,

@@ -13,7 +13,7 @@ use crate::core::process::{self, detach};
 const BINARY: &str = "cliphist";
 const SLOPPY_ENTRIES: usize = 100;
 const PASTE_DELAY_SECONDS: f64 = 0.05;
-const PRESS_PASTE: &str = "ydotool key -d 1 29:1 47:1 47:0 29:0";
+const PRESS_PASTE: &str = "mayido key --delay 1 29:1 47:1 47:0 29:0";
 
 #[derive(Clone)]
 pub struct Cliphist {

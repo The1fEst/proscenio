@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::layouts::{Key, Kind, Shape};
 use crate::core::scope::Scope;
-use crate::platform::system::ydotool::{SHIFT_KEYS, Shift, Ydotool};
+use crate::platform::system::mayido::{Mayido, SHIFT_KEYS, Shift};
 use crate::services::hardware::xkb::{LockKey, Xkb};
 use crate::ui::theme::{SharedTheme, pixel_size, rounding, transparentize};
 use crate::ui::widgets::display::text;
@@ -22,7 +22,7 @@ pub struct OskKey {
     pub button: RippleButton,
     label: gtk4::Label,
     key: &'static Key,
-    ydotool: Ydotool,
+    mayido: Mayido,
     xkb: Xkb,
     is_latched: Cell<bool>,
     has_caps_started: Cell<bool>,
@@ -34,7 +34,7 @@ impl OskKey {
     pub fn new(
         theme: &SharedTheme,
         key: &'static Key,
-        ydotool: &Ydotool,
+        mayido: &Mayido,
         xkb: &Xkb,
         scope: &Scope,
     ) -> Rc<Self> {
@@ -74,7 +74,7 @@ impl OskKey {
             button: button.clone(),
             label,
             key,
-            ydotool: ydotool.clone(),
+            mayido: mayido.clone(),
             xkb: xkb.clone(),
             is_latched: Cell::new(false),
             has_caps_started: Cell::new(false),
@@ -97,13 +97,13 @@ impl OskKey {
                 }
             }
         });
-        scope.keep(ydotool.subscribe({
+        scope.keep(mayido.subscribe({
             let osk_key = Rc::downgrade(&osk_key);
             move || {
                 let Some(osk_key) = osk_key.upgrade() else {
                     return;
                 };
-                if osk_key.is_shift() && osk_key.ydotool.shift() == Shift::Off {
+                if osk_key.is_shift() && osk_key.mayido.shift() == Shift::Off {
                     osk_key.has_caps_started.set(false);
                 }
                 osk_key.show();
@@ -137,7 +137,7 @@ impl OskKey {
 
     fn is_toggled(&self) -> bool {
         if self.is_shift() {
-            self.ydotool.shift() != Shift::Off
+            self.mayido.shift() != Shift::Off
         } else {
             self.is_latched.get()
         }
@@ -159,12 +159,12 @@ impl OskKey {
         }
         let key = self.key;
         if key.is_character {
-            let is_shifted = self.ydotool.shift() != Shift::Off;
+            let is_shifted = self.mayido.shift() != Shift::Off;
             self.label
                 .set_text(&self.character_label(is_shifted).unwrap_or_default());
             return;
         }
-        let label_text = match self.ydotool.shift() {
+        let label_text = match self.mayido.shift() {
             Shift::Locked => key.caps.or(key.shift).unwrap_or(key.label),
             Shift::On => key.shift.unwrap_or(key.label),
             Shift::Off => key.label,
@@ -188,29 +188,29 @@ impl OskKey {
     }
 
     fn down(&self) {
-        self.ydotool.press(self.key.code);
-        if self.is_shift() && self.ydotool.shift() == Shift::Off {
-            self.ydotool.set_shift(Shift::On);
+        self.mayido.press(self.key.code);
+        if self.is_shift() && self.mayido.shift() == Shift::Off {
+            self.mayido.set_shift(Shift::On);
         }
     }
 
     fn release(self: &Rc<Self>) {
         if self.key.kind == Kind::Normal {
-            self.ydotool.release(self.key.code);
-            if self.ydotool.shift() == Shift::On {
-                self.ydotool.release_shift_keys();
+            self.mayido.release(self.key.code);
+            if self.mayido.shift() == Shift::On {
+                self.mayido.release_shift_keys();
             }
         } else if self.is_shift() {
-            match self.ydotool.shift() {
+            match self.mayido.shift() {
                 Shift::On if !self.has_caps_started.get() => self.wait_for_caps(),
-                Shift::On if self.can_caps.get() => self.ydotool.set_shift(Shift::Locked),
-                Shift::On | Shift::Locked => self.ydotool.release_shift_keys(),
+                Shift::On if self.can_caps.get() => self.mayido.set_shift(Shift::Locked),
+                Shift::On | Shift::Locked => self.mayido.release_shift_keys(),
                 Shift::Off => {}
             }
         } else if self.key.kind == Kind::Modkey {
             self.is_latched.set(!self.is_latched.get());
             if !self.is_latched.get() {
-                self.ydotool.release(self.key.code);
+                self.mayido.release(self.key.code);
             }
             self.show();
         }
