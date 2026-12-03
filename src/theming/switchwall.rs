@@ -20,7 +20,7 @@ use crate::services::updates;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
 use crate::theming::switchwallqueue::{ColorRequest, Request};
-use crate::theming::{colors, kde, sone};
+use crate::theming::{colors, kde, mayido, sone};
 use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
@@ -615,6 +615,7 @@ pub fn refresh_bar_colors() {
     let is_dark = gsettings::prefers_dark();
     apply_bar_colors(source, &scheme, is_dark, is_qt_themed());
     apply_sone(source, &scheme, is_dark);
+    apply_mayido(source, &scheme, is_dark);
 }
 
 pub fn read_scheme_name() -> String {
@@ -639,6 +640,12 @@ fn apply_sone(source: Rgb, scheme: &str, is_dark: bool) {
     }
 }
 
+fn apply_mayido(source: Rgb, scheme: &str, is_dark: bool) {
+    if let Err(error) = mayido::apply(source, scheme, is_dark) {
+        eprintln!("mayido theme.json: {error}");
+    }
+}
+
 fn apply_kde(scheme: &str) {
     let is_qt_themed = is_qt_themed();
     if let Some(source) = read_source_color() {
@@ -648,6 +655,7 @@ fn apply_kde(scheme: &str) {
         }
         apply_bar_colors(source, scheme, is_dark, is_qt_themed);
         apply_sone(source, scheme, is_dark);
+        apply_mayido(source, scheme, is_dark);
     }
     if !is_qt_themed {
         return;

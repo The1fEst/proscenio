@@ -1,17 +1,15 @@
 use gtk4::glib;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use crate::theming::colors;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
+use crate::theming::themefile;
 use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
-const THEME_FILE: &str = "theme.json";
 const THEME_VERSION: u32 = 1;
-static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn config_dir() -> PathBuf {
     glib::user_config_dir().join("sone")
@@ -41,19 +39,13 @@ fn write(dir: &Path, theme: &Value) -> std::io::Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
-    let _guard = WRITE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-    let mut text = serde_json::to_string_pretty(theme)?;
-    text.push('\n');
-    let temporary_path = dir.join(format!("{THEME_FILE}.tmp"));
-    std::fs::write(&temporary_path, text)?;
-    std::fs::rename(&temporary_path, dir.join(THEME_FILE)).inspect_err(|_| {
-        let _ = std::fs::remove_file(&temporary_path);
-    })
+    themefile::write(dir, theme)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theming::themefile::THEME_FILE;
 
     const SOURCE: u32 = 0x4c3d50;
 

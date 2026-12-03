@@ -290,6 +290,17 @@ refresh, from the source color, the scheme type and the current mode:
 temporary file in the same directory and renamed over `theme.json`, which sone reloads while it
 runs. With the switch off, proscenio leaves the file as it is.
 
+## mayido
+
+After each color generation and each light/dark refresh, proscenio writes
+`~/.config/mayido/theme.json` for mayido's prompt window, creating the directory when it is missing.
+The file holds 18 Material 3 colors from the same scheme as `#rrggbb` values, keyed in snake_case:
+`primary`, `on_primary`, `primary_container`, `on_primary_container`, `secondary_container`,
+`on_secondary_container`, `tertiary_container`, `on_tertiary_container`, `error`, `on_error`,
+`error_container`, `surface_container`, `surface_container_high`, `surface_container_highest`,
+`on_surface`, `on_surface_variant`, `outline` and `outline_variant`. The file is written through a
+temporary file in the same directory and renamed over `theme.json`.
+
 ## Code editors
 
 The source color in `color.txt` becomes `material-code.primaryColor` in every one of these editor
