@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Redefinir para o papel de parede padrão",
   "Use the desktop wallpaper": "Usar o papel de parede da área de trabalho",
   "Shown on the lock screen of every monitor": "Exibido na tela de bloqueio de cada monitor",
-  "No upstream branch": "Sem branch upstream"
+  "No upstream branch": "Sem branch upstream",
+  "Screen": "Tela",
+  "Region / shadow": "Região / sombra",
+  "Shape": "Forma",
+  "Scroll": "Rolagem"
 }

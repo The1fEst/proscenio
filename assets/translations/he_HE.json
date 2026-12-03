@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "איפוס לרקע ברירת המחדל",
   "Use the desktop wallpaper": "שימוש ברקע שולחן העבודה",
   "Shown on the lock screen of every monitor": "מוצגת במסך הנעילה של כל צג",
-  "No upstream branch": "אין ענף upstream"
+  "No upstream branch": "אין ענף upstream",
+  "Screen": "מסך",
+  "Region / shadow": "אזור / צל",
+  "Shape": "צורה",
+  "Scroll": "גלילה"
 }

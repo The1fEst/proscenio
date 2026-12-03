@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Restablecer el fondo predeterminado",
   "Use the desktop wallpaper": "Usar el fondo del escritorio",
   "Shown on the lock screen of every monitor": "Se muestra en la pantalla de bloqueo de cada monitor",
-  "No upstream branch": "Sin rama upstream"
+  "No upstream branch": "Sin rama upstream",
+  "Screen": "Pantalla",
+  "Region / shadow": "Región / sombra",
+  "Shape": "Forma",
+  "Scroll": "Desplazar"
 }

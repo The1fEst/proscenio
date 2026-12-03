@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Вернуть обои по умолчанию",
   "Use the desktop wallpaper": "Использовать обои рабочего стола",
   "Shown on the lock screen of every monitor": "Показываются на экране блокировки каждого монитора",
-  "No upstream branch": "Нет отслеживаемой ветки"
+  "No upstream branch": "Нет отслеживаемой ветки",
+  "Screen": "Экран",
+  "Region / shadow": "Область / тень",
+  "Shape": "Фигура",
+  "Scroll": "Прокрутка"
 }

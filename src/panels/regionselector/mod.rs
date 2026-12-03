@@ -60,6 +60,7 @@ const BREATH_MILLIS: f64 = 1200.0;
 const BREATH_HIGH: f64 = 0.9;
 const BREATH_LOW: f64 = 0.3;
 const GUIDE_MARGIN: i32 = 8;
+const HINT_MARGIN: i32 = 8;
 const GUIDE_HEIGHT: i32 = 38;
 const GUIDE_PADDING: i32 = 8;
 const GUIDE_CORNER: f64 = 6.0;
@@ -132,7 +133,24 @@ const MODES: [(Mode, &str, &str, char); 7] = [
     ),
 ];
 
+const KEY_HINTS: [(&str, &str); 6] = [
+    ("Q", "Screen"),
+    ("W", "Region / shadow"),
+    ("E", "Shape"),
+    ("R", "Record"),
+    ("F", "Scroll"),
+    ("Esc", "Cancel"),
+];
+
 const COUNTDOWNS: [(i64, &str); 3] = [(0, "None"), (5, "5s"), (10, "10s")];
+
+fn format_hint(translate: impl Fn(&str) -> String) -> String {
+    KEY_HINTS
+        .iter()
+        .map(|(key, label)| format!("{key} {}", translate(label)))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
 
 fn find_mode_for_key(letter: char, current: Mode) -> Option<Mode> {
     let modes: Vec<Mode> = MODES
@@ -494,6 +512,11 @@ impl RegionSelector {
         let controls_column = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         controls_column.append(&menu);
         controls_column.append(&row);
+        let hint = text::styled(&format_hint(tr));
+        text::set_color(&hint, "colSubtext");
+        hint.set_margin_top(HINT_MARGIN);
+        hint.set_can_target(false);
+        controls_column.append(&hint);
         let holder = text::Shift::new(&controls_column);
         holder.set_halign(gtk4::Align::Center);
         holder.set_valign(gtk4::Align::End);
@@ -743,6 +766,18 @@ async fn run(command: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hint_lists_every_mode_key() {
+        assert_eq!(
+            format_hint(str::to_string),
+            "Q Screen · W Region / shadow · E Shape · R Record · F Scroll · Esc Cancel"
+        );
+        for entry in MODES {
+            let key = entry.3.to_ascii_uppercase().to_string();
+            assert!(KEY_HINTS.iter().any(|(hint_key, _)| *hint_key == key));
+        }
+    }
 
     #[test]
     fn keys_choose_modes() {

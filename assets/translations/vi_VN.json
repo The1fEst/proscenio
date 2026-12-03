@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Đặt lại hình nền mặc định",
   "Use the desktop wallpaper": "Dùng hình nền màn hình chính",
   "Shown on the lock screen of every monitor": "Hiển thị trên màn hình khóa của mọi màn hình",
-  "No upstream branch": "Không có nhánh upstream"
+  "No upstream branch": "Không có nhánh upstream",
+  "Screen": "Màn hình",
+  "Region / shadow": "Vùng / bóng",
+  "Shape": "Hình",
+  "Scroll": "Cuộn"
 }

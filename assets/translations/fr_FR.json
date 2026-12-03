@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Rétablir le fond d'écran par défaut",
   "Use the desktop wallpaper": "Utiliser le fond d'écran du bureau",
   "Shown on the lock screen of every monitor": "Affiché sur l'écran de verrouillage de chaque moniteur",
-  "No upstream branch": "Aucune branche amont"
+  "No upstream branch": "Aucune branche amont",
+  "Screen": "Écran",
+  "Region / shadow": "Région / ombre",
+  "Shape": "Forme",
+  "Scroll": "Défilement"
 }

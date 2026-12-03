@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Varsayılan duvar kağıdına sıfırla",
   "Use the desktop wallpaper": "Masaüstü duvar kağıdını kullan",
   "Shown on the lock screen of every monitor": "Her monitörün kilit ekranında gösterilir",
-  "No upstream branch": "Yukarı akış dalı yok"
+  "No upstream branch": "Yukarı akış dalı yok",
+  "Screen": "Ekran",
+  "Region / shadow": "Bölge / gölge",
+  "Shape": "Şekil",
+  "Scroll": "Kaydırma"
 }

@@ -1666,5 +1666,9 @@
   "Reset to the default wallpaper": "Ripristina lo sfondo predefinito",
   "Use the desktop wallpaper": "Usa lo sfondo della scrivania",
   "Shown on the lock screen of every monitor": "Mostrato nella schermata di blocco di ogni monitor",
-  "No upstream branch": "Nessun ramo upstream"
+  "No upstream branch": "Nessun ramo upstream",
+  "Screen": "Schermo",
+  "Region / shadow": "Regione / ombra",
+  "Shape": "Forma",
+  "Scroll": "Scorrimento"
 }
