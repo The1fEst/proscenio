@@ -170,7 +170,7 @@ fn find_mode_for_event(event: &gdk::KeyEvent, current: Mode) -> Option<Mode> {
         [gdk::ModifierType::empty(), gdk::ModifierType::SHIFT_MASK]
             .into_iter()
             .any(|modifiers| {
-                key.is_some_and(|key| event.matches(key, modifiers) == gdk::KeyMatch::Exact)
+                key.is_some_and(|key| event.matches(key, modifiers) != gdk::KeyMatch::None)
             })
     })?;
     find_mode_for_key(letter, current)
