@@ -133,6 +133,8 @@ const MODES: [(Mode, &str, &str, char); 7] = [
     ),
 ];
 
+const DEFAULT_MODES: [Mode; 2] = [Mode::Region, Mode::RecordScreen];
+
 const KEY_HINTS: [(&str, &str); 6] = [
     ("Q", "Screen"),
     ("W", "Region / shadow"),
@@ -160,7 +162,11 @@ fn find_mode_for_key(letter: char, current: Mode) -> Option<Mode> {
         .collect();
     match modes.iter().position(|mode| *mode == current) {
         Some(index) => modes.get((index + 1) % modes.len()).copied(),
-        None => modes.last().copied(),
+        None => modes
+            .iter()
+            .find(|mode| DEFAULT_MODES.contains(mode))
+            .or(modes.first())
+            .copied(),
     }
 }
 
@@ -789,7 +795,7 @@ mod tests {
             ('e', Mode::Region, Some(Mode::Shape)),
             ('f', Mode::Region, Some(Mode::Scroll)),
             ('d', Mode::Region, None),
-            ('r', Mode::Region, Some(Mode::RecordRegion)),
+            ('r', Mode::Region, Some(Mode::RecordScreen)),
             ('r', Mode::RecordRegion, Some(Mode::RecordScreen)),
             ('r', Mode::RecordScreen, Some(Mode::RecordRegion)),
             ('x', Mode::Region, None),
