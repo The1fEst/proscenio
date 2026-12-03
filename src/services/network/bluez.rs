@@ -117,14 +117,11 @@ impl Bluez {
             &adapter,
             "org.freedesktop.DBus.Properties",
             "Set",
-            Some(
-                (
-                    "org.bluez.Adapter1",
-                    "Powered",
-                    Variant::from_variant(&is_powered.to_variant()),
-                )
-                    .to_variant(),
-            ),
+            Some(build_set_arguments(
+                "org.bluez.Adapter1",
+                "Powered",
+                is_powered.to_variant(),
+            )),
         );
     }
 
@@ -172,14 +169,11 @@ impl Bluez {
             path,
             "org.freedesktop.DBus.Properties",
             "Set",
-            Some(
-                (
-                    "org.bluez.Device1",
-                    "Trusted",
-                    Variant::from_variant(&true.to_variant()),
-                )
-                    .to_variant(),
-            ),
+            Some(build_set_arguments(
+                "org.bluez.Device1",
+                "Trusted",
+                true.to_variant(),
+            )),
         );
     }
 
@@ -215,14 +209,11 @@ impl Bluez {
                     &adapter,
                     "org.freedesktop.DBus.Properties",
                     "Set",
-                    Some(
-                        &(
-                            "org.bluez.Adapter1",
-                            "Powered",
-                            Variant::from_variant(&should_power_on.to_variant()),
-                        )
-                            .to_variant(),
-                    ),
+                    Some(&build_set_arguments(
+                        "org.bluez.Adapter1",
+                        "Powered",
+                        should_power_on.to_variant(),
+                    )),
                     None,
                     gio::DBusCallFlags::NONE,
                     4000,
@@ -506,6 +497,10 @@ pub fn friendly_order(devices: &[Device]) -> Vec<Device> {
     sorted_devices
 }
 
+fn build_set_arguments(interface: &str, property: &str, value: Variant) -> Variant {
+    (interface, property, value).to_variant()
+}
+
 fn lookup(properties: &Variant, key: &str) -> Option<Variant> {
     properties
         .iter()
@@ -556,6 +551,16 @@ mod tests {
         assert_eq!(
             names,
             ["buds", "Keyboard", "apple", "zebra", "AA-BB-CC-DD-EE-FF"]
+        );
+    }
+
+    #[test]
+    fn set_arguments_carry_the_value_in_one_variant() {
+        let arguments = build_set_arguments("org.bluez.Adapter1", "Powered", false.to_variant());
+        assert_eq!(arguments.type_().as_str(), "(ssv)");
+        assert_eq!(
+            arguments.child_value(2).as_variant(),
+            Some(false.to_variant())
         );
     }
 }
