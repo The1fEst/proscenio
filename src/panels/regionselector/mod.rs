@@ -78,7 +78,7 @@ const LABEL_INSET: i32 = 2;
 const CHOICE_PADDING: (i32, i32) = (12, 8);
 const CHOICE_SQUARE: f64 = rounding::UNSHARPENMORE as f64;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Screen,
     Window,
@@ -107,26 +107,61 @@ impl Mode {
     }
 }
 
-const MODES: [(Mode, &str, &str); 7] = [
-    (Mode::Screen, "fullscreen", "Whole screen"),
+const MODES: [(Mode, &str, &str, char); 7] = [
+    (Mode::Screen, "fullscreen", "Whole screen", 'q'),
     (
         Mode::Window,
         "select_window",
         "With rounded corners and a shadow",
+        'w',
     ),
-    (Mode::Region, "activity_zone", "As it is on screen"),
-    (Mode::Shape, "gesture", "A drawn shape"),
-    (Mode::Scroll, "swap_vert", "Scrolling capture"),
-    (Mode::RecordScreen, "screen_record", "Record the screen"),
-    (Mode::RecordRegion, "screenshot_region", "Record a region"),
+    (Mode::Region, "activity_zone", "As it is on screen", 'w'),
+    (Mode::Shape, "gesture", "A drawn shape", 'e'),
+    (Mode::Scroll, "swap_vert", "Scrolling capture", 'f'),
+    (
+        Mode::RecordScreen,
+        "screen_record",
+        "Record the screen",
+        'r',
+    ),
+    (
+        Mode::RecordRegion,
+        "screenshot_region",
+        "Record a region",
+        'r',
+    ),
 ];
 
 const COUNTDOWNS: [(i64, &str); 3] = [(0, "None"), (5, "5s"), (10, "10s")];
 
+fn find_mode_for_key(letter: char, current: Mode) -> Option<Mode> {
+    let modes: Vec<Mode> = MODES
+        .iter()
+        .filter(|entry| entry.3 == letter)
+        .map(|entry| entry.0)
+        .collect();
+    match modes.iter().position(|mode| *mode == current) {
+        Some(index) => modes.get((index + 1) % modes.len()).copied(),
+        None => modes.last().copied(),
+    }
+}
+
+fn find_mode_for_event(event: &gdk::KeyEvent, current: Mode) -> Option<Mode> {
+    let letter = MODES.iter().map(|entry| entry.3).find(|letter| {
+        let key = gdk::Key::from_name(letter.to_string());
+        [gdk::ModifierType::empty(), gdk::ModifierType::SHIFT_MASK]
+            .into_iter()
+            .any(|modifiers| {
+                key.is_some_and(|key| event.matches(key, modifiers) == gdk::KeyMatch::Exact)
+            })
+    })?;
+    find_mode_for_key(letter, current)
+}
+
 fn mode_index(mode: Mode) -> usize {
     MODES
         .iter()
-        .position(|(candidate, _, _)| *candidate == mode)
+        .position(|(candidate, ..)| *candidate == mode)
         .unwrap_or(0)
 }
 
@@ -424,11 +459,12 @@ impl RegionSelector {
         layer.set_can_target(false);
         layer.put(&guide_widget, 0.0, 0.0);
 
-        let mode_names = MODES.map(|(_, _, name)| tr(name));
+        let mode_names =
+            MODES.map(|(_, _, name, key)| format!("{} ({})", tr(name), key.to_ascii_uppercase()));
         let entries: Vec<(&str, &str)> = MODES
             .iter()
             .zip(&mode_names)
-            .map(|((_, icon, _), name)| (*icon, name.as_str()))
+            .map(|((_, icon, _, _), name)| (*icon, name.as_str()))
             .collect();
         let tabs = TabBar::new(&self.theme, &entries);
         let tune_symbol = text::symbol("tune", TOOLBAR_ICON);
@@ -655,7 +691,7 @@ impl RegionSelector {
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
         key_controller.connect_key_pressed({
             let selection = Rc::downgrade(&selection);
-            move |_, key, _, _| {
+            move |controller, key, _, _| {
                 let Some(selection) = selection.upgrade() else {
                     return glib::Propagation::Proceed;
                 };
@@ -665,12 +701,14 @@ impl RegionSelector {
                     gdk::Key::Return | gdk::Key::KP_Enter if is_scrolling => {
                         selection.finish_scroll()
                     }
-                    gdk::Key::space if is_scrolling => {}
-                    gdk::Key::space => {
-                        let next_mode = if selection.mode.get() == Mode::Window {
-                            Mode::Region
-                        } else {
-                            Mode::Window
+                    gdk::Key::space => {}
+                    _ if selection.phase.get() == Phase::Select => {
+                        let next_mode = controller
+                            .current_event()
+                            .and_then(|event| event.downcast::<gdk::KeyEvent>().ok())
+                            .and_then(|event| find_mode_for_event(&event, selection.mode.get()));
+                        let Some(next_mode) = next_mode else {
+                            return glib::Propagation::Proceed;
                         };
                         selection.set_mode(next_mode);
                     }
@@ -700,4 +738,34 @@ fn close(selection: &Rc<Selection>) {
 
 async fn run(command: &[&str]) -> bool {
     process::finish(process::quiet(command)).await == Some(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_choose_modes() {
+        let cases = [
+            ('q', Mode::Region, Some(Mode::Screen)),
+            ('w', Mode::Screen, Some(Mode::Region)),
+            ('w', Mode::Region, Some(Mode::Window)),
+            ('w', Mode::Window, Some(Mode::Region)),
+            ('e', Mode::Region, Some(Mode::Shape)),
+            ('f', Mode::Region, Some(Mode::Scroll)),
+            ('d', Mode::Region, None),
+            ('r', Mode::Region, Some(Mode::RecordRegion)),
+            ('r', Mode::RecordRegion, Some(Mode::RecordScreen)),
+            ('r', Mode::RecordScreen, Some(Mode::RecordRegion)),
+            ('x', Mode::Region, None),
+        ];
+        for (letter, current, expected) in cases {
+            assert_eq!(
+                find_mode_for_key(letter, current),
+                expected,
+                "{letter} in mode index {}",
+                mode_index(current)
+            );
+        }
+    }
 }
