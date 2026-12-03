@@ -1,4 +1,4 @@
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 use std::collections::{BTreeMap, HashMap};
 
@@ -628,7 +628,7 @@ pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
     let mut hue_population = [0u64; 360];
     let mut population_sum = 0u64;
     for (&argb, &population) in colors {
-        let hct = Hct::new(Argb::from_u32(argb));
+        let hct = Hct::new(Rgb::from_u32(argb));
         hue_population[hct.get_hue() as usize] += population as u64;
         population_sum += population as u64;
         hcts.push(hct);
@@ -681,8 +681,8 @@ pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
     chosen
         .into_iter()
         .map(|hct| {
-            let argb: Argb = hct.into();
-            argb_from_rgb(argb.red as i32, argb.green as i32, argb.blue as i32)
+            let rgb: Rgb = hct.into();
+            argb_from_rgb(rgb.red as i32, rgb.green as i32, rgb.blue as i32)
         })
         .collect()
 }

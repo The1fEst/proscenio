@@ -12,7 +12,7 @@ use crate::core::watch;
 use crate::panels::background;
 use crate::services::network::net::Net;
 use crate::theming::colors;
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 
 const WALLPAPER_PATH: &str = "/lock/wallpaperPath";
 const SOURCE_COLOR_SIDE_PIXELS: u32 = 128;
@@ -30,7 +30,7 @@ pub(super) struct Picture {
     pub(super) texture: gdk::Texture,
     pub(super) size: (f64, f64),
     pub(super) is_blurred: bool,
-    pub(super) source_color: Option<Argb>,
+    pub(super) source_color: Option<Rgb>,
 }
 
 pub(super) struct LockWallpaper {

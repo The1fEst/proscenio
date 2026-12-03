@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use crate::theming::colors;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
 const THEME_FILE: &str = "theme.json";
@@ -21,18 +21,18 @@ pub fn is_installed() -> bool {
     config_dir().is_dir()
 }
 
-pub fn apply(source: Argb, scheme_name: &str, is_dark: bool) -> std::io::Result<()> {
+pub fn apply(source: Rgb, scheme_name: &str, is_dark: bool) -> std::io::Result<()> {
     write(&config_dir(), &build_theme(source, scheme_name, is_dark))
 }
 
-fn build_theme(source: Argb, scheme_name: &str, is_dark: bool) -> Value {
+fn build_theme(source: Rgb, scheme_name: &str, is_dark: bool) -> Value {
     let scheme = Scheme::new(scheme_name, Hct::new(source), is_dark);
     json!({
         "version": THEME_VERSION,
         "preset": "custom",
         "custom": {
-            "accent": colors::hex(scheme.argb(Role::Primary)),
-            "background": colors::hex(scheme.argb(Role::Surface)),
+            "accent": colors::hex(scheme.rgb(Role::Primary)),
+            "background": colors::hex(scheme.rgb(Role::Surface)),
         },
     })
 }
@@ -55,11 +55,11 @@ fn write(dir: &Path, theme: &Value) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    const SOURCE: u32 = 0xff4c3d50;
+    const SOURCE: u32 = 0x4c3d50;
 
     #[test]
     fn the_theme_takes_primary_as_accent_and_surface_as_background() {
-        let source = Argb::from_u32(SOURCE);
+        let source = Rgb::from_u32(SOURCE);
         assert_eq!(
             build_theme(source, "scheme-tonal-spot", true),
             json!({
@@ -82,7 +82,7 @@ mod tests {
     fn writing_replaces_the_file_and_leaves_no_temporary() {
         let dir = make_temp_dir("replace");
         std::fs::write(dir.join(THEME_FILE), "stale").unwrap();
-        let theme = build_theme(Argb::from_u32(SOURCE), "scheme-tonal-spot", true);
+        let theme = build_theme(Rgb::from_u32(SOURCE), "scheme-tonal-spot", true);
         write(&dir, &theme).unwrap();
         let contents: Value =
             serde_json::from_str(&std::fs::read_to_string(dir.join(THEME_FILE)).unwrap()).unwrap();
@@ -99,7 +99,7 @@ mod tests {
     fn writing_creates_nothing_when_the_app_is_not_installed() {
         let dir = make_temp_dir("missing");
         let config = dir.join("sone");
-        let theme = build_theme(Argb::from_u32(SOURCE), "scheme-tonal-spot", true);
+        let theme = build_theme(Rgb::from_u32(SOURCE), "scheme-tonal-spot", true);
         write(&config, &theme).unwrap();
         assert!(!config.exists());
         std::fs::create_dir(&config).unwrap();

@@ -1,5 +1,5 @@
 use gtk4::gdk;
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -18,7 +18,7 @@ const SHELL_THEMING: &str = "/appearance/wallpaperTheming/enableAppsAndShell";
 
 #[derive(Clone, PartialEq)]
 struct SchemeInput {
-    source: Argb,
+    source: Rgb,
     scheme_name: String,
     is_dark: bool,
 }
@@ -28,7 +28,7 @@ pub(super) struct LockPalette {
     global_theme: SharedTheme,
     wallpaper: Rc<LockWallpaper>,
     provider: gtk4::CssProvider,
-    picture_source: Cell<Option<Argb>>,
+    picture_source: Cell<Option<Rgb>>,
     scheme_input: RefCell<Option<SchemeInput>>,
     m3_colors: RefCell<Vec<(String, gdk::RGBA)>>,
     variables: RefCell<String>,
@@ -150,8 +150,8 @@ impl LockPalette {
 fn choose_source(
     accent: Option<&str>,
     is_shell_themed: bool,
-    picture_source: Option<Argb>,
-) -> Option<Argb> {
+    picture_source: Option<Rgb>,
+) -> Option<Rgb> {
     let has_accent = accent.is_some_and(switchwall::is_hex);
     if has_accent || !is_shell_themed {
         return None;
@@ -159,19 +159,15 @@ fn choose_source(
     picture_source
 }
 
-fn compute_m3_colors(source: Argb, scheme_name: &str, is_dark: bool) -> Vec<(String, gdk::RGBA)> {
+fn compute_m3_colors(source: Rgb, scheme_name: &str, is_dark: bool) -> Vec<(String, gdk::RGBA)> {
     let scheme = Scheme::new(scheme_name, Hct::new(source), is_dark);
     ROLES
         .iter()
         .map(|&(name, role)| {
-            let argb = scheme.argb(role);
+            let rgb = scheme.rgb(role);
             let channel = |value: u8| value as f32 / 255.0;
-            let color = gdk::RGBA::new(
-                channel(argb.red),
-                channel(argb.green),
-                channel(argb.blue),
-                channel(argb.alpha),
-            );
+            let color =
+                gdk::RGBA::new(channel(rgb.red), channel(rgb.green), channel(rgb.blue), 1.0);
             (to_snake_case(name), color)
         })
         .collect()
@@ -196,7 +192,7 @@ mod tests {
 
     #[test]
     fn an_explicit_accent_or_unthemed_shell_keeps_the_desktop_palette() {
-        let source = Some(Argb::new(255, 120, 40, 160));
+        let source = Some(Rgb::new(120, 40, 160));
         let cases = [
             (None, true, source, source),
             (Some(""), true, source, source),
@@ -217,7 +213,7 @@ mod tests {
 
     #[test]
     fn the_lock_palette_follows_the_source_hue_and_the_dark_preference() {
-        let purple = Argb::new(255, 120, 40, 160);
+        let purple = Rgb::new(120, 40, 160);
         let find_color = |colors: &[(String, gdk::RGBA)], key: &str| {
             colors
                 .iter()

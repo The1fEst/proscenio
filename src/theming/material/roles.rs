@@ -626,11 +626,11 @@ impl Role {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use material_colors::color::Argb;
+    use material_colors::color::Rgb;
 
     #[test]
     fn tertiary_containers_follow_material_color_utilities() {
-        let source = Hct::new(Argb::from_u32(0xff6750a4));
+        let source = Hct::new(Rgb::from_u32(0x6750a4));
         let tones = |name: &str, is_dark_mode: bool| {
             let scheme = Scheme::new(name, source, is_dark_mode);
             [Role::TertiaryContainer, Role::OnTertiaryContainer].map(|role| role.tone_in(&scheme))
@@ -643,7 +643,7 @@ mod tests {
 
     #[test]
     fn monochrome_primaries_follow_material_color_utilities() {
-        let source = Hct::new(Argb::from_u32(0xff6750a4));
+        let source = Hct::new(Rgb::from_u32(0x6750a4));
         let tones = |is_dark_mode: bool| {
             let scheme = Scheme::new("scheme-monochrome", source, is_dark_mode);
             [

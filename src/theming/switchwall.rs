@@ -21,7 +21,7 @@ use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
 use crate::theming::switchwallqueue::{ColorRequest, Request};
 use crate::theming::{colors, kde, sone};
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
 const SCHEMES: [&str; 8] = [
@@ -574,7 +574,7 @@ fn fill(template: &str, terminal_colors: &[(&str, &str)]) -> String {
     text
 }
 
-fn read_source_color() -> Option<Argb> {
+fn read_source_color() -> Option<Rgb> {
     std::fs::read_to_string(paths::generated_dir().join("color.txt"))
         .ok()
         .and_then(|color| colors::parse_hex(color.trim()))
@@ -584,15 +584,15 @@ fn is_qt_themed() -> bool {
     config::value(&format!("{THEMING}/enableQtApps")) != Some(Value::Bool(false))
 }
 
-fn apply_bar_colors(source: Argb, scheme_name: &str, is_dark: bool, is_qt_themed: bool) {
+fn apply_bar_colors(source: Rgb, scheme_name: &str, is_dark: bool, is_qt_themed: bool) {
     let scheme = Scheme::new(scheme_name, Hct::new(source), is_dark);
     let bar_color = if is_qt_themed {
         kde::compute_header_background(source, scheme_name, is_dark)
     } else {
-        colors::hex(scheme.argb(Role::SurfaceContainer))
+        colors::hex(scheme.rgb(Role::SurfaceContainer))
     };
     let other_colors =
-        BAR_COLOR_ROLES.map(|(option, role)| (option, colors::hex(scheme.argb(role))));
+        BAR_COLOR_ROLES.map(|(option, role)| (option, colors::hex(scheme.rgb(role))));
     match hyprconfig::set_bar_colors(&bar_color, &other_colors) {
         Ok(true) => {
             hypr::request("reload");
@@ -630,7 +630,7 @@ pub fn is_shell_themed() -> bool {
     config::value(&format!("{THEMING}/enableAppsAndShell")) != Some(Value::Bool(false))
 }
 
-fn apply_sone(source: Argb, scheme: &str, is_dark: bool) {
+fn apply_sone(source: Rgb, scheme: &str, is_dark: bool) {
     if config::value(&format!("{THEMING}/enableSone")) == Some(Value::Bool(false)) {
         return;
     }

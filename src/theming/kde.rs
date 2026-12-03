@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
 use crate::theming::material::roles::Role;
@@ -142,7 +142,7 @@ struct Group {
     is_on_selection: bool,
 }
 
-pub fn apply(source: Argb, scheme: &str, is_dark: bool) -> Result<(), String> {
+pub fn apply(source: Rgb, scheme: &str, is_dark: bool) -> Result<(), String> {
     let folder = glib::user_data_dir().join("color-schemes");
     std::fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     let [light_text, dark_text] = schemes(source, scheme);
@@ -163,7 +163,7 @@ pub fn apply(source: Argb, scheme: &str, is_dark: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn compute_header_background(source: Argb, scheme: &str, is_dark: bool) -> String {
+pub fn compute_header_background(source: Rgb, scheme: &str, is_dark: bool) -> String {
     let scheme = Scheme::new(scheme, Hct::new(source), is_dark);
     hex(color(&scheme, HEADER_BACKGROUND))
 }
@@ -351,7 +351,7 @@ impl std::fmt::Display for Ini {
     }
 }
 
-fn schemes(source: Argb, scheme: &str) -> [String; 2] {
+fn schemes(source: Rgb, scheme: &str) -> [String; 2] {
     let light_scheme = Scheme::new(scheme, Hct::new(source), false);
     let dark_scheme = Scheme::new(scheme, Hct::new(source), true);
     [
@@ -360,8 +360,8 @@ fn schemes(source: Argb, scheme: &str) -> [String; 2] {
     ]
 }
 
-fn color(scheme: &Scheme, role: Role) -> Argb {
-    let mut hct = Hct::new(scheme.argb(role));
+fn color(scheme: &Scheme, role: Role) -> Rgb {
+    let mut hct = Hct::new(scheme.rgb(role));
     if BACKGROUNDS.contains(&role) {
         hct.set_tone(hct.get_tone().trunc());
     }
@@ -371,8 +371,7 @@ fn color(scheme: &Scheme, role: Role) -> Argb {
 
 fn text_states(is_dark: bool) -> [(String, String); 5] {
     TEXT_STATES.map(|value| {
-        let likable_color: Argb =
-            fix_if_disliked(Hct::new(Argb::from_u32(0xff00_0000 | value))).into();
+        let likable_color: Rgb = fix_if_disliked(Hct::new(Rgb::from_u32(value))).into();
         let scheme = Scheme::new(TEXT_SCHEME, Hct::new(likable_color), is_dark);
         (
             hex(color(&scheme, Role::Primary)),
@@ -381,8 +380,8 @@ fn text_states(is_dark: bool) -> [(String, String); 5] {
     })
 }
 
-fn hex(argb: Argb) -> String {
-    format!("#{:02x}{:02x}{:02x}", argb.red, argb.green, argb.blue)
+fn hex(rgb: Rgb) -> String {
+    format!("#{:02x}{:02x}{:02x}", rgb.red, rgb.green, rgb.blue)
 }
 
 fn scheme_text(mode: &Mode, scheme: &Scheme, states: &[(String, String); 5]) -> String {
@@ -534,7 +533,7 @@ mod tests {
 
     #[test]
     fn schemes_match_kde_material_you_colors_for_one_seed() {
-        let [light_text, dark_text] = schemes(Argb::from_u32(0xff4c3d50), "scheme-tonal-spot");
+        let [light_text, dark_text] = schemes(Rgb::from_u32(0x4c3d50), "scheme-tonal-spot");
         let expected_blocks = [
             (
                 &dark_text,
@@ -564,7 +563,7 @@ mod tests {
 
     #[test]
     fn the_header_background_is_what_kdeglobals_gets_in_both_focus_states() {
-        let source = Argb::from_u32(0xff4c3d50);
+        let source = Rgb::from_u32(0x4c3d50);
         let [light_text, dark_text] = schemes(source, "scheme-tonal-spot");
         for (mode, text) in [(&LIGHT, &light_text), (&DARK, &dark_text)] {
             let background = compute_header_background(source, "scheme-tonal-spot", mode.is_dark);

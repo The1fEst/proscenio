@@ -1,7 +1,7 @@
 use gtk4::gdk_pixbuf::{Pixbuf, PixbufAnimation};
 use gtk4::glib;
 use gtk4::prelude::*;
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 use material_colors::utils::math::{difference_degrees, rotate_direction, sanitize_degrees_double};
 use serde_json::Value;
@@ -158,14 +158,14 @@ fn parse(arguments: &[String]) -> Result<Options, String> {
 pub fn generate(arguments: &[String], terminal_scheme: Option<&str>) -> Result<String, String> {
     let mut options = parse(arguments)?;
     let source = if let Some(path) = &options.path {
-        let argb = image_source(Path::new(path), options.size)?;
+        let rgb = image_source(Path::new(path), options.size)?;
         if let Some(cache) = &options.cache {
-            std::fs::write(cache, hex(argb)).map_err(|error| format!("{cache}: {error}"))?;
+            std::fs::write(cache, hex(rgb)).map_err(|error| format!("{cache}: {error}"))?;
         }
-        if options.is_smart && Hct::new(argb).get_chroma() < 20.0 {
+        if options.is_smart && Hct::new(rgb).get_chroma() < 20.0 {
             options.scheme = "scheme-neutral".to_owned();
         }
-        argb
+        rgb
     } else if let Some(color) = &options.color {
         parse_hex(color).ok_or_else(|| format!("invalid colour: {color}"))?
     } else {
@@ -181,7 +181,7 @@ pub fn generate(arguments: &[String], terminal_scheme: Option<&str>) -> Result<S
     );
     let mut material = Vec::new();
     for (name, role) in ROLES {
-        let value = hex(scheme.argb(role));
+        let value = hex(scheme.rgb(role));
         output.push_str(&format!("${name}: {value};\n"));
         material.push((name, value));
     }
@@ -244,7 +244,7 @@ pub fn generate(arguments: &[String], terminal_scheme: Option<&str>) -> Result<S
     Ok(output)
 }
 
-fn harmonize(design: Argb, source: Argb, threshold: f64, harmony: f64) -> Argb {
+fn harmonize(design: Rgb, source: Rgb, threshold: f64, harmony: f64) -> Rgb {
     let from = Hct::new(design);
     let to = Hct::new(source);
     let rotation = (difference_degrees(from.get_hue(), to.get_hue()) * harmony).min(threshold);
@@ -254,8 +254,8 @@ fn harmonize(design: Argb, source: Argb, threshold: f64, harmony: f64) -> Argb {
     Hct::from(hue, from.get_chroma(), from.get_tone()).into()
 }
 
-fn boost_chroma_tone(argb: Argb, chroma: f64, tone: f64) -> Argb {
-    let hct = Hct::new(argb);
+fn boost_chroma_tone(rgb: Rgb, chroma: f64, tone: f64) -> Rgb {
+    let hct = Hct::new(rgb);
     Hct::from(
         hct.get_hue(),
         hct.get_chroma() * chroma,
@@ -274,16 +274,16 @@ fn python_bool(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
-pub fn hex(argb: Argb) -> String {
-    format!("#{:02X}{:02X}{:02X}", argb.red, argb.green, argb.blue)
+pub fn hex(rgb: Rgb) -> String {
+    format!("#{:02X}{:02X}{:02X}", rgb.red, rgb.green, rgb.blue)
 }
 
-pub fn parse_hex(text: &str) -> Option<Argb> {
+pub fn parse_hex(text: &str) -> Option<Rgb> {
     let digits = text.strip_prefix('#').unwrap_or(text);
     let [red, green, blue] = proscenio_protocol::unhex(digits.get(..6)?)?[..] else {
         return None;
     };
-    Some(Argb::new(255, red, green, blue))
+    Some(Rgb::new(red, green, blue))
 }
 
 struct Image {
@@ -423,7 +423,7 @@ fn load_deep_png(path: &Path, has_alpha: bool) -> Result<Image, String> {
     })
 }
 
-fn image_source(path: &Path, size: u32) -> Result<Argb, String> {
+fn image_source(path: &Path, size: u32) -> Result<Rgb, String> {
     let image = load(path)?;
     let area = (image.width * image.height) as f64;
     let bitmap = (size as f64).powi(2);
@@ -447,17 +447,17 @@ fn image_source(path: &Path, size: u32) -> Result<Argb, String> {
     find_source_color(&pixels).ok_or_else(|| "no colors in the image".to_owned())
 }
 
-fn find_source_color(pixels: &[u32]) -> Option<Argb> {
+fn find_source_color(pixels: &[u32]) -> Option<Rgb> {
     if pixels.is_empty() {
         return None;
     }
     let colors = quantize::celebi(pixels, QUANTIZE_COLORS);
     quantize::score(&colors)
         .first()
-        .map(|&argb| Argb::from_u32(argb))
+        .map(|&argb| Rgb::from_u32(argb))
 }
 
-pub fn find_pixbuf_source_color(pixbuf: &Pixbuf, side_pixels: u32) -> Option<Argb> {
+pub fn find_pixbuf_source_color(pixbuf: &Pixbuf, side_pixels: u32) -> Option<Rgb> {
     let area = (pixbuf.width() * pixbuf.height()) as f64;
     let scale = ((side_pixels as f64).powi(2) / area).sqrt().min(1.0);
     let width = ((pixbuf.width() as f64 * scale).round() as i32).max(1);
@@ -849,8 +849,8 @@ mod tests {
 
     #[test]
     fn a_hex_color_reads_only_hex_digits() {
-        assert_eq!(parse_hex("#0a0b0c"), Some(Argb::new(255, 10, 11, 12)));
-        assert_eq!(parse_hex("0a0b0cff"), Some(Argb::new(255, 10, 11, 12)));
+        assert_eq!(parse_hex("#0a0b0c"), Some(Rgb::new(10, 11, 12)));
+        assert_eq!(parse_hex("0a0b0cff"), Some(Rgb::new(10, 11, 12)));
         assert_eq!(parse_hex("#+a+b+c"), None);
     }
 

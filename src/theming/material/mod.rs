@@ -1,7 +1,7 @@
 mod contrast;
 pub mod roles;
 
-use material_colors::color::Argb;
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 use material_colors::temperature::TemperatureCache;
 use material_colors::utils::math::sanitize_degrees_double;
@@ -45,7 +45,7 @@ impl Palette {
         }
     }
 
-    fn tone(&self, tone: f64) -> Argb {
+    fn tone(&self, tone: f64) -> Rgb {
         Hct::from(self.hue, self.chroma, tone).into()
     }
 }
@@ -164,9 +164,9 @@ impl Scheme {
                 let (variant, tertiary) = if name == "scheme-fidelity" {
                     (Variant::Fidelity, temperature.complement())
                 } else {
-                    (Variant::Content, temperature.analogous(Some(3), Some(6))[2])
+                    (Variant::Content, temperature.analogous_generic::<3, 6>()[2])
                 };
-                let tertiary: Argb = fix_if_disliked(tertiary).into();
+                let tertiary: Rgb = fix_if_disliked(tertiary).into();
                 (
                     variant,
                     [
@@ -222,7 +222,7 @@ impl Scheme {
         self.variant == Variant::Monochrome
     }
 
-    pub fn argb(&self, role: Role) -> Argb {
+    pub fn rgb(&self, role: Role) -> Rgb {
         role.palette(self).tone(role.tone_in(self))
     }
 }
