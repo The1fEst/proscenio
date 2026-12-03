@@ -6,11 +6,8 @@ use serde_json::Value;
 use std::rc::Rc;
 
 use crate::core::i18n::tr;
-use crate::core::{config, tools};
-use crate::panels::osk::layouts::LAYOUTS;
+use crate::core::tools;
 use crate::panels::settings::content::{Choice, Context, Page};
-
-const OSK_LAYOUT: &str = "/osk/layout";
 
 pub(super) fn choice(label: &str, icon: &'static str, value: &str) -> Choice {
     Choice {
@@ -66,25 +63,5 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/osk/pinnedOnStartup",
         false,
     );
-    let layout_section = page.subsection(&osk_section, &tr("Layout"), "");
-    let layout_combo = page.combo(&layout_section, "keyboard_alt");
-    let names: Vec<String> = LAYOUTS
-        .iter()
-        .map(|layout| layout.name.to_owned())
-        .collect();
-    let show_layout = {
-        let layout_combo = Rc::downgrade(&layout_combo);
-        move || {
-            if let Some(layout_combo) = layout_combo.upgrade() {
-                let current_layout = config::value_str(OSK_LAYOUT).unwrap_or_default();
-                layout_combo.set_items_showing(&names, &current_layout);
-            }
-        }
-    };
-    show_layout();
-    page.watch(OSK_LAYOUT, show_layout);
-    layout_combo.connect_activated(|index| {
-        config::store_value(OSK_LAYOUT, Value::from(LAYOUTS[index].name));
-    });
     page
 }

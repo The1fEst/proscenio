@@ -456,10 +456,8 @@ list, Han chars is 一 to 二十, and Roman is I to XX.
 | Control | Key | Default |
 |---|---|---|
 | Pinned on startup | `osk.pinnedOnStartup` | off |
-| Layout | `osk.layout` | English (US) |
 
-The layouts are those of the [on-screen keyboard](on-screen-keyboard.md): English (US), German and
-Russian, stored by name. A notice names `ydotool` when it is missing, since the keyboard types through it.
+The [on-screen keyboard](on-screen-keyboard.md) follows the active keyboard layout. A notice names `ydotool` when it is missing, since the keyboard types through it.
 
 ### Dock
 

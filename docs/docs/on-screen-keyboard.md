@@ -1,7 +1,7 @@
 ---
 title: On-screen keyboard
 sidebar_label: On-screen keyboard
-description: The keyboard along the bottom of the screen that types into the focused window through ydotool, its layouts, its Shift and modifier keys, and pinning it in place.
+description: The keyboard along the bottom of the screen that types into the focused window through ydotool, its layout, its Shift and modifier keys, and pinning it in place.
 ---
 
 # On-screen keyboard
@@ -38,26 +38,15 @@ windows tile above it instead of under it. Unpinned, the keyboard floats over th
 The pin follows that setting until the pin button is pressed; from then on, until the shell
 restarts, the button decides.
 
-## Layouts
-
-| `osk.layout` | Labels |
-|---|---|
-| `English (US)` (default) | US QWERTY |
-| `German` | German QWERTZ |
-| `Russian` | Russian ЙЦУКЕН |
-
-An unknown name falls back to English (US). The layout is chosen on **Appearance › Panels**, under
-*On-screen keyboard* (see [Appearance settings](settings-appearance.md)); changing it while the
-keyboard is open rebuilds the keys.
+## Layout
 
 Every key sends a Linux input event code for a position on the keyboard, not a character. Which
-character comes out is decided by the keyboard layout Hyprland uses, so pick the on-screen layout
-that matches it: the layout only changes what the keys say.
+character comes out is decided by the keyboard layout Hyprland uses. The keys show the characters of
+that layout and change when the layout switches.
 
-Each layout has six rows: Esc, F1 to F12, Print Screen and Delete in a short top row; the number
+The keyboard has six rows: Esc, F1 to F12, Print Screen and Delete in a short top row; the number
 row with Backspace; three letter rows with Tab, Enter and both Shift keys; and a bottom row of Ctrl,
-Alt, Space, the right Alt and the right Ctrl, with Menu in the English and Russian layouts and the
-left and right arrow keys in the German one.
+Alt, Space, the right Alt, Menu and the right Ctrl. The key positions are those of an ANSI keyboard.
 
 ## Shift and modifiers
 

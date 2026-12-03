@@ -39,6 +39,7 @@ pub struct Xkb {
     pub layout_codes: Rc<RefCell<Vec<String>>>,
     pub current_name: Rc<RefCell<String>>,
     pub current_code: Rc<RefCell<String>>,
+    pub current_index: Rc<Cell<usize>>,
     cached_codes: Rc<RefCell<HashMap<String, String>>>,
     needs_refresh: Rc<Cell<bool>>,
     keyboards_disagree: Rc<Cell<bool>>,
@@ -55,6 +56,7 @@ impl Xkb {
             layout_codes: Rc::new(RefCell::new(Vec::new())),
             current_name: Rc::new(RefCell::new(String::new())),
             current_code: Rc::new(RefCell::new(String::new())),
+            current_index: Rc::new(Cell::new(0)),
             cached_codes: Rc::new(RefCell::new(HashMap::new())),
             needs_refresh: Rc::new(Cell::new(false)),
             keyboards_disagree: Rc::new(Cell::new(false)),
@@ -198,6 +200,7 @@ impl Xkb {
                 .unwrap_or_default()
                 .to_owned()
         };
+        self.current_index.set(read_layout_index(main_keyboard));
         let name = keymap(main_keyboard);
         self.keyboards_disagree
             .set(keyboards.iter().any(|keyboard| keymap(keyboard) != name));
@@ -248,6 +251,13 @@ fn find_main_keyboard(keyboards: &[Value]) -> Option<&Value> {
         .iter()
         .find(|keyboard| keyboard.get("main").and_then(Value::as_bool) == Some(true))
         .or_else(|| keyboards.first())
+}
+
+fn read_layout_index(keyboard: &Value) -> usize {
+    keyboard
+        .get("active_layout_index")
+        .and_then(Value::as_u64)
+        .unwrap_or_default() as usize
 }
 
 fn read_lock_states(devices: &Value) -> Option<LockStates> {
@@ -355,6 +365,18 @@ mod tests {
                 expected,
                 "{previous_name:?} to {next_name:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_layout_index_comes_from_the_keyboard() {
+        let cases = [
+            (serde_json::json!({"active_layout_index": 1}), 1),
+            (serde_json::json!({"active_layout_index": 0}), 0),
+            (serde_json::json!({}), 0),
+        ];
+        for (keyboard, expected) in cases {
+            assert_eq!(read_layout_index(&keyboard), expected, "{keyboard}");
         }
     }
 

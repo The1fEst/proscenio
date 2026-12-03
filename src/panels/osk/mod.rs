@@ -12,6 +12,7 @@ use crate::core::scope::Scope;
 use crate::core::watch;
 use crate::platform::system::ydotool::Ydotool;
 use crate::platform::wayland::grab;
+use crate::services::hardware::xkb::Xkb;
 use crate::services::session::states::States;
 use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::unload;
@@ -22,7 +23,6 @@ use key::OskKey;
 
 const NAMESPACE: &str = "proscenio:osk";
 const PINNED_ON_STARTUP: &str = "/osk/pinnedOnStartup";
-const LAYOUT: &str = "/osk/layout";
 const ELEVATION: i32 = 10;
 const GAPS_OUT: i32 = 5;
 const PADDING: i32 = 10;
@@ -36,6 +36,7 @@ pub struct Osk {
     theme: SharedTheme,
     states: States,
     ydotool: Ydotool,
+    xkb: Xkb,
     is_pinned: Rc<Cell<bool>>,
     is_pin_touched: Cell<bool>,
     open_window: RefCell<Option<Shown>>,
@@ -51,12 +52,18 @@ struct Shown {
 }
 
 impl Osk {
-    pub fn new(app: &gtk4::Application, theme: &SharedTheme, states: &States) -> Rc<Self> {
+    pub fn new(
+        app: &gtk4::Application,
+        theme: &SharedTheme,
+        states: &States,
+        xkb: &Xkb,
+    ) -> Rc<Self> {
         let osk = Rc::new(Osk {
             app: app.clone(),
             theme: theme.clone(),
             states: states.clone(),
             ydotool: Ydotool::default(),
+            xkb: xkb.clone(),
             is_pinned: Rc::new(Cell::new(config::value_bool(PINNED_ON_STARTUP, false))),
             is_pin_touched: Cell::new(false),
             open_window: RefCell::new(None),
@@ -81,22 +88,8 @@ impl Osk {
                 }
             }
         });
-        let layout_watch = watch::config(LAYOUT, {
-            let osk = Rc::downgrade(&osk);
-            move || {
-                if let Some(osk) = osk.upgrade()
-                    && osk.open_window.borrow().is_some()
-                {
-                    osk.close_window();
-                    osk.sync();
-                }
-            }
-        });
-        osk.owned_items.replace(vec![
-            Box::new(subscription),
-            Box::new(startup_watch),
-            Box::new(layout_watch),
-        ]);
+        osk.owned_items
+            .replace(vec![Box::new(subscription), Box::new(startup_watch)]);
         osk
     }
 
@@ -147,13 +140,12 @@ impl Osk {
 
     fn build(self: &Rc<Self>) -> Shown {
         let scope = Scope::default();
-        let layout = layouts::named(&config::value_str(LAYOUT).unwrap_or_default());
         let rows = gtk4::Box::new(gtk4::Orientation::Vertical, SPACING);
         rows.set_hexpand(true);
-        for keys in layout.rows {
+        for keys in layouts::ROWS {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, SPACING);
             for key in keys.iter() {
-                let osk_key = OskKey::new(&self.theme, key, &self.ydotool, &scope);
+                let osk_key = OskKey::new(&self.theme, key, &self.ydotool, &self.xkb, &scope);
                 osk_key.button.set_valign(gtk4::Align::Center);
                 row.append(&osk_key.button);
                 scope.hold(osk_key);

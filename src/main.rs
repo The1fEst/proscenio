@@ -259,7 +259,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         let wallpapers = services.wallpapers.clone();
         move || slideshow::advance(&wallpapers)
     });
-    let keyboard = osk::Osk::new(app, &theme, &services.states);
+    let keyboard = osk::Osk::new(app, &theme, &services.states, &services.xkb);
     let keyboard_actions: [(&str, &str, &str, fn(&osk::Osk)); 3] = [
         (
             "toggle",
