@@ -87,7 +87,7 @@ impl Selection {
         (natural_width + GUIDE_PADDING + GUIDE_TEXT_INSET) as f64
     }
 
-    pub(super) fn set_mode(self: &Rc<Self>, mode: Mode) {
+    pub(super) fn apply_mode(self: &Rc<Self>, mode: Mode) {
         self.mode.set(mode);
         self.controls.tabs.set_current(mode_index(mode));
         self.show_mode_region();
@@ -109,9 +109,8 @@ impl Selection {
         controls.capture_tip.set_text(&tr(tip));
     }
 
-    pub(super) fn toggle_options(&self) {
+    pub(super) fn set_options_open(&self, is_open: bool) {
         let controls = &self.controls;
-        let is_open = !controls.is_open.get();
         controls.is_open.set(is_open);
         controls.options_button.set_toggled(is_open);
         controls.menu.set_visible(is_open);

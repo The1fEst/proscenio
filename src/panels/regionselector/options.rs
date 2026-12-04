@@ -1,5 +1,4 @@
-use std::cell::RefCell;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
 use super::{
     CHOICE_PADDING, CHOICE_SQUARE, CONTROLS_MARGIN, COUNTDOWNS, LABEL_INSET, MENU_SPACING,
@@ -18,6 +17,7 @@ use gtk4::prelude::*;
 pub(super) fn options_menu(
     theme: &SharedTheme,
     config: &Rc<Config>,
+    on_change: Rc<dyn Fn()>,
 ) -> (gtk4::Box, Vec<Rc<ConfigSwitch>>, Rc<dyn Fn(bool)>) {
     let menu = gtk4::Box::new(gtk4::Orientation::Vertical, MENU_SPACING);
     menu.add_css_class("region-options");
@@ -98,13 +98,11 @@ pub(super) fn options_menu(
     for (button, _, value) in buttons.iter() {
         button.connect_clicked({
             let config = config.clone();
-            let update_countdown = Rc::downgrade(&update_countdown);
+            let on_change = on_change.clone();
             let value = *value;
             move || {
                 config.region.set_countdown(value);
-                if let Some(update_countdown) = update_countdown.upgrade() {
-                    update_countdown(true);
-                }
+                on_change();
             }
         });
     }
@@ -117,47 +115,52 @@ pub(super) fn options_menu(
     } else {
         options.save_path.clone()
     };
-    let rows: [(&str, &str, bool, fn(&Config, bool)); 4] = [
+    type Row = (
+        &'static str,
+        &'static str,
+        fn(&Config) -> bool,
+        fn(&Config, bool),
+    );
+    let rows: [Row; 4] = [
         (
             "save",
             "Also save to a file",
-            options.save.get(),
+            |config| config.region.save.get(),
             |config, is_on| config.region.set_save(is_on),
         ),
         (
             "mic",
             "Record the microphone",
-            options.record_sound.get(),
+            |config| config.region.record_sound.get(),
             |config, is_on| config.region.set_record_sound(is_on),
         ),
         (
             "arrow_selector_tool",
             "Include the pointer",
-            options.show_pointer.get(),
+            |config| config.region.show_pointer.get(),
             |config, is_on| config.region.set_show_pointer(is_on),
         ),
         (
             "history",
             "Start from the last region",
-            options.remember_region.get(),
+            |config| config.region.remember_region.get(),
             |config, is_on| config.region.set_remember_region(is_on),
         ),
     ];
     let mut switches = Vec::new();
-    for (index, (icon, name, is_checked, apply)) in rows.into_iter().enumerate() {
-        let slot: Rc<RefCell<Weak<ConfigSwitch>>> = Rc::new(RefCell::new(Weak::new()));
+    for (index, (icon, name, value, apply)) in rows.into_iter().enumerate() {
         let switch = ConfigSwitch::new(theme, icon, &tr(name), {
             let config = config.clone();
-            let slot = slot.clone();
+            let on_change = on_change.clone();
             move |is_on| {
                 apply(&config, is_on);
-                if let Some(switch) = slot.borrow().upgrade() {
-                    switch.set(is_on);
-                }
+                on_change();
             }
         });
-        slot.replace(Rc::downgrade(&switch));
-        switch.set(is_checked);
+        switch.bind({
+            let config = config.clone();
+            move || value(&config)
+        });
         if index == 0 {
             let tip = Tooltip::new(&switch.button, theme, tooltip::Kind::Styled);
             tip.set_text(&save_tip);

@@ -228,8 +228,8 @@ struct Controls {
     is_open: Cell<bool>,
     rise_tween: Cell<Tween>,
     appear_tween: Cell<Tween>,
-    _switches: Vec<Rc<ConfigSwitch>>,
-    _update_countdown: Rc<dyn Fn(bool)>,
+    switches: Vec<Rc<ConfigSwitch>>,
+    update_countdown: Rc<dyn Fn(bool)>,
 }
 
 struct Selection {
@@ -366,6 +366,33 @@ impl RegionSelector {
         let selections: Vec<Rc<Selection>> = self.selections.borrow_mut().drain(..).collect();
         for selection in selections {
             close(&selection);
+        }
+    }
+
+    fn set_mode(&self, mode: Mode) {
+        self.mode.set(mode);
+        for selection in self.selections.borrow().iter() {
+            selection.apply_mode(mode);
+        }
+    }
+
+    fn toggle_options(&self) {
+        let selections = self.selections.borrow();
+        let Some(first) = selections.first() else {
+            return;
+        };
+        let is_open = !first.controls.is_open.get();
+        for selection in selections.iter() {
+            selection.set_options_open(is_open);
+        }
+    }
+
+    fn sync_options(&self) {
+        for selection in self.selections.borrow().iter() {
+            for switch in &selection.controls.switches {
+                switch.refresh();
+            }
+            (selection.controls.update_countdown)(true);
         }
     }
 
@@ -513,7 +540,14 @@ impl RegionSelector {
         row.append(&capture_button);
         row.append(&close_button);
         let current_config = self.config();
-        let (menu, switches, update_countdown) = options_menu(&self.theme, &current_config);
+        let (menu, switches, update_countdown) = options_menu(&self.theme, &current_config, {
+            let selector = Rc::downgrade(self);
+            Rc::new(move || {
+                if let Some(selector) = selector.upgrade() {
+                    selector.sync_options();
+                }
+            })
+        });
         menu.set_visible(false);
         let controls_column = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         controls_column.append(&menu);
@@ -567,8 +601,8 @@ impl RegionSelector {
                 is_open: Cell::new(false),
                 rise_tween: Cell::new(Tween::new(0.0, MOVE_MILLIS, EXPRESSIVE_DEFAULT)),
                 appear_tween: Cell::new(Tween::new(0.0, FAST_MILLIS, EXPRESSIVE_EFFECTS)),
-                _switches: switches,
-                _update_countdown: update_countdown,
+                switches,
+                update_countdown,
             },
             config: current_config,
             theme: self.theme.clone(),
@@ -619,16 +653,22 @@ impl RegionSelector {
         selection.controls.tabs.connect_selected({
             let selection = Rc::downgrade(&selection);
             move |index| {
-                if let Some(selection) = selection.upgrade() {
-                    selection.set_mode(MODES[index].0);
+                if let Some(selector) = selection
+                    .upgrade()
+                    .and_then(|selection| selection.selector.upgrade())
+                {
+                    selector.set_mode(MODES[index].0);
                 }
             }
         });
         selection.controls.options_button.connect_clicked({
             let selection = Rc::downgrade(&selection);
             move |_| {
-                if let Some(selection) = selection.upgrade() {
-                    selection.toggle_options();
+                if let Some(selector) = selection
+                    .upgrade()
+                    .and_then(|selection| selection.selector.upgrade())
+                {
+                    selector.toggle_options();
                 }
             }
         });
@@ -739,7 +779,9 @@ impl RegionSelector {
                         let Some(next_mode) = next_mode else {
                             return glib::Propagation::Proceed;
                         };
-                        selection.set_mode(next_mode);
+                        if let Some(selector) = selection.selector.upgrade() {
+                            selector.set_mode(next_mode);
+                        }
                     }
                     _ => return glib::Propagation::Proceed,
                 }
