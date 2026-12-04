@@ -1,6 +1,5 @@
 use gtk4::gdk;
 use material_colors::color::Rgb;
-use material_colors::hct::Hct;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -8,10 +7,8 @@ use super::wallpaper::LockWallpaper;
 use crate::core::config;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::watch;
-use crate::theming::material::Scheme;
-use crate::theming::material::roles::ROLES;
 use crate::theming::switchwall;
-use crate::ui::theme::{self, SharedTheme, Theme};
+use crate::ui::theme::{self, SharedTheme, Theme, compute_m3_colors};
 
 const ACCENT_COLOR: &str = "/appearance/palette/accentColor";
 const SHELL_THEMING: &str = "/appearance/wallpaperTheming/enableAppsAndShell";
@@ -159,33 +156,6 @@ fn choose_source(
     picture_source
 }
 
-fn compute_m3_colors(source: Rgb, scheme_name: &str, is_dark: bool) -> Vec<(String, gdk::RGBA)> {
-    let scheme = Scheme::new(scheme_name, Hct::new(source), is_dark);
-    ROLES
-        .iter()
-        .map(|&(name, role)| {
-            let rgb = scheme.rgb(role);
-            let channel = |value: u8| value as f32 / 255.0;
-            let color =
-                gdk::RGBA::new(channel(rgb.red), channel(rgb.green), channel(rgb.blue), 1.0);
-            (to_snake_case(name), color)
-        })
-        .collect()
-}
-
-fn to_snake_case(name: &str) -> String {
-    let mut snake_name = String::with_capacity(name.len() + 4);
-    for character in name.chars() {
-        if character.is_ascii_uppercase() {
-            snake_name.push('_');
-            snake_name.push(character.to_ascii_lowercase());
-        } else {
-            snake_name.push(character);
-        }
-    }
-    snake_name
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,42 +178,6 @@ mod tests {
                 chosen_source,
                 "{accent:?} {is_shell_themed}"
             );
-        }
-    }
-
-    #[test]
-    fn the_lock_palette_follows_the_source_hue_and_the_dark_preference() {
-        let purple = Rgb::new(120, 40, 160);
-        let find_color = |colors: &[(String, gdk::RGBA)], key: &str| {
-            colors
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, color)| *color)
-                .unwrap()
-        };
-        let dark = compute_m3_colors(purple, "scheme-tonal-spot", true);
-        let light = compute_m3_colors(purple, "scheme-tonal-spot", false);
-        let measure_lightness =
-            |color: gdk::RGBA| (color.red() + color.green() + color.blue()) / 3.0;
-        assert!(measure_lightness(find_color(&dark, "background")) < 0.3);
-        assert!(measure_lightness(find_color(&light, "background")) > 0.7);
-        let primary = find_color(&dark, "primary");
-        assert!(primary.blue() > primary.green() && primary.red() > primary.green());
-        assert_eq!(dark.len(), ROLES.len());
-        assert!(
-            dark.iter()
-                .any(|(name, _)| name == "on_secondary_container")
-        );
-    }
-
-    #[test]
-    fn role_names_become_palette_keys() {
-        for (role_name, key) in [
-            ("background", "background"),
-            ("onSurfaceVariant", "on_surface_variant"),
-            ("primaryFixedDim", "primary_fixed_dim"),
-        ] {
-            assert_eq!(to_snake_case(role_name), key);
         }
     }
 }

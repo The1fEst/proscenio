@@ -2,14 +2,21 @@ use gtk4::gdk::RGBA;
 use gtk4::gdk_pixbuf::Pixbuf;
 use gtk4::gio;
 use gtk4::prelude::*;
+use material_colors::color::Rgb;
+use material_colors::hct::Hct;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use crate::core::config::Config;
+use crate::core::config::{self, Config};
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::watch;
+use crate::theming::material::Scheme;
+use crate::theming::material::roles::ROLES;
+use crate::theming::{colors, switchwall};
+
+const ACCENT_COLOR: &str = "/appearance/palette/accentColor";
 
 pub type SharedTheme = Rc<RefCell<Theme>>;
 
@@ -146,6 +153,42 @@ palette! {
     on_success = "#213528",
     success_container = "#374B3E",
     on_success_container = "#D1E9D6",
+}
+
+impl M3 {
+    fn dark_from_source(source: Rgb, scheme_name: &str) -> Self {
+        let mut m3 = M3::read(&Value::Null);
+        for (key, color) in compute_m3_colors(source, scheme_name, true) {
+            m3.set(&key, color);
+        }
+        m3
+    }
+}
+
+pub fn compute_m3_colors(source: Rgb, scheme_name: &str, is_dark: bool) -> Vec<(String, RGBA)> {
+    let scheme = Scheme::new(scheme_name, Hct::new(source), is_dark);
+    ROLES
+        .iter()
+        .map(|&(name, role)| {
+            let rgb = scheme.rgb(role);
+            let channel = |value: u8| value as f32 / 255.0;
+            let color = RGBA::new(channel(rgb.red), channel(rgb.green), channel(rgb.blue), 1.0);
+            (to_snake_case(name), color)
+        })
+        .collect()
+}
+
+fn to_snake_case(name: &str) -> String {
+    let mut snake_name = String::with_capacity(name.len() + 4);
+    for character in name.chars() {
+        if character.is_ascii_uppercase() {
+            snake_name.push('_');
+            snake_name.push(character.to_ascii_lowercase());
+        } else {
+            snake_name.push(character);
+        }
+    }
+    snake_name
 }
 
 macro_rules! colors {
@@ -443,19 +486,39 @@ pub struct Theme {
     font_reading: String,
     font_expressive: String,
     font_nerd: String,
+    dark_theme: Option<Box<Theme>>,
 }
 
 impl Theme {
     pub fn load(config: &Config) -> Self {
-        Theme::from_m3(M3::read(&read_palette().unwrap_or(Value::Null)), config)
+        let m3 = M3::read(&read_palette().unwrap_or(Value::Null));
+        let vibrancy = if config.transparency_enable && config.transparency_automatic {
+            read_wallpaper_vibrancy(config)
+        } else {
+            None
+        };
+        let dark_m3 = if m3.is_dark_mode {
+            None
+        } else {
+            let accent = config::value_str(ACCENT_COLOR);
+            choose_dark_source(
+                accent.as_deref(),
+                switchwall::is_shell_themed(),
+                switchwall::read_source_color(),
+            )
+            .map(|source| M3::dark_from_source(source, &switchwall::read_scheme_name()))
+        };
+        Theme::from_m3(m3, dark_m3, config, vibrancy)
     }
 
-    fn from_m3(m3: M3, config: &Config) -> Self {
+    fn from_m3(m3: M3, dark_m3: Option<M3>, config: &Config, vibrancy: Option<f32>) -> Self {
         let background_transparency =
             match (config.transparency_enable, config.transparency_automatic) {
                 (false, _) => 0.0,
                 (true, false) => config.background_transparency,
-                (true, true) => auto_background_transparency(config, m3.is_dark_mode),
+                (true, true) => {
+                    transparency_for(vibrancy, config.background_transparency, m3.is_dark_mode)
+                }
             };
         Theme {
             colors: Colors::compute(&m3, config, background_transparency),
@@ -467,6 +530,15 @@ impl Theme {
             font_reading: config.font_reading.clone(),
             font_expressive: config.font_expressive.clone(),
             font_nerd: config.font_nerd.clone(),
+            dark_theme: dark_m3
+                .map(|dark_m3| Box::new(Theme::from_m3(dark_m3, None, config, vibrancy))),
+        }
+    }
+
+    pub fn to_dark(&self) -> Theme {
+        match &self.dark_theme {
+            Some(dark_theme) => Theme::clone(dark_theme),
+            None => self.clone(),
         }
     }
 
@@ -483,6 +555,7 @@ impl Theme {
         Theme {
             colors: Colors::compute(&m3, config, self.background_transparency),
             m3,
+            dark_theme: None,
             ..self.clone()
         }
     }
@@ -492,8 +565,19 @@ impl Theme {
     }
 
     pub fn css(&self) -> String {
+        let bare_bar_css = self
+            .dark_theme
+            .as_ref()
+            .map(|dark_theme| {
+                format!(
+                    ".bare-bar {{\n{}  --qtHint: {};\n  color: var(--m3onBackground);\n}}\n.bare-bar popover {{ color: var(--m3onBackground); }}\n",
+                    dark_theme.css_variables(),
+                    css_rgba(dark_theme.qt_hint()),
+                )
+            })
+            .unwrap_or_default();
         format!(
-            "window, tooltip, popover {{\n{}{}  --qtHint: {};\n  --fontMain: \"{}\";\n  --fontTitle: \"{}\";\n  --fontMonospace: \"{}\";\n  --fontReading: \"{}\";\n  --fontExpressive: \"{}\";\n  --fontNerd: \"{}\";\n}}\n{}{}{}",
+            "window, tooltip, popover {{\n{}{}  --qtHint: {};\n  --fontMain: \"{}\";\n  --fontTitle: \"{}\";\n  --fontMonospace: \"{}\";\n  --fontReading: \"{}\";\n  --fontExpressive: \"{}\";\n  --fontNerd: \"{}\";\n}}\n{}{}{}{}",
             self.colors.variables(),
             self.m3.variables(),
             css_rgba(self.qt_hint()),
@@ -503,6 +587,7 @@ impl Theme {
             self.font_reading,
             self.font_expressive,
             self.font_nerd,
+            bare_bar_css,
             include_str!("style.css"),
             Colors::foregrounds(),
             M3::foregrounds(),
@@ -510,7 +595,21 @@ impl Theme {
     }
 }
 
-fn auto_background_transparency(config: &Config, is_dark_mode: bool) -> f32 {
+fn choose_dark_source(
+    accent: Option<&str>,
+    is_shell_themed: bool,
+    cached_source: Option<Rgb>,
+) -> Option<Rgb> {
+    if !is_shell_themed {
+        return None;
+    }
+    accent
+        .filter(|accent| switchwall::is_hex(accent))
+        .and_then(colors::parse_hex)
+        .or(cached_source)
+}
+
+fn read_wallpaper_vibrancy(config: &Config) -> Option<f32> {
     let is_video = [".mp4", ".webm", ".mkv", ".avi", ".mov"]
         .iter()
         .any(|suffix| config.wallpaper.ends_with(suffix));
@@ -519,11 +618,10 @@ fn auto_background_transparency(config: &Config, is_dark_mode: bool) -> f32 {
     } else {
         &config.wallpaper
     };
-    let vibrancy = Pixbuf::from_file_at_scale(source, 10, 10, true)
+    Pixbuf::from_file_at_scale(source, 10, 10, true)
         .ok()
         .and_then(average)
-        .map(|color| (hsl_saturation(color) + hsl_lightness(color)) / 2.0);
-    transparency_for(vibrancy, config.background_transparency, is_dark_mode)
+        .map(|color| (hsl_saturation(color) + hsl_lightness(color)) / 2.0)
 }
 
 fn transparency_for(vibrancy: Option<f32>, manual_transparency: f32, is_dark_mode: bool) -> f32 {
@@ -612,6 +710,7 @@ pub fn watch(
         "/appearance/transparency",
         "/appearance/extraBackgroundTint",
         "/appearance/fonts",
+        "/appearance/wallpaperTheming/enableAppsAndShell",
     ]
     .into_iter()
     .map(|pointer| {
@@ -843,6 +942,117 @@ mod tests {
                     (0.0..=0.22).contains(&transparency),
                     "{vibrancy} {is_dark_mode}: {transparency}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn m3_colors_follow_the_source_hue_and_the_dark_preference() {
+        let purple = Rgb::new(120, 40, 160);
+        let find_color = |colors: &[(String, RGBA)], key: &str| {
+            colors
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, color)| *color)
+                .unwrap()
+        };
+        let dark = compute_m3_colors(purple, "scheme-tonal-spot", true);
+        let light = compute_m3_colors(purple, "scheme-tonal-spot", false);
+        let measure_lightness = |color: RGBA| (color.red() + color.green() + color.blue()) / 3.0;
+        assert!(measure_lightness(find_color(&dark, "background")) < 0.3);
+        assert!(measure_lightness(find_color(&light, "background")) > 0.7);
+        let primary = find_color(&dark, "primary");
+        assert!(primary.blue() > primary.green() && primary.red() > primary.green());
+        assert_eq!(dark.len(), ROLES.len());
+        assert!(
+            dark.iter()
+                .any(|(name, _)| name == "on_secondary_container")
+        );
+    }
+
+    #[test]
+    fn role_names_become_palette_keys() {
+        for (role_name, key) in [
+            ("background", "background"),
+            ("onSurfaceVariant", "on_surface_variant"),
+            ("primaryFixedDim", "primary_fixed_dim"),
+        ] {
+            assert_eq!(to_snake_case(role_name), key);
+        }
+    }
+
+    #[test]
+    fn the_dark_palette_comes_from_the_accent_or_else_the_cached_source_of_a_themed_shell() {
+        let purple = Some(Rgb::new(120, 40, 160));
+        let blue = Some(Rgb::new(0x33, 0x66, 0xff));
+        let cases = [
+            (None, true, purple, purple),
+            (Some("#3366ff"), true, purple, blue),
+            (Some("3366FF"), true, None, blue),
+            (Some(""), true, purple, purple),
+            (Some("not a color"), true, purple, purple),
+            (None, true, None, None),
+            (None, false, purple, None),
+            (Some("#3366ff"), false, purple, None),
+        ];
+        for (accent, is_shell_themed, cached_source, chosen_source) in cases {
+            assert_eq!(
+                choose_dark_source(accent, is_shell_themed, cached_source),
+                chosen_source,
+                "{accent:?} {is_shell_themed}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_dark_palette_is_dark_with_dark_success_colors() {
+        let m3 = M3::dark_from_source(Rgb::new(120, 40, 160), "scheme-tonal-spot");
+        assert!(m3.is_dark_mode);
+        assert!(hsl_lightness(m3.on_background) > 0.5);
+        assert_eq!(m3.success, rgba("#B5CCBA"));
+        assert_eq!(m3.on_success, rgba("#213528"));
+    }
+
+    #[test]
+    fn only_a_light_theme_with_a_dark_palette_restyles_the_bare_bar() {
+        let config = Config::parse(&serde_json::json!({}));
+        let source = Rgb::new(120, 40, 160);
+        let mut light_m3 = M3::read(&Value::Null);
+        for (key, color) in compute_m3_colors(source, "scheme-tonal-spot", false) {
+            light_m3.set(&key, color);
+        }
+        let dark_m3 = M3::dark_from_source(source, "scheme-tonal-spot");
+        let cases = [
+            (
+                light_m3.clone(),
+                Some(dark_m3.clone()),
+                Some(dark_m3.background),
+            ),
+            (light_m3.clone(), None, None),
+            (dark_m3.clone(), None, None),
+        ];
+        for (m3, bare_bar_m3, bare_bar_background) in cases {
+            let theme = Theme::from_m3(m3.clone(), bare_bar_m3, &config, None);
+            let css = theme.css();
+            let dark_theme = theme.to_dark();
+            assert!(css.starts_with(&format!(
+                "window, tooltip, popover {{\n{}",
+                theme.css_variables()
+            )));
+            match bare_bar_background {
+                Some(background) => {
+                    let bare_bar_css = format!(
+                        ".bare-bar {{\n{}  --qtHint: {};\n  color: var(--m3onBackground);\n}}\n.bare-bar popover {{ color: var(--m3onBackground); }}\n",
+                        dark_theme.css_variables(),
+                        css_rgba(dark_theme.qt_hint()),
+                    );
+                    assert!(css.contains(&bare_bar_css));
+                    assert_eq!(dark_theme.m3.background, background);
+                }
+                None => {
+                    assert!(!css.contains(".bare-bar {"), "{}", m3.is_dark_mode);
+                    assert_eq!(dark_theme.m3.background, m3.background);
+                }
             }
         }
     }

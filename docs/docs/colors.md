@@ -157,8 +157,11 @@ matter to proscenio itself:
 
 :::warning[The shell's own colors]
 
-The shell draws with the palette in `colors.json` and nothing else. Without a matugen template that
-writes that file, the shell keeps its built-in dark gray palette whatever the wallpaper.
+The shell draws with the palette in `colors.json`. Without a matugen template that writes that file,
+the shell keeps its built-in dark gray palette whatever the wallpaper. The one exception is the bar
+without a background in light mode, which draws in a dark palette the shell computes from the
+accent color or `color.txt` and `scheme.txt`, under the conditions
+[Design system](design.md#the-palette) lists.
 
 :::
 

@@ -14,7 +14,7 @@ use crate::platform::hyprland::hypr;
 const POMODORO_MIN_SECONDS: i64 = 60;
 
 impl Config {
-    pub(super) fn parse(root: &Value) -> Self {
+    pub(crate) fn parse(root: &Value) -> Self {
         let bar = root.get("bar").cloned().unwrap_or(Value::Null);
         let time = root.get("time").cloned().unwrap_or(Value::Null);
         let resources = bar.get("resources").cloned().unwrap_or(Value::Null);

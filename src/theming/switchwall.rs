@@ -575,7 +575,7 @@ fn fill(template: &str, terminal_colors: &[(&str, &str)]) -> String {
     text
 }
 
-fn read_source_color() -> Option<Rgb> {
+pub fn read_source_color() -> Option<Rgb> {
     std::fs::read_to_string(paths::generated_dir().join("color.txt"))
         .ok()
         .and_then(|color| colors::parse_hex(color.trim()))

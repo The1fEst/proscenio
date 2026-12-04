@@ -26,10 +26,19 @@ gray scheme.
 Dark mode follows the palette itself: the theme is dark when `background` has an HSL lightness below
 0.5.
 
-The shell watches the file and rebuilds the theme when it changes, and also when
-`appearance.transparency`, `appearance.extraBackgroundTint` or `appearance.fonts` change. A rebuild
-reloads the stylesheet and redraws every window. Widgets that paint themselves read the theme when
-they draw, so a palette change needs no other work.
+A light theme also carries a dark palette for the [bar without a background](bar.md#style): the
+scheme of the last color run, read from `scheme.txt`, generated in dark mode and seeded by the
+accent color `appearance.palette.accentColor` when it holds a hex color, or else by the source color
+in `color.txt`, both files in `~/.local/state/proscenio/generated/`. It takes the success roles'
+built-in dark colors, and its transparency and derived colors are those dark mode would give it.
+With `appearance.wallpaperTheming.enableAppsAndShell` off, or without an accent color or
+`color.txt`, there is no dark palette and the transparent bar draws in the main one.
+
+The shell watches `colors.json` and rebuilds the theme when it changes, and also when
+`appearance.transparency`, `appearance.extraBackgroundTint`, `appearance.fonts` or
+`appearance.wallpaperTheming.enableAppsAndShell` change. A rebuild reloads the stylesheet and
+redraws every window. Widgets that paint themselves read the theme when they draw, so a palette
+change needs no other work.
 
 ### In the stylesheet
 
@@ -40,6 +49,11 @@ custom property on `window`, `tooltip` and `popover`:
 - derived colors under their own names: `--colLayer1`, `--colSubtext`;
 - the font families as `--fontMain`, `--fontTitle`, `--fontMonospace`, `--fontReading`,
   `--fontExpressive` and `--fontNerd`.
+
+When the theme carries a dark palette, its colors and `--qtHint` are declared again on `.bare-bar`,
+the root of the bar without a background, along with its `m3onBackground` as the inherited text
+color, so everything inside the bar resolves to the dark values. A popover opened from the bar
+declares the main values on itself and takes the main `m3onBackground` as its text color.
 
 Each color also gets a class `fg-<name>` that sets the text color, which is how labels are colored:
 `fg-colSubtext`, `fg-m3onBackground`. The stylesheet is installed one step above GTK's user priority,
