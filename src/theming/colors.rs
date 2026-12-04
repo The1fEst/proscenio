@@ -17,7 +17,7 @@ const PRECISION_BITS: u32 = 32 - 8 - 2;
 const QUANTIZE_COLORS: usize = 128;
 const SCHEME_IMAGE_SIZE: u32 = 128;
 const COLORFUL: f64 = 40.0;
-pub const HARMONY: f64 = 0.8;
+pub const HARMONY: f64 = 0.6;
 pub const HARMONIZE_THRESHOLD: f64 = 100.0;
 pub const TERM_FG_BOOST: f64 = 0.35;
 

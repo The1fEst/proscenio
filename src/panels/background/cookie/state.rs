@@ -37,13 +37,13 @@ impl Look {
         Look {
             sides: cookie("sides").and_then(Value::as_i64).unwrap_or(14),
             dial: text("dialNumberStyle", "full"),
-            hour_hand: text("hourHandStyle", "fill"),
-            minute_hand: text("minuteHandStyle", "medium"),
-            second_hand: text("secondHandStyle", "dot"),
-            date: text("dateStyle", "bubble"),
+            hour_hand: text("hourHandStyle", "classic"),
+            minute_hand: text("minuteHandStyle", "classic"),
+            second_hand: text("secondHandStyle", "hide"),
+            date: text("dateStyle", "hide"),
             time_indicators: flag("timeIndicators", true),
             hour_marks: flag("hourMarks", false),
-            rotate: flag("constantlyRotate", false),
+            rotate: flag("constantlyRotate", true),
             sine: flag("useSineCookie", false),
             seconds: root
                 .pointer("/time/secondPrecision")

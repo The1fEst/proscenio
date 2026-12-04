@@ -62,7 +62,7 @@ little to the side while the sidebar is open. See [Background](background.md).
 On the left, the uptime pill: the distribution's logo, chosen by `ID` in `/etc/os-release` (a
 generic Linux logo for one it does not know), and the time since boot from `/proc/uptime`, as in
 `Up 2d, 3h, 14m`. It refreshes on the shell's polling interval, `resources.updateInterval`
-(3000 ms by default).
+(1000 ms by default).
 
 On the right, four buttons:
 
@@ -77,16 +77,16 @@ On the right, four buttons:
 
 A group of sliders under the system row, in two rows of two: gamma and brightness, then volume and
 microphone. Each slider is its own switch. A row with one slider on gives it the whole width, and a
-row with both off is absent. The group is off by default and appears only when it is enabled and at
+row with both off is absent. The group is on by default and appears only when it is enabled and at
 least one slider is picked:
 
 ```toml
 [sidebar.quickSliders]
-enable = true          # default false
+enable = true          # default true
 showGamma = true       # default true
 showBrightness = true  # default true
 showVolume = true      # default true
-showMic = false        # default false
+showMic = true         # default true
 ```
 
 The same switches are under **Appearance › Panels › Sidebars › Sliders** in the settings window;
@@ -120,7 +120,7 @@ row of its own under the gamma and brightness row and shows with the brightness 
 `showBrightness`. It sets the LED in `/sys/class/leds` whose name ends in `:kbd_backlight`, the
 first by name, from off to its `max_brightness`, through logind's `SetBrightness` as well. The LED
 sends no udev event when its level changes, so the shell reads `brightness` again on every tick of
-the background loop, every `resources.updateInterval` milliseconds (3000 by default), and a change
+the background loop, every `resources.updateInterval` milliseconds (1000 by default), and a change
 made outside the shell reaches the slider and the [on-screen display](osd.md) on the next tick.
 
 ### Volume and microphone

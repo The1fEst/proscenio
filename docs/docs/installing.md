@@ -164,8 +164,8 @@ text fonts are settings, and these are the defaults:
 
 | Role | Default |
 |---|---|
-| Main and titles | Google Sans |
-| Reading | Readex Pro |
+| Main, titles and reading | Google Sans |
+| Reading | Google Sans |
 | Expressive | Space Grotesk |
 | Monospace and Nerd icons | JetBrains Mono NF |
 

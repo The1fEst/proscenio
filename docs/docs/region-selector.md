@@ -26,7 +26,7 @@ and `slurp` for recordings. The settings page for screenshots names whichever of
 
 The scrolling capture has no shortcut of its own: open the selector and pick it on the toolbar.
 
-The bar's screen snip button (`bar.utilButtons.showScreenSnip`, on by default) and the **Screen
+The bar's screen snip button (`bar.utilButtons.showScreenSnip`, off by default) and the **Screen
 snip** [quick toggle](quick-toggles.md) open it the way `regionScreenshot` does. While a recording
 runs, the two record shortcuts stop it instead of opening the selector.
 
@@ -211,11 +211,11 @@ in the [settings](settings.md).
 
 | Key in `config.toml` | Default | Setting |
 |---|---|---|
-| `screenSnip.save` | `false` | Also save to a file |
+| `screenSnip.save` | `true` | Also save to a file |
 | `screenSnip.savePath` | empty | The screenshot folder; `~` is expanded |
 | `screenSnip.notify` | `true` | Notify after a screenshot |
 | `screenRecord.savePath` | the XDG videos folder | The recording folder |
-| `regionSelector.showPointer` | `false` | Include the pointer |
+| `regionSelector.showPointer` | `true` | Include the pointer |
 | `regionSelector.rememberMode` | `false` | Open in the last used mode |
 | `regionSelector.targetRegions.windows` | `true` | Hint target regions: Windows |
 | `regionSelector.targetRegions.layers` | `false` | Hint target regions: Layers |

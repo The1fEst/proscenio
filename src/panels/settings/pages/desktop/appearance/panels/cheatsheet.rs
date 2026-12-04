@@ -63,27 +63,30 @@ pub fn build(context: &Context) -> Rc<Page> {
     page.keep(key_selection);
 
     let symbols_section = page.subsection(&cheatsheet_section, &tr("Symbols"), "");
-    for (icon, label, pointer, tip) in [
+    for (icon, label, pointer, tip, default) in [
         (
             "\u{f0635}",
             "Use macOS-like symbols for mods keys",
             "/cheatsheet/useMacSymbol",
             "e.g. \u{f0634}  for Ctrl, \u{f0635}  for Alt, \u{f0636}  for Shift, etc",
+            false,
         ),
         (
             "\u{f12b6}",
             "Use symbols for function keys",
             "/cheatsheet/useFnSymbol",
             "e.g. \u{f12ab} for F1, \u{f12b6}  for F12",
+            true,
         ),
         (
             "\u{f037d}",
             "Use symbols for mouse",
             "/cheatsheet/useMouseSymbol",
             "Replace \u{f1550}   for \"Scroll ↓\", \u{f1551}   \"Scroll ↑\", L\u{f037d}   \"LMB\", R\u{f037d}   \"RMB\", \u{f1552}   \"Scroll ↑/↓\" and ⇞/⇟ for \"Page_↑/↓\"",
+            true,
         ),
     ] {
-        let switch = page.config_switch(&symbols_section, icon, &tr(label), pointer, false);
+        let switch = page.config_switch(&symbols_section, icon, &tr(label), pointer, default);
         page.tip(&switch.button, &tr(tip));
     }
     let keycaps_section = page.subsection(&cheatsheet_section, &tr("Keycaps"), "");

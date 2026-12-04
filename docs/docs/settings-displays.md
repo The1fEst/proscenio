@@ -203,10 +203,10 @@ Hyprland's `hyprland-ctm-control-v1` protocol. Its settings are keys in
 |---|---|---|
 | Automatic schedule | `light.night.automatic` | on |
 | Fixed times, Sunset to sunrise | `light.night.schedule`: `times` or `sun` | `times` |
-| From (HH:mm) | `light.night.from` | `19:00` |
+| From (HH:mm) | `light.night.from` | `18:00` |
 | To (HH:mm) | `light.night.to` | `06:30` |
-| Color temperature (K) | `light.night.colorTemperature`, 1000 to 6500 in steps of 100 | 5000 |
-| Transition (min) | `light.night.transition`, 0 to 120 in steps of 5 | 30 |
+| Color temperature (K) | `light.night.colorTemperature`, 1000 to 6500 in steps of 100 | 3750 |
+| Transition (min) | `light.night.transition`, 0 to 120 in steps of 5 | 60 |
 
 With **Sunset to sunrise** the schedule runs from the day's sunset, which takes the place of From, to
 its sunrise, which takes the place of To. The times come from the position GeoClue gives and are

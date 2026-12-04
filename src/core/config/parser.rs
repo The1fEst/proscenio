@@ -64,11 +64,11 @@ impl Config {
             },
             bottom: flag(&bar, "bottom", false),
             vertical: flag(&bar, "vertical", false),
-            show_background: flag(&bar, "showBackground", true),
+            show_background: flag(&bar, "showBackground", false),
             float_shadow: flag(&bar, "floatStyleShadow", true),
-            dock_enable: flag(&dock, "enable", false),
-            dock_monochrome: flag(&dock, "monochromeIcons", true),
-            dock_icon_size: number(&dock, "iconSize", 35.0) as i32,
+            dock_enable: flag(&dock, "enable", true),
+            dock_monochrome: flag(&dock, "monochromeIcons", false),
+            dock_icon_size: number(&dock, "iconSize", 60.0) as i32,
             dock_hover_region: number(&dock, "hoverRegionHeight", 2.0) as i32,
             dock_pinned_on_startup: flag(&dock, "pinnedOnStartup", false),
             dock_hover_to_reveal: flag(&dock, "hoverToReveal", true),
@@ -76,7 +76,7 @@ impl Config {
             dock_pinned: RefCell::new(strings_or(dock.get("pinnedApps"), &DOCK_PINNED_APPS)),
             dock_ignored: strings(&dock, "ignoredAppRegexes"),
             region: RegionOptions {
-                show_pointer: Cell::new(flag(&region, "showPointer", false)),
+                show_pointer: Cell::new(flag(&region, "showPointer", true)),
                 countdown: Cell::new(number(&region, "countdownSeconds", 0.0) as i64),
                 remember_region: Cell::new(flag(&region, "rememberRegion", false)),
                 should_remember_mode: flag(&region, "rememberMode", false),
@@ -98,7 +98,7 @@ impl Config {
                     .pointer("/circle/padding")
                     .and_then(Value::as_f64)
                     .unwrap_or(10.0),
-                save: Cell::new(flag(&snip, "save", false)),
+                save: Cell::new(flag(&snip, "save", true)),
                 save_path: paths::expand_home(&text(&snip, "savePath", "")),
                 should_notify: flag(&snip, "notify", true),
             },
@@ -170,8 +170,8 @@ impl Config {
             app_terminal: text(&apps, "terminal", "kitty -1"),
             cheatsheet_super: text(&cheatsheet, "superKey", CHEATSHEET_SUPER_KEY),
             cheatsheet_mac_symbols: flag(&cheatsheet, "useMacSymbol", false),
-            cheatsheet_fn_symbols: flag(&cheatsheet, "useFnSymbol", false),
-            cheatsheet_mouse_symbols: flag(&cheatsheet, "useMouseSymbol", false),
+            cheatsheet_fn_symbols: flag(&cheatsheet, "useFnSymbol", true),
+            cheatsheet_mouse_symbols: flag(&cheatsheet, "useMouseSymbol", true),
             cheatsheet_split: flag(&cheatsheet, "splitButtons", false),
             cheatsheet_key_size: cheatsheet
                 .pointer("/fontSize/key")
@@ -192,7 +192,7 @@ impl Config {
             corner_open: root
                 .pointer("/sidebar/cornerOpen/enable")
                 .and_then(Value::as_bool)
-                .unwrap_or(true),
+                .unwrap_or(false),
             corner_bottom: root
                 .pointer("/sidebar/cornerOpen/bottom")
                 .and_then(Value::as_bool)
@@ -208,15 +208,15 @@ impl Config {
             corner_width: root
                 .pointer("/sidebar/cornerOpen/cornerRegionWidth")
                 .and_then(Value::as_i64)
-                .unwrap_or(250) as i32,
+                .unwrap_or(2) as i32,
             corner_height: root
                 .pointer("/sidebar/cornerOpen/cornerRegionHeight")
                 .and_then(Value::as_i64)
-                .unwrap_or(5) as i32,
+                .unwrap_or(2) as i32,
             corner_visualize: root
                 .pointer("/sidebar/cornerOpen/visualize")
                 .and_then(Value::as_bool)
-                .unwrap_or(false),
+                .unwrap_or(true),
             corner_clickless_end: root
                 .pointer("/sidebar/cornerOpen/clicklessCornerEnd")
                 .and_then(Value::as_bool)
@@ -224,16 +224,16 @@ impl Config {
             corner_vertical_offset: root
                 .pointer("/sidebar/cornerOpen/clicklessCornerVerticalOffset")
                 .and_then(Value::as_i64)
-                .unwrap_or(1) as i32,
+                .unwrap_or(0) as i32,
             verbose: flag(&bar, "verbose", true),
             should_show_privacy_dots_in_fullscreen: flag(&bar, "privacyDotsInFullscreen", true),
             workspaces_shown: bar
                 .pointer("/workspaces/shown")
                 .and_then(Value::as_i64)
                 .unwrap_or(10) as i32,
-            workspaces_show_app_icons: flag(&workspaces, "showAppIcons", true),
+            workspaces_show_app_icons: flag(&workspaces, "showAppIcons", false),
             workspaces_always_show_numbers: flag(&workspaces, "alwaysShowNumbers", false),
-            workspaces_monochrome_icons: flag(&workspaces, "monochromeIcons", true),
+            workspaces_monochrome_icons: flag(&workspaces, "monochromeIcons", false),
             workspaces_use_nerd_font: flag(&workspaces, "useNerdFont", false),
             workspaces_number_map: strings(&workspaces, "numberMap"),
             hover_region_width: bar
@@ -245,7 +245,7 @@ impl Config {
             super_show: auto_hide
                 .pointer("/showWhenPressingSuper/enable")
                 .and_then(Value::as_bool)
-                .unwrap_or(true),
+                .unwrap_or(false),
             super_show_delay: auto_hide
                 .pointer("/showWhenPressingSuper/delay")
                 .and_then(Value::as_u64)
@@ -262,7 +262,7 @@ impl Config {
             weather_gps: bar
                 .pointer("/weather/enableGPS")
                 .and_then(Value::as_bool)
-                .unwrap_or(true),
+                .unwrap_or(false),
             weather_uscs: bar
                 .pointer("/weather/useUSCS")
                 .and_then(Value::as_bool)
@@ -274,16 +274,16 @@ impl Config {
             update_interval: root
                 .pointer("/resources/updateInterval")
                 .and_then(Value::as_u64)
-                .unwrap_or(3000) as u32,
+                .unwrap_or(1000) as u32,
             time_second_precision: flag(&time, "secondPrecision", false),
             should_show_calendar_events: flag(&time, "calendarEvents", true),
             date_with_year_format: text(&time, "dateWithYearFormat", "dd/MM/yyyy"),
-            util_screen_snip: flag(&util, "showScreenSnip", true),
+            util_screen_snip: flag(&util, "showScreenSnip", false),
             util_screen_record: flag(&util, "showScreenRecord", false),
             util_color_picker: flag(&util, "showColorPicker", false),
-            util_keyboard: flag(&util, "showKeyboardToggle", true),
+            util_keyboard: flag(&util, "showKeyboardToggle", false),
             util_mic: flag(&util, "showMicToggle", false),
-            util_dark_mode: flag(&util, "showDarkModeToggle", true),
+            util_dark_mode: flag(&util, "showDarkModeToggle", false),
             util_power_profile: flag(&util, "showPerformanceProfileToggle", false),
             util_notepad: flag(&util, "showNotepad", false),
             updates_enable_check: flag(&updates, "enableCheck", true),
@@ -302,7 +302,7 @@ impl Config {
                 .pointer("/indicators/notifications/showUnreadCount")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            tray_monochrome_icons: flag(&tray, "monochromeIcons", true),
+            tray_monochrome_icons: flag(&tray, "monochromeIcons", false),
             tray_show_item_id: flag(&tray, "showItemId", false),
             font_nerd: root
                 .pointer("/appearance/fonts/iconNerd")
@@ -332,7 +332,7 @@ impl Config {
                 .unwrap_or("Google Sans")
                 .to_owned(),
             font_title: text(&fonts, "title", "Google Sans"),
-            font_reading: text(&fonts, "reading", "Readex Pro"),
+            font_reading: text(&fonts, "reading", "Google Sans"),
             font_expressive: text(&fonts, "expressive", "Space Grotesk"),
             extra_background_tint: flag(&appearance, "extraBackgroundTint", true),
             transparency_enable: flag(&transparency, "enable", false),
@@ -365,14 +365,14 @@ impl Config {
             slideshow_order: parse_slideshow_order(slideshow.get("order")),
             hide_when_fullscreen: flag(&background, "hideWhenFullscreen", true),
             parallax_workspace: flag(&parallax, "enableWorkspace", true),
-            parallax_vertical: flag(&parallax, "vertical", false),
+            parallax_vertical: flag(&parallax, "vertical", true),
             parallax_auto_vertical: flag(&parallax, "autoVertical", false),
             parallax_sidebar: flag(&parallax, "enableSidebar", true),
             workspace_zoom: number(&parallax, "workspaceZoom", 1.07),
-            quick_sliders: flag(&quick_sliders, "enable", false),
+            quick_sliders: flag(&quick_sliders, "enable", true),
             should_show_gamma_slider: flag(&quick_sliders, "showGamma", true),
             slider_volume: flag(&quick_sliders, "showVolume", true),
-            slider_mic: flag(&quick_sliders, "showMic", false),
+            slider_mic: flag(&quick_sliders, "showMic", true),
             slider_brightness: flag(&quick_sliders, "showBrightness", true),
             toggles: RefCell::new(toggles_of(root)),
             toggle_columns: root
@@ -387,7 +387,7 @@ impl Config {
             night_temperature: root
                 .pointer("/light/night/colorTemperature")
                 .and_then(Value::as_i64)
-                .unwrap_or(5000) as i32,
+                .unwrap_or(3750) as i32,
             night_automatic: root
                 .pointer("/light/night/automatic")
                 .and_then(Value::as_bool)
@@ -499,13 +499,17 @@ fn parse_slideshow_order(node: Option<&Value>) -> SlideshowOrder {
     }
 }
 
-const DEFAULT_TOGGLES: [(&str, i32); 6] = [
-    ("network", 2),
-    ("bluetooth", 2),
-    ("idleInhibitor", 1),
+const DEFAULT_TOGGLES: [(&str, i32); 10] = [
+    ("network", 1),
+    ("bluetooth", 1),
+    ("audio", 1),
     ("mic", 1),
-    ("audio", 2),
-    ("nightLight", 2),
+    ("screenSnip", 1),
+    ("colorPicker", 1),
+    ("idleInhibitor", 1),
+    ("powerProfile", 1),
+    ("wireGuard", 1),
+    ("nightLight", 1),
 ];
 
 fn toggles_of(root: &Value) -> Vec<(String, i32)> {
@@ -583,15 +587,61 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn quick_toggles_default_to_the_six_of_config_qml_only_when_none_are_listed() {
+    fn quick_toggles_default_to_the_ten_of_the_shell_only_when_none_are_listed() {
         let defaults = toggles_of(&json!({}));
-        assert_eq!(defaults.len(), 6);
-        assert_eq!(defaults[0], ("network".to_owned(), 2));
-        assert_eq!(defaults[2], ("idleInhibitor".to_owned(), 1));
+        let kinds: Vec<_> = defaults.iter().map(|(kind, _)| kind.as_str()).collect();
+        assert_eq!(
+            kinds,
+            [
+                "network",
+                "bluetooth",
+                "audio",
+                "mic",
+                "screenSnip",
+                "colorPicker",
+                "idleInhibitor",
+                "powerProfile",
+                "wireGuard",
+                "nightLight"
+            ]
+        );
+        assert!(defaults.iter().all(|(_, size)| *size == 1));
         let empty_list = json!({ "sidebar": { "quickToggles": { "android": { "toggles": [] } } } });
         assert!(toggles_of(&empty_list).is_empty());
         let own_list = json!({ "sidebar": { "quickToggles": { "android": { "toggles": [{ "type": "mic" }] } } } });
         assert_eq!(toggles_of(&own_list), [("mic".to_owned(), 1)]);
+    }
+
+    #[test]
+    fn an_empty_config_takes_the_shipped_defaults() {
+        let config = Config::parse(&json!({}));
+        assert!(!config.show_background);
+        assert!(config.dock_enable);
+        assert!(!config.dock_monochrome);
+        assert_eq!(config.dock_icon_size, 60);
+        assert!(config.region.show_pointer.get());
+        assert!(config.region.save.get());
+        assert!(config.cheatsheet_fn_symbols);
+        assert!(config.cheatsheet_mouse_symbols);
+        assert!(!config.corner_open);
+        assert_eq!((config.corner_width, config.corner_height), (2, 2));
+        assert!(config.corner_visualize);
+        assert_eq!(config.corner_vertical_offset, 0);
+        assert!(!config.workspaces_show_app_icons);
+        assert!(!config.workspaces_monochrome_icons);
+        assert!(!config.tray_monochrome_icons);
+        assert!(!config.super_show);
+        assert!(!config.weather_gps);
+        assert_eq!(config.update_interval, 1000);
+        assert!(!config.util_screen_snip);
+        assert!(!config.util_keyboard);
+        assert!(!config.util_dark_mode);
+        assert_eq!(config.font_reading, "Google Sans");
+        assert!(config.parallax_vertical);
+        assert!(config.quick_sliders);
+        assert_eq!(config.night_temperature, 3750);
+        assert_eq!(config.night_from, "18:00");
+        assert_eq!(config.night_transition, 60);
     }
 
     #[test]
@@ -605,7 +655,7 @@ mod tests {
                 config.slider_mic,
             )
         };
-        assert_eq!(flags(json!({})), (true, true, true, false));
+        assert_eq!(flags(json!({})), (true, true, true, true));
         let root = json!({ "sidebar": { "quickSliders": {
             "showGamma": false, "showBrightness": false, "showVolume": false, "showMic": true
         } } });

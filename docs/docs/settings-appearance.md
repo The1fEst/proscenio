@@ -127,7 +127,7 @@ exists. A notice names `matugen` when it is missing.
 | Control | Key | Default | Range |
 |---|---|---|---|
 | Force dark mode in terminal | `appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode` | off | |
-| Harmony (%) | `…terminalGenerationProps.harmony` | 80 %, stored as 0.8 | 0–100 % |
+| Harmony (%) | `…terminalGenerationProps.harmony` | 60 %, stored as 0.6 | 0–100 % |
 | Harmonize threshold | `…terminalGenerationProps.harmonizeThreshold` | 100 | 0–100 |
 | Foreground boost (%) | `…terminalGenerationProps.termFgBoost` | 35 %, stored as 0.35 | 0–100 % |
 
@@ -271,7 +271,7 @@ See [Slideshow](background.md#slideshow) for what is picked and when.
 
 | Control | Key | Default | Range |
 |---|---|---|---|
-| Vertical | `background.parallax.vertical` | off | |
+| Vertical | `background.parallax.vertical` | on | |
 | Vertical for tall wallpapers | `background.parallax.autoVertical` | off | |
 | Depends on workspace | `background.parallax.enableWorkspace` | on | |
 | Depends on sidebars | `background.parallax.enableSidebar` | on | |
@@ -287,7 +287,7 @@ See [Slideshow](background.md#slideshow) for what is picked and when.
 |---|---|---|
 | Enable | `background.widgets.clock.enable` | on |
 | Draggable or Random | `background.widgets.clock.placementStrategy` | Random (`random`); Draggable is `free` |
-| Show only when locked | `background.widgets.clock.showOnlyWhenLocked` | off |
+| Show only when locked | `background.widgets.clock.showOnlyWhenLocked` | on |
 | Clock style | `background.widgets.clock.style` | Cookie (`cookie`); or Digital (`digital`) |
 | Clock style (locked) | `background.widgets.clock.styleLocked` | Cookie |
 
@@ -306,7 +306,7 @@ below appear while either style uses them.
 | Font weight | `font.weight` | 350 | 1–1000 |
 | Font size | `font.size` | 90 | 50–700 |
 | Font width | `font.width` | 100 | 25–125 |
-| Font roundness | `font.roundness` | 0 | 0–100 |
+| Font roundness | `font.roundness` | 100 | 0–100 |
 
 Adaptive alignment aligns the date and the quote left, center or right by where the clock sits on
 the screen. Width and roundness only change fonts that have those axes, such as Google Sans Flex.
@@ -318,14 +318,14 @@ The four font values are sliders whose tooltip shows the value.
 |---|---|---|---|
 | Use old sine wave cookie implementation | `useSineCookie` | off | |
 | Sides | `sides` | 14 | 0–40 |
-| Constantly rotate | `constantlyRotate` | off | |
+| Constantly rotate | `constantlyRotate` | on | |
 | Hour marks | `hourMarks` | off | live only with the Dots or Full dial |
 | Digits in the middle | `timeIndicators` | on | not with the Numbers dial |
 | Dial style | `dialNumberStyle` | `full` | `none`, `dots`, `full`, `numbers` |
-| Hour hand | `hourHandStyle` | `fill` | `hide`, `classic`, `hollow`, `fill` |
-| Minute hand | `minuteHandStyle` | `medium` | `hide`, `classic`, `thin`, `medium`, `bold` |
-| Second hand | `secondHandStyle` | `dot` | `hide`, `classic`, `line`, `dot` |
-| Date style | `dateStyle` | `bubble` | `hide`, `bubble`, `border`, `rect` |
+| Hour hand | `hourHandStyle` | `classic` | `hide`, `classic`, `hollow`, `fill` |
+| Minute hand | `minuteHandStyle` | `classic` | `hide`, `classic`, `thin`, `medium`, `bold` |
+| Second hand | `secondHandStyle` | `hide` | `hide`, `classic`, `line`, `dot` |
+| Date style | `dateStyle` | `hide` | `hide`, `bubble`, `border`, `rect` |
 
 Constant rotation is very expensive to draw. The second hand shows only while clocks show seconds
 (`time.secondPrecision`, on [System settings](settings-system.md)), and its choice is disabled
@@ -356,7 +356,7 @@ See [Bar](bar.md) for the bar itself.
 |---|---|---|---|
 | Bar position | `bar.bottom` and `bar.vertical` | Top | Top, Left, Bottom, Right |
 | Automatically hide | `bar.autoHide.enable` | No | No or Yes |
-| Reveal bar and workspace numbers | `bar.autoHide.showWhenPressingSuper.enable` | on | |
+| Reveal bar and workspace numbers | `bar.autoHide.showWhenPressingSuper.enable` | off | |
 | Hold delay (ms) | `bar.autoHide.showWhenPressingSuper.delay` | 140 | 0–1000, in steps of 20 |
 | Push windows away | `bar.autoHide.pushWindows` | off | |
 | Hover region thickness (px) | `bar.autoHide.hoverRegionWidth` | 2 | 1–50 |
@@ -377,7 +377,7 @@ rounded corners.
 
 | Control | Key | Default |
 |---|---|---|
-| Show background | `bar.showBackground` | on |
+| Show background | `bar.showBackground` | off |
 | Shadow when floating | `bar.floatStyleShadow` | on, live only with the background shown and the Float style |
 | Verbose | `bar.verbose` | on |
 | Privacy indicators over fullscreen windows | `bar.privacyDotsInFullscreen` | on |
@@ -402,7 +402,7 @@ from 0 to 100 in steps of 5.
 | Control | Key | Default |
 |---|---|---|
 | Make icons pinned by default | `tray.invertPinnedItems` | on |
-| Tint icons | `tray.monochromeIcons` | on |
+| Tint icons | `tray.monochromeIcons` | off |
 | Hide passive items | `tray.filterPassive` | on |
 | Show item IDs in tooltips | `tray.showItemId` | off |
 | Pinned items or Unpinned items | `tray.pinnedItems` | empty |
@@ -421,12 +421,12 @@ A link row opens this subpage. Each switch shows one button in the bar:
 
 | Control | Key | Default |
 |---|---|---|
-| Screen snip | `bar.utilButtons.showScreenSnip` | on |
+| Screen snip | `bar.utilButtons.showScreenSnip` | off |
 | Color picker | `bar.utilButtons.showColorPicker` | off |
-| Keyboard toggle | `bar.utilButtons.showKeyboardToggle` | on |
+| Keyboard toggle | `bar.utilButtons.showKeyboardToggle` | off |
 | Notepad | `bar.utilButtons.showNotepad` | off |
 | Mic toggle | `bar.utilButtons.showMicToggle` | off |
-| Dark/Light toggle | `bar.utilButtons.showDarkModeToggle` | on |
+| Dark/Light toggle | `bar.utilButtons.showDarkModeToggle` | off |
 | Performance Profile toggle | `bar.utilButtons.showPerformanceProfileToggle` | off |
 | Record | `bar.utilButtons.showScreenRecord` | off |
 
@@ -441,8 +441,8 @@ A link row opens this subpage.
 | Control | Key | Default | Range |
 |---|---|---|---|
 | Always show numbers | `bar.workspaces.alwaysShowNumbers` | off | |
-| Show app icons | `bar.workspaces.showAppIcons` | on | |
-| Tint app icons | `bar.workspaces.monochromeIcons` | on | |
+| Show app icons | `bar.workspaces.showAppIcons` | off | |
+| Tint app icons | `bar.workspaces.monochromeIcons` | off | |
 | Nerd Font for workspace numbers | `bar.workspaces.useNerdFont` | off | |
 | Workspaces shown | `bar.workspaces.shown` | 10 | 1–30 |
 
@@ -465,13 +465,13 @@ A link row opens this subpage. See [Dock](dock.md).
 
 | Control | Key | Default | Range |
 |---|---|---|---|
-| Enable | `dock.enable` | off | |
+| Enable | `dock.enable` | on | |
 | Hover to reveal | `dock.hoverToReveal` | on | |
 | Pinned on startup | `dock.pinnedOnStartup` | off | |
 | Hover region height (px) | `dock.hoverRegionHeight` | 2 | 1–50, live only while hovering reveals |
-| Tint app icons | `dock.monochromeIcons` | on | |
+| Tint app icons | `dock.monochromeIcons` | off | |
 | Show trash | `dock.showTrash` | off | |
-| Icon size (px) | `dock.iconSize` | 35 | 20–120, in steps of 5 |
+| Icon size (px) | `dock.iconSize` | 60 | 20–120, in steps of 5 |
 | Ignored apps | `dock.ignoredAppRegexes` | empty | |
 
 Pinned apps are arranged in the [dock](dock.md) itself, by dragging.
@@ -486,20 +486,20 @@ A link row opens this subpage. See [Sidebar](sidebar.md).
 |---|---|---|---|---|
 | Quick toggles | Classic or Android | `sidebar.quickToggles.style` | Android (`android`) | |
 | Quick toggles | Columns | `sidebar.quickToggles.android.columns` | 5 | 1–8, Android only |
-| Sliders | Enable | `sidebar.quickSliders.enable` | off | |
+| Sliders | Enable | `sidebar.quickSliders.enable` | on | |
 | Sliders | Gamma | `sidebar.quickSliders.showGamma` | on | |
 | Sliders | Brightness | `sidebar.quickSliders.showBrightness` | on | also the keyboard brightness slider, where there is a keyboard backlight |
 | Sliders | Volume | `sidebar.quickSliders.showVolume` | on | |
-| Sliders | Microphone | `sidebar.quickSliders.showMic` | off | |
-| Corner open | Enable | `sidebar.cornerOpen.enable` | on | |
+| Sliders | Microphone | `sidebar.quickSliders.showMic` | on | |
+| Corner open | Enable | `sidebar.cornerOpen.enable` | off | |
 | Corner open | Hover to trigger | `sidebar.cornerOpen.clickless` | off | |
 | Corner open | Force hover open at absolute corner | `sidebar.cornerOpen.clicklessCornerEnd` | on | |
-| Corner open | with vertical offset | `sidebar.cornerOpen.clicklessCornerVerticalOffset` | 1 | 0–20 |
+| Corner open | with vertical offset | `sidebar.cornerOpen.clicklessCornerVerticalOffset` | 0 | 0–20 |
 | Corner open | Place at bottom | `sidebar.cornerOpen.bottom` | off | |
 | Corner open | Value scroll | `sidebar.cornerOpen.valueScroll` | on | |
-| Corner open | Visualize region | `sidebar.cornerOpen.visualize` | off | |
-| Corner open | Region width | `sidebar.cornerOpen.cornerRegionWidth` | 250 | 1–300 |
-| Corner open | Region height | `sidebar.cornerOpen.cornerRegionHeight` | 5 | 1–300 |
+| Corner open | Visualize region | `sidebar.cornerOpen.visualize` | on | |
+| Corner open | Region width | `sidebar.cornerOpen.cornerRegionWidth` | 2 | 1–300 |
+| Corner open | Region height | `sidebar.cornerOpen.cornerRegionHeight` | 2 | 1–300 |
 
 Which [quick toggles](quick-toggles.md) show, their size and their order are edited in the sidebar
 itself, in its edit mode. The slider switches are disabled while sliders are off.
@@ -519,8 +519,8 @@ A link row opens this subpage. See [Cheat sheet](cheatsheet.md).
 |---|---|---|---|
 | Super key symbol | `cheatsheet.superKey` | the Windows logo | one of 19 Nerd Font glyphs |
 | Use macOS-like symbols for mods keys | `cheatsheet.useMacSymbol` | off | |
-| Use symbols for function keys | `cheatsheet.useFnSymbol` | off | |
-| Use symbols for mouse | `cheatsheet.useMouseSymbol` | off | |
+| Use symbols for function keys | `cheatsheet.useFnSymbol` | on | |
+| Use symbols for mouse | `cheatsheet.useMouseSymbol` | on | |
 | Split buttons | `cheatsheet.splitButtons` | off | |
 | Keybind font size | `cheatsheet.fontSize.key` | 12 | 8–30 |
 | Description font size | `cheatsheet.fontSize.comment` | 12 | 8–30 |

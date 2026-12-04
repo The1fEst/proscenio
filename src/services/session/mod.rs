@@ -650,8 +650,8 @@ mod tests {
     fn a_stored_time_that_does_not_read_as_a_time_falls_back_to_its_default() {
         assert_eq!(parse_night_span("21:15", "24:00"), (21 * 60 + 15, 24 * 60));
         assert_eq!(parse_night_span("20", " 7:05 "), (20 * 60, 7 * 60 + 5));
-        assert_eq!(parse_night_span("7pm", "06.30"), (19 * 60, 6 * 60 + 30));
-        assert_eq!(parse_night_span("19:3O", ""), (19 * 60, 6 * 60 + 30));
+        assert_eq!(parse_night_span("7pm", "06.30"), (18 * 60, 6 * 60 + 30));
+        assert_eq!(parse_night_span("19:3O", ""), (18 * 60, 6 * 60 + 30));
     }
 
     #[test]

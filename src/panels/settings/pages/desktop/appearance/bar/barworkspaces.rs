@@ -32,14 +32,14 @@ pub fn build(context: &Context) -> Rc<Page> {
         "award_star",
         &tr("Show app icons"),
         "/bar/workspaces/showAppIcons",
-        true,
+        false,
     );
     page.config_switch(
         &workspaces_section,
         "colors",
         &tr("Tint app icons"),
         "/bar/workspaces/monochromeIcons",
-        true,
+        false,
     );
     let nerd_font_switch = page.config_switch(
         &workspaces_section,

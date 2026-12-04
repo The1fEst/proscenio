@@ -44,7 +44,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         1,
     );
     let sliders_section = page.subsection(&sidebars_section, &tr("Sliders"), "");
-    page.config_switch(&sliders_section, "check", &tr("Enable"), SLIDERS, false);
+    page.config_switch(&sliders_section, "check", &tr("Enable"), SLIDERS, true);
     let slider_switches: Vec<_> = [
         (
             "wb_twilight",
@@ -64,7 +64,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             "/sidebar/quickSliders/showVolume",
             true,
         ),
-        ("mic", "Microphone", "/sidebar/quickSliders/showMic", false),
+        ("mic", "Microphone", "/sidebar/quickSliders/showMic", true),
     ]
     .into_iter()
     .map(|(icon, label, pointer, default)| {
@@ -80,7 +80,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         ),
     );
     let enable_row = page.uniform_row(&corners_section);
-    page.config_switch(&enable_row, "check", &tr("Enable"), CORNER_OPEN, true);
+    page.config_switch(&enable_row, "check", &tr("Enable"), CORNER_OPEN, false);
     let clickless_switch = page.config_switch(
         &corners_section,
         "highlight_mouse_cursor",
@@ -114,7 +114,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "arrow_cool_down",
         &tr("with vertical offset"),
         "/sidebar/cornerOpen/clicklessCornerVerticalOffset",
-        1,
+        0,
         (0, 20),
         1,
     );
@@ -152,7 +152,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "visibility",
         &tr("Visualize region"),
         "/sidebar/cornerOpen/visualize",
-        false,
+        true,
     );
     let region_row = page.row(&corners_section);
     let (region_width_row, region_width_spin) = page.config_spin(
@@ -160,7 +160,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "arrow_range",
         &tr("Region width"),
         "/sidebar/cornerOpen/cornerRegionWidth",
-        250,
+        2,
         (1, 300),
         1,
     );
@@ -169,7 +169,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "height",
         &tr("Region height"),
         "/sidebar/cornerOpen/cornerRegionHeight",
-        5,
+        2,
         (1, 300),
         1,
     );
@@ -178,11 +178,11 @@ pub fn build(context: &Context) -> Rc<Page> {
         let toggles_style =
             config::value_str(TOGGLES_STYLE).unwrap_or_else(|| "android".to_owned());
         Page::set_spin_row_enabled(&columns_row, &columns_spin, toggles_style == "android");
-        let are_sliders_on = config::value_bool(SLIDERS, false);
+        let are_sliders_on = config::value_bool(SLIDERS, true);
         for switch in &slider_switches {
             switch.set_enabled(are_sliders_on);
         }
-        let are_corners_on = config::value_bool(CORNER_OPEN, true);
+        let are_corners_on = config::value_bool(CORNER_OPEN, false);
         let is_click_needed = are_corners_on && !config::value_bool(CLICKLESS, false);
         clickless_switch.set_enabled(are_corners_on);
         corner_end_switch.set_enabled(is_click_needed);

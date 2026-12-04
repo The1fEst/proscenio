@@ -131,7 +131,7 @@ Prints a Material 3 palette as SCSS variables, the format of `material_colors.sc
 | `--size N` | 128 | The image is scaled to the area of an N × N square before its colors are counted |
 | `--transparency transparent\|opaque` | `opaque` | Sets `$transparent` |
 | `--termscheme FILE` | | A JSON file with two objects of base terminal colors, `term0` to `term15`, under `dark` and `light`; without it no terminal colors are printed |
-| `--harmony F` | 0.8 | The share of the hue distance to the primary color each terminal color moves |
+| `--harmony F` | 0.6 | The share of the hue distance to the primary color each terminal color moves |
 | `--harmonize_threshold F` | 100 | The most a terminal color's hue moves, in degrees |
 | `--term_fg_boost F` | 0.35 | How much brighter (dark) or darker (light) each terminal color gets |
 | `--blend_bg_fg` | off | Takes `term0` from `surfaceContainerLow` and `term15` from `onSurface` |

@@ -107,7 +107,7 @@ set under `appearance.fonts.iconNerd` instead of the main font.
 
 ### App icons
 
-With **Show app icons** (`bar.workspaces.showAppIcons`, on by default), each workspace with windows
+With **Show app icons** (`bar.workspaces.showAppIcons`, off by default), each workspace with windows
 shows the icon of its biggest window, by area, as an 18 px circle over the cell's mark.
 
 The icon comes from the window's class: a desktop entry whose ID or name matches it, then a short
@@ -115,7 +115,7 @@ table of known mismatches (Steam games, Minecraft, VS Code and a few others), th
 under several spellings of the class. `application-x-executable` stands in when nothing matches.
 
 Icons are recolored toward the theme while keeping their own light and dark: 80 % of the way with
-**Tint app icons** (`bar.workspaces.monochromeIcons`, on by default), 50 % with it off. The tint is
+**Tint app icons** (`bar.workspaces.monochromeIcons`, off by default), 50 % with it off. The tint is
 the on-secondary-container color in dark mode and the on-primary color in light mode.
 
 ## The special workspace

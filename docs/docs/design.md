@@ -180,7 +180,7 @@ and read again whenever Hyprland reloads its config.
 | Titles | `appearance.fonts.title` | Google Sans |
 | Monospace | `appearance.fonts.monospace` | JetBrains Mono NF |
 | Nerd Font icons | `appearance.fonts.iconNerd` | JetBrains Mono NF |
-| Reading | `appearance.fonts.reading` | Readex Pro |
+| Reading | `appearance.fonts.reading` | Google Sans |
 | Expressive | `appearance.fonts.expressive` | Space Grotesk |
 | Symbols | fixed | Material Symbols Rounded |
 

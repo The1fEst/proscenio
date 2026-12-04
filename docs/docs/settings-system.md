@@ -92,11 +92,11 @@ snip actions, `wf-recorder` and `slurp` for recording.
 
 | Subsection | Control | Key | Default | Range |
 |---|---|---|---|---|
-| Screenshots | Also save to a file | `screenSnip.save` | off | |
+| Screenshots | Also save to a file | `screenSnip.save` | on | |
 | Screenshots | Folder | `screenSnip.savePath` | | live only while saving |
 | Screenshots | Notify after a screenshot | `screenSnip.notify` | on | |
 | Screen recordings | Folder | `screenRecord.savePath` | the XDG Videos folder | |
-| Region selector | Include the pointer | `regionSelector.showPointer` | off | |
+| Region selector | Include the pointer | `regionSelector.showPointer` | on | |
 | Region selector | Open in the last used mode | `regionSelector.rememberMode` | off | |
 | Hint target regions | Windows | `regionSelector.targetRegions.windows` | on | |
 | Hint target regions | Layers | `regionSelector.targetRegions.layers` | off | |
@@ -526,14 +526,14 @@ Links open in the default handler.
 
 | Section | Control | Key | Default | Range |
 |---|---|---|---|---|
-| Resources | Polling interval (ms) | `resources.updateInterval` | 3000 | 100–10000, in steps of 100 |
+| Resources | Polling interval (ms) | `resources.updateInterval` | 1000 | 100–10000, in steps of 100 |
 | Conflict killer | Kill notification daemons without asking | `conflictKiller.autoKillNotificationDaemons` | off | |
 | Updates | Enable update checks | `updates.enableCheck` | on | |
 | Updates | Include Flatpak apps | `updates.includeFlatpak` | on | |
 | Updates | Check interval (mins) | `updates.checkInterval` | 120 | 60–1440, in steps of 60 |
 | Pending package thresholds | Advise updating at | `updates.adviseUpdateThreshold` | 1 | 1–1000, in steps of 25 |
 | Pending package thresholds | Strongly advise updating at | `updates.stronglyAdviseUpdateThreshold` | 200 | 1–2000, in steps of 25 |
-| Weather | Enable GPS based location | `bar.weather.enableGPS` | on | |
+| Weather | Enable GPS based location | `bar.weather.enableGPS` | off | |
 | Weather | Fahrenheit unit | `bar.weather.useUSCS` | off | |
 | Weather | City name | `bar.weather.city` | | |
 | Weather | Polling interval (m) | `bar.weather.fetchInterval` | 10 | 5–50, in steps of 5 |

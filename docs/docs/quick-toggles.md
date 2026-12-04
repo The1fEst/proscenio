@@ -36,17 +36,21 @@ The tiles and their order are a list of `{ type, size }` entries:
 [sidebar.quickToggles.android]
 columns = 5
 toggles = [
-    { type = "network", size = 2 },
-    { type = "bluetooth", size = 2 },
-    { type = "idleInhibitor", size = 1 },
+    { type = "network", size = 1 },
+    { type = "bluetooth", size = 1 },
+    { type = "audio", size = 1 },
     { type = "mic", size = 1 },
-    { type = "audio", size = 2 },
-    { type = "nightLight", size = 2 },
+    { type = "screenSnip", size = 1 },
+    { type = "colorPicker", size = 1 },
+    { type = "idleInhibitor", size = 1 },
+    { type = "powerProfile", size = 1 },
+    { type = "wireGuard", size = 1 },
+    { type = "nightLight", size = 1 },
 ]
 ```
 
-That is the default list. With five columns it packs Wi-Fi, Bluetooth and Keep awake on the first
-row, and Audio input, Audio output and Night Light on the second. An unknown type is skipped.
+That is the default list. With five columns it packs Wi-Fi, Bluetooth, Audio output, Audio input and Screen snip on the
+first row, and Color picker, Keep awake, Power Profile, WireGuard and Night Light on the second. An unknown type is skipped.
 Edit mode writes this list, so it rarely needs editing by hand.
 
 ## A tile
@@ -149,10 +153,10 @@ secondary action opens a dialog that turns Do Not Disturb on for a set time; see
 
 ### Night Light
 
-Turning it on warms every monitor to `light.night.colorTemperature`, 5000 K by default; turning it
+Turning it on warms every monitor to `light.night.colorTemperature`, 3750 K by default; turning it
 off gives the screen its own colors back. With `light.night.automatic` on, the default, night light follows
-the schedule from `light.night.from` to `light.night.to`, 19:00 to 06:30 by default: it eases in
-over the `light.night.transition` minutes before From, 30 by default, so it is fully warm at From,
+the schedule from `light.night.from` to `light.night.to`, 18:00 to 06:30 by default: it eases in
+over the `light.night.transition` minutes before From, 60 by default, so it is fully warm at From,
 and eases out over as many minutes after To. With `light.night.schedule` set to `sun`, From and To are the
 day's sunset and sunrise at the position GeoClue gives. A click switches at once and overrides the schedule
 until it next moves away from or arrives at the clicked state: switched on, until From or To;

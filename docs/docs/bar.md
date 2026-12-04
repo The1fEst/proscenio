@@ -107,7 +107,7 @@ pointer.
 |---|---|---|
 | Bar position | `bar.bottom`, `bar.vertical` | Top, Bottom, Left, Right; Left and Right are the vertical bar |
 | Bar style | `bar.cornerStyle` | `0` Hug (default), `1` Float, `2` Rect |
-| Show background | `bar.showBackground` | `true` by default |
+| Show background | `bar.showBackground` | `false` by default |
 | Shadow when floating | `bar.floatStyleShadow` | `true` by default; Float only |
 
 - **Hug** fills the strip edge to edge in `colLayer0` and draws rounded corners under it.
@@ -163,7 +163,7 @@ Bind `SUPER_R` the same way to use either Super key.
 
 | Setting | Key | Default |
 |---|---|---|
-| Reveal bar and workspace numbers | `bar.autoHide.showWhenPressingSuper.enable` | `true` |
+| Reveal bar and workspace numbers | `bar.autoHide.showWhenPressingSuper.enable` | `false` |
 | Hold delay (ms) | `bar.autoHide.showWhenPressingSuper.delay` | `140` |
 
 Releasing Super before the delay runs out shows nothing; releasing it later undoes both effects at
@@ -225,7 +225,7 @@ The numbers sit in boxes as wide as `100`, so the row keeps its width as they ch
 | CPU | the first line of `/proc/stat`, busy time over total since the last reading | `bar.resources.cpuWarningThreshold` | 90 |
 
 The thresholds are on the Bar page under **Resources**. The readings refresh every
-`resources.updateInterval` milliseconds (3000 by default; **System → Services → Polling interval**),
+`resources.updateInterval` milliseconds (1000 by default; **System → Services → Polling interval**),
 the interval of the shell's shared background loop.
 
 Hovering the rings opens a popup with three columns: RAM with Used, Available (`MemAvailable`) and
@@ -283,13 +283,13 @@ A row of round buttons after the clock, shown on wide screens with Verbose on. E
 
 | Button | Key | Default | Action |
 |---|---|---|---|
-| Screen snip | `showScreenSnip` | on | opens the [region selector](region-selector.md) for a screenshot |
+| Screen snip | `showScreenSnip` | off | opens the [region selector](region-selector.md) for a screenshot |
 | Record | `showScreenRecord` | off | runs `proscenio record`: pick a region with `slurp`, record it with `wf-recorder` |
 | Color picker | `showColorPicker` | off | runs `hyprpicker -a`, which copies the picked color |
-| Keyboard toggle | `showKeyboardToggle` | on | shows or hides the [on-screen keyboard](on-screen-keyboard.md) |
+| Keyboard toggle | `showKeyboardToggle` | off | shows or hides the [on-screen keyboard](on-screen-keyboard.md) |
 | Notepad | `showNotepad` | off | opens or closes the [left sidebar](sidebar-left.md) |
 | Mic toggle | `showMicToggle` | off | runs `wpctl set-mute @DEFAULT_SOURCE@ toggle`; the icon shows whether the microphone is muted |
-| Dark/Light toggle | `showDarkModeToggle` | on | switches the [color scheme](colors.md) between dark and light and keeps the wallpaper |
+| Dark/Light toggle | `showDarkModeToggle` | off | switches the [color scheme](colors.md) between dark and light and keeps the wallpaper |
 | Performance profile toggle | `showPerformanceProfileToggle` | off | cycles power saver, balanced and performance; without a performance profile it switches between balanced and power saver |
 
 The performance profile button needs power-profiles-daemon.
@@ -391,7 +391,7 @@ unaffected.
   `Stream/Input/Video` node. A screen recorder that does not go through PipeWire, such as
   `wf-recorder`, has no application row, only one row per share; so does a system without
   `pw-dump`.
-- The camera scan runs on a worker thread with each tick of the shared background loop (3 s by
+- The camera scan runs on a worker thread with each tick of the shared background loop (1 s by
   default, see `resources.updateInterval`), and is skipped when `/sys/class/video4linux` is empty.
   A virtual camera made by v4l2loopback is in use only while a producer feeds it (its `state` file
   reads `capture`), and the holder that started first is taken for the producer and left out. PipeWire
@@ -421,7 +421,7 @@ rest of the options are on **System → Services → Weather**:
 
 | Setting | Key | Default |
 |---|---|---|
-| Enable GPS based location | `bar.weather.enableGPS` | `true` |
+| Enable GPS based location | `bar.weather.enableGPS` | `false` |
 | Fahrenheit unit | `bar.weather.useUSCS` | `false` |
 | City name | `bar.weather.city` | empty |
 | Polling interval (m) | `bar.weather.fetchInterval` | `10` |
@@ -528,7 +528,7 @@ Every key lives in `~/.config/proscenio/config.toml`. A dotted key is a TOML tab
 |---|---|---|
 | `bar.bottom`, `bar.vertical` | `false`, `false` | Appearance → Bar → Bar position |
 | `bar.cornerStyle` | `0` (Hug) | Appearance → Bar → Bar style |
-| `bar.showBackground` | `true` | Appearance → Bar → Show background |
+| `bar.showBackground` | `false` | Appearance → Bar → Show background |
 | `bar.floatStyleShadow` | `true` | Appearance → Bar → Shadow when floating |
 | `bar.verbose` | `true` | Appearance → Bar → Verbose |
 | `bar.privacyDotsInFullscreen` | `true` | Appearance → Bar → Privacy indicators over fullscreen windows |
@@ -536,19 +536,19 @@ Every key lives in `~/.config/proscenio/config.toml`. A dotted key is a TOML tab
 | `bar.autoHide.enable` | `false` | Appearance → Bar → Automatically hide |
 | `bar.autoHide.pushWindows` | `false` | Appearance → Bar → Push windows away |
 | `bar.autoHide.hoverRegionWidth` | `2` | Appearance → Bar → Hover region thickness |
-| `bar.autoHide.showWhenPressingSuper.enable` | `true` | Appearance → Bar → Reveal bar and workspace numbers |
+| `bar.autoHide.showWhenPressingSuper.enable` | `false` | Appearance → Bar → Reveal bar and workspace numbers |
 | `bar.autoHide.showWhenPressingSuper.delay` | `140` | Appearance → Bar → Hold delay |
 | `bar.resources.memoryWarningThreshold` | `95` | Appearance → Bar → Resources |
 | `bar.resources.swapWarningThreshold` | `85` | Appearance → Bar → Resources |
 | `bar.resources.cpuWarningThreshold` | `90` | Appearance → Bar → Resources |
 | `bar.indicators.notifications.showUnreadCount` | `false` | Appearance → Bar → Unread indicator: show count |
 | `bar.weather.enable` | `false` | Appearance → Bar → Weather |
-| `bar.weather.enableGPS`, `useUSCS`, `city`, `fetchInterval` | `true`, `false`, empty, `10` | System → Services → Weather |
+| `bar.weather.enableGPS`, `useUSCS`, `city`, `fetchInterval` | `false`, `false`, empty, `10` | System → Services → Weather |
 | `bar.utilButtons.*` | see Utility buttons above | Appearance → Bar → Utility buttons |
 | `bar.workspaces.*` | see [Workspaces](workspaces.md) | Appearance → Bar → Workspaces |
 | `tray.*` | see [System tray](tray.md) | Appearance → Bar → Tray |
 | `time.format`, `dateFormat`, `shortDateFormat`, `secondPrecision` | `hh:mm`, `ddd, dd/MM`, `dd/MM`, `false` | System → Date & Time |
-| `resources.updateInterval` | `3000` | System → Services → Polling interval |
+| `resources.updateInterval` | `1000` | System → Services → Polling interval |
 | `updates.enableCheck`, `includeFlatpak`, `checkInterval`, `adviseUpdateThreshold`, `stronglyAdviseUpdateThreshold` | `true`, `true`, `120`, `1`, `200` | System → Services → Updates |
 | `battery.low` | `20` | Power → Battery |
 | `interactions.deadPixelWorkaround.enable` | `false` | System → Advanced |

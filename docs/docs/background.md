@@ -124,7 +124,7 @@ The wallpaper moves along one axis. Its position along that axis is a fraction f
 | Setting | Key under `background.parallax` | Default | Effect |
 |---|---|---|---|
 | Depends on workspace | `enableWorkspace` | on | The fraction follows the active workspace. Off, the wallpaper stays centered. |
-| Vertical | `vertical` | off | Slide up and down instead of sideways. |
+| Vertical | `vertical` | on | Slide up and down instead of sideways. |
 | Vertical for tall wallpapers | `autoVertical` | off | Slide vertically when the image is taller than it is wide. |
 | Depends on sidebars | `enableSidebar` | on | Nudge the wallpaper sideways while the [sidebar](sidebar.md) is open. |
 | Preferred wallpaper zoom | `workspaceZoom` | `1.07` | How much larger than the screen the wallpaper is, and so how far it can slide. |
@@ -197,7 +197,7 @@ Keys are under `background.widgets.clock`.
 |---|---|---|
 | Enable | `enable` | on |
 | Placement | `placementStrategy`, `x`, `y` | `random`, 100, 100 |
-| Show only when locked | `showOnlyWhenLocked` | off |
+| Show only when locked | `showOnlyWhenLocked` | on |
 | Clock style | `style` | `cookie` |
 | Clock style (locked) | `styleLocked` | `cookie` |
 | Quote | `quote.enable`, `quote.text` | off, empty |
@@ -228,13 +228,13 @@ sweeping.
 |---|---|---|---|
 | Sides | `sides` | 0 to 40 | 14 |
 | Dial style | `dialNumberStyle` | `none`, `dots`, `full`, `numbers` | `full` |
-| Hour hand | `hourHandStyle` | `hide`, `classic`, `hollow`, `fill` | `fill` |
-| Minute hand | `minuteHandStyle` | `hide`, `classic`, `thin`, `medium`, `bold` | `medium` |
-| Second hand | `secondHandStyle` | `hide`, `classic`, `line`, `dot` | `dot` |
-| Date style | `dateStyle` | `hide`, `bubble`, `border`, `rect` | `bubble` |
+| Hour hand | `hourHandStyle` | `hide`, `classic`, `hollow`, `fill` | `classic` |
+| Minute hand | `minuteHandStyle` | `hide`, `classic`, `thin`, `medium`, `bold` | `classic` |
+| Second hand | `secondHandStyle` | `hide`, `classic`, `line`, `dot` | `hide` |
+| Date style | `dateStyle` | `hide`, `bubble`, `border`, `rect` | `hide` |
 | Hour marks | `hourMarks` | on or off; drawn only with the `dots` or `full` dial | off |
 | Digits in the middle | `timeIndicators` | on or off; not drawn with the `numbers` dial | on |
-| Constantly rotate | `constantlyRotate` | on or off | off |
+| Constantly rotate | `constantlyRotate` | on or off | on |
 | Use old sine wave cookie implementation | `useSineCookie` | on or off | off |
 
 The second hand shows only while `time.secondPrecision` is on. *Constantly rotate* turns the
@@ -253,7 +253,7 @@ time the whole time the clock is on screen.
 | Font weight | `font.weight` | 350 |
 | Font size | `font.size` | 90 |
 | Font width | `font.width` | 100 |
-| Font roundness | `font.roundness` | 0 |
+| Font roundness | `font.roundness` | 100 |
 
 Vertical puts the hours above the minutes. Adaptive alignment aligns the date and quote to the
 left, center or right depending on which third of the screen the clock is in; it does not apply to

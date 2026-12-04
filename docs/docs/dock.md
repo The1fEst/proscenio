@@ -7,7 +7,7 @@ description: The dock's pinned and running apps, how it hides and comes back, it
 # The dock
 
 The dock is a row of app buttons along the bottom edge of every monitor the shell draws on. It is
-off by default: turn it on with `dock.enable`, or with **Enable** under **Appearance › Panels ›
+on by default: turn it off with `dock.enable`, or with **Enable** under **Appearance › Panels ›
 Dock** in the [settings](settings-appearance.md).
 
 From left to right it holds:
@@ -40,9 +40,9 @@ The list comes from `dock.pinnedApps` and from Hyprland's list of windows:
   dots come first, before the accent and outline ones, also for a minimized window, and stay until
   the window is focused or closed. Hyprland does not report a window's urgency again to a shell that
   starts later, so a restart forgets it.
-- With `dock.monochromeIcons` on, the default, icons are mostly desaturated and tinted toward the
+- With `dock.monochromeIcons` on, icons are mostly desaturated and tinted toward the
   accent color.
-- `dock.iconSize` sets the icon size, 35 px by default. The buttons and the dock grow with it: a
+- `dock.iconSize` sets the icon size, 60 px by default. The buttons and the dock grow with it: a
   button is 15 px wider than its icon, and the dock is 40 px taller.
 
 | On an app button | Does |
@@ -185,12 +185,12 @@ Every setting applies at once.
 
 | Key in `config.toml` | Default | Setting under Appearance › Panels › Dock |
 |---|---|---|
-| `dock.enable` | `false` | Enable |
+| `dock.enable` | `true` | Enable |
 | `dock.hoverToReveal` | `true` | Hover to reveal |
 | `dock.pinnedOnStartup` | `false` | Pinned on startup |
 | `dock.hoverRegionHeight` | `2` | Hover region height (px) |
-| `dock.monochromeIcons` | `true` | Tint app icons |
-| `dock.iconSize` | `35` | Icon size (px) |
+| `dock.monochromeIcons` | `false` | Tint app icons |
+| `dock.iconSize` | `60` | Icon size (px) |
 | `dock.showTrash` | `false` | Show trash |
 | `dock.pinnedApps` | `org.kde.dolphin`, `brave-origin`, `kitty`; an empty list pins nothing | arranged in the dock by dragging |
 | `dock.ignoredAppRegexes` | none | Ignored apps |

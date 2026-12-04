@@ -44,7 +44,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "thermostat",
         &tr("Color temperature (K)"),
         "/light/night/colorTemperature",
-        5000,
+        3750,
         (1000, 6500),
         100,
     );

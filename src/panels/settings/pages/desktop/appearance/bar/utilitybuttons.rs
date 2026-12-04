@@ -34,7 +34,7 @@ pub fn build(context: &Context) -> Rc<Page> {
                 "content_cut",
                 "Screen snip",
                 "/bar/utilButtons/showScreenSnip",
-                true,
+                false,
             ),
             (
                 "colorize",
@@ -48,7 +48,7 @@ pub fn build(context: &Context) -> Rc<Page> {
                 "keyboard",
                 "Keyboard toggle",
                 "/bar/utilButtons/showKeyboardToggle",
-                true,
+                false,
             ),
             ("mic", "Mic toggle", "/bar/utilButtons/showMicToggle", false),
         ],
@@ -57,7 +57,7 @@ pub fn build(context: &Context) -> Rc<Page> {
                 "dark_mode",
                 "Dark/Light toggle",
                 "/bar/utilButtons/showDarkModeToggle",
-                true,
+                false,
             ),
             (
                 "speed",

@@ -28,7 +28,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "save",
         &tr("Also save to a file"),
         "/screenSnip/save",
-        false,
+        true,
     );
     let snip_path_field = page.config_text(
         &screenshots_section,
@@ -41,7 +41,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         let field = Rc::downgrade(&snip_path_field);
         move || {
             if let Some(field) = field.upgrade() {
-                field.set_enabled(config::value_bool("/screenSnip/save", false));
+                field.set_enabled(config::value_bool("/screenSnip/save", true));
             }
         }
     };
@@ -76,7 +76,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "arrow_selector_tool",
         &tr("Include the pointer"),
         "/regionSelector/showPointer",
-        false,
+        true,
     );
     page.config_switch(
         &selector_section,

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use crate::core::i18n::tr;
 use crate::core::{config, tools};
 use crate::panels::settings::content::{Choice, Context, Page, Style};
-use crate::theming::{colors, sone, switchwallqueue};
+use crate::theming::{colors, sone, switchwall, switchwallqueue};
 
 const FIELD_MARGIN: i32 = 8;
 const PERCENT: f64 = 100.0;
@@ -127,7 +127,7 @@ pub(in crate::panels::settings::pages) fn add_palette(page: &Page, parent: &gtk4
             choice(&tr("Tonal Spot"), "scheme-tonal-spot"),
         ],
         "/appearance/palette/type",
-        Value::from("auto"),
+        Value::from(switchwall::DEFAULT_SCHEME),
         |value| {
             config::store_value("/appearance/palette/type", value);
             switchwallqueue::request(&["--noswitch"]);

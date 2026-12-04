@@ -108,7 +108,7 @@ or the overflow popup, and taken from the item's properties in this order:
 Any signal the item emits, such as `NewIcon` or `NewStatus`, redraws its icon, and so does a change
 of the scale factor. Icons in the overflow popup load when it first opens.
 
-With **Tint icons** (`tray.monochromeIcons`, on by default) each icon is desaturated by 80 % and then
+With **Tint icons** (`tray.monochromeIcons`, off by default) each icon is desaturated by 80 % and then
 washed 10 % toward the bar's text color, so the tray reads as one muted row. Turn it off to show the
 icons in their own colors.
 
@@ -158,7 +158,7 @@ The tray options are on **Appearance → Bar → Tray**, under `[tray]` in
 | Setting | Key | Default |
 |---|---|---|
 | Make icons pinned by default | `invertPinnedItems` | `true` |
-| Tint icons | `monochromeIcons` | `true` |
+| Tint icons | `monochromeIcons` | `false` |
 | Hide passive items | `filterPassive` | `true` |
 | Show item IDs in tooltips | `showItemId` | `false` |
 | Unpinned items / Pinned items | `pinnedItems` | `[]` |

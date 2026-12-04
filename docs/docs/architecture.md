@@ -197,7 +197,7 @@ has grown more than 1 MB since the last trim.
 ## The background loop
 
 All periodic work runs from one loop, `src/services/session/background.rs`. It ticks once at startup
-and then every `resources.updateInterval` milliseconds (3000 by default), reading the interval again on every
+and then every `resources.updateInterval` milliseconds (1000 by default), reading the interval again on every
 tick, so a change in the settings applies on the next one. A task is a name and a function returning
 a `Result`; an error is logged as `background: <name> failed: …` and the loop carries on.
 

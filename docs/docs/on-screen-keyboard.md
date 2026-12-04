@@ -16,7 +16,7 @@ real keyboard. The source is in `src/panels/osk/`, with the key sender in
 ## Opening and closing
 
 - The keyboard button among the bar's utility buttons, shown while
-  `bar.utilButtons.showKeyboardToggle` is on (the default; see [The bar](bar.md)).
+  `bar.utilButtons.showKeyboardToggle` is on (off by default; see [The bar](bar.md)).
 - The *Virtual Keyboard* toggle in the [sidebar](sidebar.md) (see [Quick toggles](quick-toggles.md)).
 - The global shortcuts `oskToggle`, `oskOpen` and `oskClose` (see [Shortcuts](shortcuts.md)).
 - The `osk` target over [IPC](ipc.md): `toggle`, `open` and `close`, for example

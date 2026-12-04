@@ -53,7 +53,7 @@ waits for the shell's, and the other way round.
 | `--monitor NAME` | With `background.perMonitor.enable` on, sets the image for the monitor `NAME` only and, unless `NAME` is the main display (see [The background](background.md#a-wallpaper-per-monitor)), stops there: it stores the image in `background.perMonitor.wallpapers` and generates no colors, applies no mode, keeps the accent color and stops the `mpvpaper` of that monitor only. For the main display it is an ordinary run that also removes the main display's entry. While Hyprland cannot say which monitor is the main display, every `NAME` is treated as another monitor. Without the switch, with an empty `NAME`, or with a video or `--noswitch`, it is ignored |
 | `--noswitch` | Keeps the current wallpaper, `background.wallpaperPath`, and only recolors; a `PATH` given with it is ignored |
 | `--mode dark` / `--mode light` | The mode to switch to. Without it, the mode is dark when `color-scheme` in `org.gnome.desktop.interface` is `prefer-dark`, and light otherwise |
-| `--type SCHEME` | The scheme for this run. Without it, `appearance.palette.type` decides, and without that, `auto` |
+| `--type SCHEME` | The scheme for this run. Without it, `appearance.palette.type` decides, and without that, `scheme-fruit-salad` |
 | `--color HEX` | Stores `HEX` (six hex digits, with or without `#`) as the accent color |
 | `--color clear` | Empties the accent color |
 | `--color` | Lets you pick the accent color from the screen with `hyprpicker` |
@@ -238,7 +238,7 @@ toward the scheme's primary color:
 
 | Key under `appearance.wallpaperTheming.terminalGenerationProps` | Default | Effect |
 |---|---|---|
-| `harmony` | 0.8 | The share of the hue distance to the primary color each color moves |
+| `harmony` | 0.6 | The share of the hue distance to the primary color each color moves |
 | `harmonizeThreshold` | 100 | The most a hue moves, in degrees |
 | `termFgBoost` | 0.35 | How much brighter (dark mode) or darker (light mode) each color gets |
 | `forceDarkMode` | `false` | Generates the palette in dark mode whatever the mode |
@@ -369,7 +369,7 @@ window and 20 % for the others.
 | `background.perMonitor.enable` | `false` | A wallpaper per monitor; see [The background](background.md#a-wallpaper-per-monitor) |
 | `background.perMonitor.wallpapers` | empty | A table from a monitor's name to its image; `switchwall --monitor` writes it |
 | `background.thumbnailPath` | | The first frame of a video wallpaper; `switchwall` writes it |
-| `appearance.palette.type` | `auto` | The scheme, one of the `--type` values |
+| `appearance.palette.type` | `scheme-fruit-salad` | The scheme, one of the `--type` values |
 | `appearance.palette.accentColor` | empty | An accent color that replaces the wallpaper as the source of the colors |
 | `appearance.wallpaperTheming.enableAppsAndShell` | `true` | Off, a run only sets the wallpaper and the mode |
 | `appearance.wallpaperTheming.enableQtApps` | `true` | The Qt color scheme |

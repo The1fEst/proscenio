@@ -33,7 +33,7 @@ screen*, and on **Appearance › Bar**.
 
 ## Corner regions
 
-A corner region is a thin strip along the screen edge at a corner: 250 by 5 pixels by default,
+A corner region is a thin strip along the screen edge at a corner: 2 by 2 pixels by default,
 running from the corner along the top or bottom edge. Regions sit on the two top corners, or the
 two bottom ones with *Place at bottom*. They work wherever the bar is.
 
@@ -58,15 +58,15 @@ These settings are on **Appearance › Panels › Sidebars**, under *Corner open
 
 | Setting | Key | Default |
 |---|---|---|
-| Enable | `enable` | on |
+| Enable | `enable` | off |
 | Hover to trigger | `clickless` | off |
 | Force hover open at absolute corner | `clicklessCornerEnd` | on |
-| with vertical offset | `clicklessCornerVerticalOffset` | 1 |
+| with vertical offset | `clicklessCornerVerticalOffset` | 0 |
 | Place at bottom | `bottom` | off |
 | Value scroll | `valueScroll` | on |
-| Visualize region | `visualize` | off |
-| Region width | `cornerRegionWidth` | 250 |
-| Region height | `cornerRegionHeight` | 5 |
+| Visualize region | `visualize` | on |
+| Region width | `cornerRegionWidth` | 2 |
+| Region height | `cornerRegionHeight` | 2 |
 
 *Visualize region* paints the strips in the primary color, to see where they are.
 

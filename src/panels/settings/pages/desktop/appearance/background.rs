@@ -47,7 +47,7 @@ fn string_selection(
 
 fn is_style_present(style: &str) -> bool {
     let read_style = |pointer| config::value_str(pointer).unwrap_or_else(|| "cookie".to_owned());
-    let is_shown = !config::value_bool(SHOW_ONLY_WHEN_LOCKED, false) && read_style(STYLE) == style;
+    let is_shown = !config::value_bool(SHOW_ONLY_WHEN_LOCKED, true) && read_style(STYLE) == style;
     is_shown || read_style(STYLE_LOCKED) == style
 }
 
@@ -162,7 +162,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "unfold_more_double",
         &tr("Vertical"),
         "/background/parallax/vertical",
-        false,
+        true,
     );
     let auto_vertical_switch = page.config_switch(
         &vertical_row,
@@ -229,7 +229,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "lock_clock",
         &tr("Show only when locked"),
         SHOW_ONLY_WHEN_LOCKED,
-        false,
+        true,
     );
     let styles_row = page.row(&clock_section);
     let unlocked_section = page.subsection(&styles_row, &tr("Clock style"), "");
@@ -361,7 +361,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             "line_curve",
             "Font roundness",
             "/background/widgets/clock/digital/font/roundness",
-            0.0,
+            100.0,
             (0.0, 100.0),
             vec![1.0],
         ),
@@ -403,7 +403,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "autoplay",
         &tr("Constantly rotate"),
         "/background/widgets/clock/cookie/constantlyRotate",
-        false,
+        true,
     );
     page.tip(
         &rotate_switch.button,
@@ -450,7 +450,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         (
             "Hour hand",
             "/background/widgets/clock/cookie/hourHandStyle",
-            "fill",
+            "classic",
             vec![
                 choice("", "block", "hide"),
                 choice(&tr("Classic"), "radio", "classic"),
@@ -461,7 +461,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         (
             "Minute hand",
             "/background/widgets/clock/cookie/minuteHandStyle",
-            "medium",
+            "classic",
             vec![
                 choice("", "block", "hide"),
                 choice(&tr("Classic"), "radio", "classic"),
@@ -473,7 +473,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         (
             "Second hand",
             "/background/widgets/clock/cookie/secondHandStyle",
-            "dot",
+            "hide",
             vec![
                 choice("", "block", "hide"),
                 choice(&tr("Classic"), "radio", "classic"),
@@ -484,7 +484,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         (
             "Date style",
             "/background/widgets/clock/cookie/dateStyle",
-            "bubble",
+            "hide",
             vec![
                 choice("", "block", "hide"),
                 choice(&tr("Bubble"), "bubble_chart", "bubble"),
@@ -526,7 +526,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     let update_clock_controls = {
         let digital_root = Page::subsection_root(&digital_section);
         move || {
-            unlocked_root.set_visible(!config::value_bool(SHOW_ONLY_WHEN_LOCKED, false));
+            unlocked_root.set_visible(!config::value_bool(SHOW_ONLY_WHEN_LOCKED, true));
             digital_root.set_visible(is_style_present("digital"));
             let is_cookie_shown = is_style_present("cookie");
             for part in &cookie_parts {

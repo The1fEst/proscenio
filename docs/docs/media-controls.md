@@ -95,7 +95,7 @@ installed the cards work, with no wave.
 
 The service follows `PropertiesChanged` from the players and `NameOwnerChanged` for players coming
 and going. The position is re-read on the shell's polling interval, `resources.updateInterval`
-(default 3000 ms, **System › Services › Resources**; see [System settings](settings-system.md)),
+(default 1000 ms, **System › Services › Resources**; see [System settings](settings-system.md)),
 and only while some player is playing.
 
 ## The active player

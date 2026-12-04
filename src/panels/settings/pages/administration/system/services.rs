@@ -16,7 +16,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "av_timer",
         &tr("Polling interval (ms)"),
         "/resources/updateInterval",
-        3000,
+        1000,
         (100, 10000),
         100,
     );
@@ -104,7 +104,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "assistant_navigation",
         &tr("Enable GPS based location"),
         "/bar/weather/enableGPS",
-        true,
+        false,
     );
     let fahrenheit_switch = page.config_switch(
         &switches_row,

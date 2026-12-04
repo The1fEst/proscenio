@@ -10,7 +10,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     let page = Page::new(&context.theme, true);
 
     let dock_section = page.section("", "");
-    page.config_switch(&dock_section, "check", &tr("Enable"), "/dock/enable", false);
+    page.config_switch(&dock_section, "check", &tr("Enable"), "/dock/enable", true);
     let reveal_section = page.subsection(&dock_section, &tr("Reveal"), "");
     let reveal_row = page.uniform_row(&reveal_section);
     page.config_switch(
@@ -42,7 +42,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "colors",
         &tr("Tint app icons"),
         "/dock/monochromeIcons",
-        true,
+        false,
     );
     page.config_switch(
         &looks_section,
@@ -56,7 +56,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "apps",
         &tr("Icon size (px)"),
         "/dock/iconSize",
-        35,
+        60,
         (20, 120),
         5,
     );

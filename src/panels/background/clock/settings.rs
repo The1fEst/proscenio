@@ -52,7 +52,7 @@ impl Settings {
         };
         Settings {
             enable: flag(&format!("{clock}/enable"), true),
-            only_locked: flag(&format!("{clock}/showOnlyWhenLocked"), false),
+            only_locked: flag(&format!("{clock}/showOnlyWhenLocked"), true),
             free: text(&format!("{clock}/placementStrategy"), "random") == "free",
             x: number(&format!("{clock}/x"), 100.0),
             y: number(&format!("{clock}/y"), 100.0),
@@ -67,7 +67,7 @@ impl Settings {
             weight: number(&format!("{clock}/digital/font/weight"), 350.0),
             width: number(&format!("{clock}/digital/font/width"), 100.0),
             size: number(&format!("{clock}/digital/font/size"), 90.0),
-            roundness: number(&format!("{clock}/digital/font/roundness"), 0.0),
+            roundness: number(&format!("{clock}/digital/font/roundness"), 100.0),
             center: flag("/lock/centerClock", true),
             locked_text: flag("/lock/showLockedText", true),
             blur: flag("/lock/blur/enable", true),

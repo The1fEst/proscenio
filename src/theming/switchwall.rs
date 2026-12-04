@@ -34,6 +34,7 @@ const SCHEMES: [&str; 8] = [
     "scheme-rainbow",
     "scheme-tonal-spot",
 ];
+pub const DEFAULT_SCHEME: &str = "scheme-fruit-salad";
 const FALLBACK_SCHEME: &str = "scheme-tonal-spot";
 const VIDEOS: [&str; 5] = ["mp4", "webm", "mkv", "avi", "mov"];
 const VIDEO_OPTIONS: &str = "no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no";
@@ -143,7 +144,7 @@ fn start(arguments: &[String], jobs: &mut Vec<JoinHandle<()>>) -> glib::ExitCode
     let mut color = config_string("/appearance/palette/accentColor").filter(|value| is_hex(value));
     let mut scheme = scheme
         .or_else(|| config_string("/appearance/palette/type"))
-        .unwrap_or_else(|| "auto".to_owned());
+        .unwrap_or_else(|| DEFAULT_SCHEME.to_owned());
     if scheme != "auto" && !SCHEMES.contains(&scheme.as_str()) {
         eprintln!("[switchwall] Warning: Invalid type '{scheme}', defaulting to 'auto'");
         scheme = "auto".to_owned();
@@ -622,7 +623,12 @@ pub fn read_scheme_name() -> String {
     std::fs::read_to_string(paths::generated_dir().join(SCHEME_FILE))
         .ok()
         .map(|text| text.trim().to_owned())
-        .or_else(|| config_string("/appearance/palette/type"))
+        .or_else(|| {
+            Some(
+                config_string("/appearance/palette/type")
+                    .unwrap_or_else(|| DEFAULT_SCHEME.to_owned()),
+            )
+        })
         .filter(|scheme| SCHEMES.contains(&scheme.as_str()))
         .unwrap_or_else(|| FALLBACK_SCHEME.to_owned())
 }

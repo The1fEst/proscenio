@@ -85,7 +85,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "keyboard_command_key",
         &tr("Reveal bar and workspace numbers"),
         REVEAL_ON_SUPER,
-        true,
+        false,
     );
     page.tip(
         &reveal_switch.button,
@@ -139,7 +139,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "rectangle",
         &tr("Show background"),
         SHOW_BACKGROUND,
-        true,
+        false,
     );
     let shadow_switch = page.config_switch(
         &looks_section,
@@ -275,7 +275,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "colors",
         &tr("Tint icons"),
         "/tray/monochromeIcons",
-        true,
+        false,
     );
     let passive_switch = page.config_switch(
         &tray_section,
@@ -346,11 +346,11 @@ pub fn build(context: &Context) -> Rc<Page> {
         Page::set_spin_row_enabled(
             &delay_row,
             &delay_spin,
-            config::value_bool(REVEAL_ON_SUPER, true),
+            config::value_bool(REVEAL_ON_SUPER, false),
         );
         push_switch.set_enabled(config::value_bool(AUTO_HIDE, false));
         shadow_switch.set_enabled(
-            config::value_bool(SHOW_BACKGROUND, true) && config::value_i64(CORNER_STYLE, 0) == 1,
+            config::value_bool(SHOW_BACKGROUND, false) && config::value_i64(CORNER_STYLE, 0) == 1,
         );
     };
     update_dependent_controls();
