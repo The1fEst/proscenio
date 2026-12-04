@@ -12,7 +12,12 @@ use crate::ui::widgets::{display::text, overlay::tooltip};
 const HEIGHT: i32 = 26;
 const HORIZONTAL_PADDING: i32 = 8;
 
-pub fn build(recording: &Recording, theme: &SharedTheme, scope: &Scope) -> gtk4::Widget {
+pub fn build(
+    recording: &Recording,
+    theme: &SharedTheme,
+    bar_theme: &SharedTheme,
+    scope: &Scope,
+) -> gtk4::Widget {
     let symbol = text::symbol_filled("stop_circle", pixel_size::LARGE as f64, 1.0);
     text::set_color(&symbol, "colOnError");
     let elapsed_label = text::styled_sized("0:00", pixel_size::SMALLER);
@@ -22,7 +27,7 @@ pub fn build(recording: &Recording, theme: &SharedTheme, scope: &Scope) -> gtk4:
     row.append(&symbol);
     row.append(&text::shifted(&elapsed_label, -0.5));
 
-    let button = RippleButton::new(theme);
+    let button = RippleButton::new(bar_theme);
     button.set_radius(rounding::FULL as f64);
     button.set_size_request(-1, HEIGHT);
     button.set_look(Look {

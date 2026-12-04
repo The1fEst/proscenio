@@ -17,9 +17,9 @@ use crate::ui::widgets::input::ripple::RippleButton;
 use crate::ui::widgets::overlay::popup;
 
 use super::{
-    Group, Screen, VERTICAL_INDICATOR_SPACING, battery, bluetooth, clock, horizontal_separator,
-    indicator_look, is_over_button, keyboard, media, mixer, mute, network, privacy, resources,
-    scroll_volume, tray, updates, watch_moved_away, workspaces,
+    Group, Screen, VERTICAL_INDICATOR_SPACING, battery, bluetooth, build_bar_theme, clock,
+    horizontal_separator, indicator_look, is_over_button, keyboard, media, mixer, mute, network,
+    privacy, resources, scroll_volume, tray, updates, watch_moved_away, workspaces,
 };
 
 const MIDDLE_SPACING: i32 = 4;
@@ -55,11 +55,12 @@ pub fn build(
         }
     }
 
+    let bar_theme = build_bar_theme(config, theme, scope);
     let sections = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    sections.append(&top_section(theme, services, left_sidebar, scope));
+    sections.append(&top_section(&bar_theme, services, left_sidebar, scope));
     sections.append(&middle_section(
         config,
-        theme,
+        &bar_theme,
         services,
         calendar,
         media,
@@ -76,7 +77,7 @@ pub fn build(
     content.set_child(Some(&background));
     content.add_overlay(&sections);
     content.add_overlay(&bottom_section(
-        config, theme, services, sidebar, settings, scope,
+        config, theme, &bar_theme, services, sidebar, settings, scope,
     ));
     content.set_size_request(config.vertical_bar_width(), -1);
 
@@ -313,6 +314,7 @@ fn media_button(
 fn bottom_section(
     config: &Rc<Config>,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     services: &Services,
     sidebar: &Rc<crate::panels::sidebar::Sidebar>,
     settings: &Rc<crate::panels::settings::Settings>,
@@ -322,11 +324,14 @@ fn bottom_section(
     area.set_valign(gtk4::Align::End);
 
     if let Some(bus) = &services.session_bus {
-        area.append(&tray::build(bus, config, theme, scope, None, true, false));
+        area.append(&tray::build(
+            bus, config, theme, bar_theme, scope, None, true, false,
+        ));
     }
     area.append(&keyboard::build(
         &services.xkb,
         theme,
+        bar_theme,
         settings,
         true,
         scope,
@@ -343,7 +348,7 @@ fn bottom_section(
     }
     indicators.append(&indicator::build(
         &services.notifications,
-        theme,
+        bar_theme,
         config,
         true,
         scope,
@@ -353,7 +358,7 @@ fn bottom_section(
     bluetooth.set_margin_top(VERTICAL_INDICATOR_SPACING);
     indicators.append(&bluetooth);
 
-    let button = RippleButton::new(theme);
+    let button = RippleButton::new(bar_theme);
     button.add_css_class("bar-indicators");
     button.set_size_request(-1, -1);
     button.set_radius(rounding::FULL as f64);

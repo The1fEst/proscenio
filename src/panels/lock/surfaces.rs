@@ -494,6 +494,7 @@ impl Lock {
                 bus,
                 &config::current(),
                 theme,
+                theme,
                 &scope,
                 Some(FCITX),
                 false,

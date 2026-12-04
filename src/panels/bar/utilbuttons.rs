@@ -16,6 +16,7 @@ pub fn build(
     config: &Rc<Config>,
     services: &Services,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     scope: &Scope,
 ) -> gtk4::Widget {
     let row = gtk4::Box::new(gtk4::Orientation::Horizontal, SPACING);
@@ -25,13 +26,13 @@ pub fn build(
     row.set_margin_end(SPACING);
 
     if config.util_screen_snip {
-        let (button, _) = circle(theme, "screenshot_region", 1.0);
+        let (button, _) = circle(bar_theme, "screenshot_region", 1.0);
         button.connect_clicked(|_| crate::core::actions::run("regionScreenshot"));
         row.append(&button);
     }
 
     if config.util_screen_record {
-        let (button, _) = circle(theme, "videocam", 1.0);
+        let (button, _) = circle(bar_theme, "videocam", 1.0);
         button.connect_clicked({
             let recording = services.recording.clone();
             move |_| {
@@ -43,19 +44,19 @@ pub fn build(
     }
 
     if config.util_color_picker {
-        let (button, _) = circle(theme, "colorize", 1.0);
+        let (button, _) = circle(bar_theme, "colorize", 1.0);
         button.connect_clicked(|_| detach(&["hyprpicker", "-a"]));
         row.append(&button);
     }
 
     if config.util_keyboard {
-        let (button, _) = circle(theme, "keyboard", 0.0);
+        let (button, _) = circle(bar_theme, "keyboard", 0.0);
         button.connect_clicked(|_| crate::core::actions::run("oskToggle"));
         row.append(&button);
     }
 
     if config.util_notepad {
-        let (button, _) = circle(theme, "edit_note", 0.0);
+        let (button, _) = circle(bar_theme, "edit_note", 0.0);
         button.connect_clicked(|_| crate::core::actions::run("sidebarLeftToggle"));
         row.append(&button);
     }
@@ -63,7 +64,7 @@ pub fn build(
     if config.util_mic
         && let Some(audio) = &services.audio
     {
-        let (button, icon) = circle(theme, "mic", 0.0);
+        let (button, icon) = circle(bar_theme, "mic", 0.0);
         let show = {
             let audio = audio.clone();
             move || {
@@ -81,7 +82,7 @@ pub fn build(
     }
 
     if config.util_dark_mode {
-        let (button, icon) = circle(theme, "dark_mode", 0.0);
+        let (button, icon) = circle(bar_theme, "dark_mode", 0.0);
         icon.set_text(if theme.borrow().m3.is_dark_mode {
             "light_mode"
         } else {
@@ -112,7 +113,7 @@ pub fn build(
     }
 
     if config.util_power_profile {
-        let (button, icon) = circle(theme, "airwave", 0.0);
+        let (button, icon) = circle(bar_theme, "airwave", 0.0);
         let show = {
             let power = services.power.clone();
             move || icon.set_text(profile_symbol(&power.profile.borrow()))

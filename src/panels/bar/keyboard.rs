@@ -19,6 +19,7 @@ const VERTICAL_SPACING: i32 = 4;
 pub fn build(
     xkb: &Xkb,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     settings: &Rc<Settings>,
     is_vertical: bool,
     scope: &Scope,
@@ -39,7 +40,7 @@ pub fn build(
         text::symbol("", pixel_size::LARGER as f64).measure(gtk4::Orientation::Vertical, -1);
     holder.set_size_request(-1, icon_height + icon_height % 2);
 
-    let button = RippleButton::new(theme);
+    let button = RippleButton::new(bar_theme);
     button.add_css_class("bar-indicators");
     button.set_size_request(-1, -1);
     button.set_radius(rounding::FULL as f64);

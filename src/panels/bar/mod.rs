@@ -21,7 +21,7 @@ pub mod wireguard;
 pub mod workspaces;
 
 use gtk4::prelude::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::f64::consts::PI;
 use std::rc::Rc;
 
@@ -31,7 +31,7 @@ use crate::core::scope::Scope;
 use crate::panels::notifications::indicator;
 use crate::services::Services;
 use crate::services::session::states::{Osd, States};
-use crate::ui::theme::{SharedTheme, rounding, transparentize};
+use crate::ui::theme::{self, SharedTheme, rounding, transparentize};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::scrollhint;
@@ -67,12 +67,14 @@ pub fn build(
     if !config.show_background {
         column.add_css_class("bare-bar");
     }
+    let bar_theme = build_bar_theme(config, theme, scope);
 
     let strip = Strip::new(
-        &left_section(config, services, theme, left_sidebar, scope),
+        &left_section(config, services, theme, &bar_theme, left_sidebar, scope),
         &middle_section(
             config,
             theme,
+            &bar_theme,
             services,
             sidebar,
             calendar,
@@ -82,7 +84,9 @@ pub fn build(
             &screen,
             scope,
         ),
-        &right_section(config, theme, services, sidebar, settings, &screen, scope),
+        &right_section(
+            config, theme, &bar_theme, services, sidebar, settings, &screen, scope,
+        ),
     );
     let background = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
     if config.show_background {
@@ -108,6 +112,21 @@ pub fn build(
         column.append(&corners);
     }
     column.upcast()
+}
+
+fn build_bar_theme(config: &Config, theme: &SharedTheme, scope: &Scope) -> SharedTheme {
+    if config.show_background {
+        return theme.clone();
+    }
+    let bar_theme = Rc::new(RefCell::new(theme.borrow().to_dark()));
+    scope.keep(theme::subscribe_reloads({
+        let theme = theme.clone();
+        let bar_theme = bar_theme.clone();
+        move || {
+            bar_theme.replace(theme.borrow().to_dark());
+        }
+    }));
+    bar_theme
 }
 
 fn watch_hint(area: &impl IsA<gtk4::Widget>, hint: &Rc<scrollhint::Hint>) {
@@ -168,6 +187,7 @@ fn left_section(
     config: &Rc<Config>,
     services: &Services,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     left_sidebar: &Rc<crate::panels::leftsidebar::LeftSidebar>,
     scope: &Scope,
 ) -> gtk4::Widget {
@@ -176,7 +196,7 @@ fn left_section(
     row.set_halign(gtk4::Align::Fill);
     row.append(&privacy::build(
         &services.device_usage,
-        theme,
+        bar_theme,
         left_sidebar,
         false,
         scope,
@@ -249,6 +269,7 @@ fn left_section(
 fn middle_section(
     config: &Rc<Config>,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     services: &Services,
     sidebar: &Rc<crate::panels::sidebar::Sidebar>,
     calendar: &Rc<crate::panels::calendar::Calendar>,
@@ -271,21 +292,26 @@ fn middle_section(
         let media = media.clone();
         left.append(&media::build(
             &services.mpris,
-            theme,
+            bar_theme,
             move || media.toggle(),
             false,
             scope,
         ));
         if let (Some(audio), Some(volume_mixer)) = (&services.audio, volume_mixer) {
-            left.append(&mixer::build(audio, theme, volume_mixer, false, scope));
+            left.append(&mixer::build(audio, bar_theme, volume_mixer, false, scope));
         }
     }
-    left.append(&resources::build(theme, config, &services.resources, scope));
+    left.append(&resources::build(
+        bar_theme,
+        config,
+        &services.resources,
+        scope,
+    ));
 
     let center = Group::new(config);
     center.append(&workspaces::build(
         config,
-        theme,
+        bar_theme,
         services,
         screen.connector,
         {
@@ -333,13 +359,16 @@ fn middle_section(
     right.append(&crate::panels::bar::recording::build(
         &services.recording,
         theme,
+        bar_theme,
         scope,
     ));
     if shortening_level == 0 && config.verbose {
-        right.append(&utilbuttons::build(config, services, theme, scope));
+        right.append(&utilbuttons::build(
+            config, services, theme, bar_theme, scope,
+        ));
     }
     if shortening_level < 2 {
-        right.append(&battery::build(&services.battery, theme, config, scope));
+        right.append(&battery::build(&services.battery, bar_theme, config, scope));
     }
 
     let sidebar_click = gtk4::GestureClick::new();
@@ -363,9 +392,11 @@ fn middle_section(
     row.upcast()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn right_section(
     config: &Rc<Config>,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     services: &Services,
     sidebar: &Rc<crate::panels::sidebar::Sidebar>,
     settings: &Rc<crate::panels::settings::Settings>,
@@ -383,7 +414,7 @@ fn right_section(
     indicators.set_halign(gtk4::Align::Center);
     indicators.set_valign(gtk4::Align::Center);
 
-    let button = RippleButton::new(theme);
+    let button = RippleButton::new(bar_theme);
     button.add_css_class("bar-indicators");
     button.set_size_request(-1, -1);
     button.set_radius(rounding::FULL as f64);
@@ -464,7 +495,7 @@ fn right_section(
     }
     indicators.append(&indicator::build(
         &services.notifications,
-        theme,
+        bar_theme,
         config,
         false,
         scope,
@@ -484,6 +515,7 @@ fn right_section(
             bus,
             config,
             theme,
+            bar_theme,
             scope,
             None,
             false,
@@ -493,6 +525,7 @@ fn right_section(
     row.append(&keyboard::build(
         &services.xkb,
         theme,
+        bar_theme,
         settings,
         false,
         scope,

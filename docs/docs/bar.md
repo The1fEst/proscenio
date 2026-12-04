@@ -116,7 +116,9 @@ pointer.
 - **Rect** fills the strip edge to edge with square ends and no corners.
 - With **Show background** off the bar is transparent and the pill behind each group is hidden. Text
   and icons, the resource rings, the battery and the workspace indicator sit on the wallpaper with a
-  soft halo in `colLayer0`. Hug draws no corners then.
+  soft halo in `colLayer0`. Hug draws no corners then. In light mode the bar draws all of this in the
+  dark palette of the same scheme (see [Design system](design.md#the-palette)), so it looks as it
+  does in dark mode; the popups, menus and tooltips it opens keep the light palette.
 
 Bar position and Bar style also appear on the **Quick** page of the settings window.
 

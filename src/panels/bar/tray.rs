@@ -32,6 +32,7 @@ struct Tray {
     session: gio::DBusConnection,
     config: Rc<Config>,
     theme: SharedTheme,
+    bar_theme: SharedTheme,
     only_id: Option<&'static str>,
     is_vertical: bool,
     is_collapsed: bool,
@@ -124,10 +125,12 @@ fn take_slot(slots: &mut Vec<InlineSlot>, item: &Item) -> Option<InlineSlot> {
     Some(slots.swap_remove(index))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build(
     session: &gio::DBusConnection,
     config: &Rc<Config>,
     theme: &SharedTheme,
+    bar_theme: &SharedTheme,
     scope: &Scope,
     only_id: Option<&'static str>,
     is_vertical: bool,
@@ -148,6 +151,7 @@ pub fn build(
         session: session.clone(),
         config: config.clone(),
         theme: theme.clone(),
+        bar_theme: bar_theme.clone(),
         only_id,
         is_vertical,
         is_collapsed,
@@ -314,7 +318,7 @@ async fn populate(tray: &Rc<Tray>) {
 
     let mut built = Vec::new();
     for item in &diff.added {
-        let (widget, subscription) = entry(tray, item).await;
+        let (widget, subscription) = entry(tray, item, &tray.bar_theme).await;
         if !tray.is_current(generation) {
             return;
         }
@@ -396,7 +400,7 @@ fn overflow(tray: &Rc<Tray>, items: Vec<Item>) -> OverflowSlot {
     text::set_color(&chevron, "colOnLayer2");
     let chevron_holder = Centered::new(&chevron);
 
-    let button = RippleButton::new(&tray.theme);
+    let button = RippleButton::new(&tray.bar_theme);
     button.set_size_request(-1, -1);
     button.set_background_size(OVERFLOW_SIZE as f32, OVERFLOW_SIZE as f32);
     button.set_look(Look {
@@ -423,7 +427,7 @@ fn overflow(tray: &Rc<Tray>, items: Vec<Item>) -> OverflowSlot {
                 let (Some(tray), Some(grid)) = (tray.upgrade(), grid.upgrade()) else {
                     return;
                 };
-                let (child, subscription) = entry(&tray, item).await;
+                let (child, subscription) = entry(&tray, item, &tray.theme).await;
                 let Some(subscriptions) = subscriptions.upgrade() else {
                     return;
                 };
@@ -497,7 +501,11 @@ fn overflow(tray: &Rc<Tray>, items: Vec<Item>) -> OverflowSlot {
     }
 }
 
-async fn entry(tray: &Rc<Tray>, item: &Item) -> (gtk4::Widget, gio::SignalSubscription) {
+async fn entry(
+    tray: &Rc<Tray>,
+    item: &Item,
+    tint_theme: &SharedTheme,
+) -> (gtk4::Widget, gio::SignalSubscription) {
     let tooltip_text = tooltip(tray, item).await;
     let image = gtk4::Image::new();
     image.set_pixel_size(SIZE);
@@ -566,6 +574,7 @@ async fn entry(tray: &Rc<Tray>, item: &Item) -> (gtk4::Widget, gio::SignalSubscr
     let redraw = {
         let weak_image = image.downgrade();
         let weak_tray = Rc::downgrade(tray);
+        let tint_theme = tint_theme.clone();
         let service = item.service.clone();
         let path = item.path.clone();
         let icon_generation = Rc::new(Cell::new(0u64));
@@ -583,6 +592,7 @@ async fn entry(tray: &Rc<Tray>, item: &Item) -> (gtk4::Widget, gio::SignalSubscr
             let icon_generation = icon_generation.clone();
             let weak_image = weak_image.clone();
             let weak_tray = weak_tray.clone();
+            let tint_theme = tint_theme.clone();
             let service = service.clone();
             let path = path.clone();
             glib::spawn_future_local(async move {
@@ -591,7 +601,7 @@ async fn entry(tray: &Rc<Tray>, item: &Item) -> (gtk4::Widget, gio::SignalSubscr
                     && image.is_realized()
                     && icon_generation.get() == request_generation
                 {
-                    show_icon(&image, &tray, paintable);
+                    show_icon(&image, &tray, &tint_theme, paintable);
                 }
             });
         }
@@ -674,7 +684,12 @@ async fn tooltip(tray: &Rc<Tray>, item: &Item) -> String {
     text
 }
 
-fn show_icon(image: &gtk4::Image, tray: &Tray, paintable: Option<gdk::Paintable>) {
+fn show_icon(
+    image: &gtk4::Image,
+    tray: &Tray,
+    tint_theme: &SharedTheme,
+    paintable: Option<gdk::Paintable>,
+) {
     let Some(paintable) = paintable else {
         image.set_icon_name(Some("image-missing"));
         return;
@@ -683,7 +698,7 @@ fn show_icon(image: &gtk4::Image, tray: &Tray, paintable: Option<gdk::Paintable>
         image.set_paintable(Some(&paintable));
         return;
     }
-    let tint = tray.theme.borrow().colors.col_on_layer0;
+    let tint = tint_theme.borrow().colors.col_on_layer0;
     match appicon::render_muted(image, &paintable, SIZE, tint) {
         Some(texture) => image.set_paintable(Some(&texture)),
         None => image.set_paintable(Some(&paintable)),
