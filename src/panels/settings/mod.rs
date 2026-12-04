@@ -189,9 +189,11 @@ impl Settings {
         column.set_margin_start(PADDING);
         column.set_margin_end(PADDING);
         let (titlebar, title_holder, tools) = self.titlebar();
-        column.append(&titlebar);
+        let handle = gtk4::WindowHandle::new();
+        handle.set_child(Some(&titlebar));
+        column.append(&handle);
         let arrange = move || {
-            titlebar.set_visible(config::value_bool("/windows/showTitlebar", true));
+            handle.set_visible(config::value_bool("/windows/showTitlebar", true));
             titlebar.set_start_widget(gtk4::Widget::NONE);
             titlebar.set_center_widget(gtk4::Widget::NONE);
             if config::value_bool("/windows/centerTitle", true) {
