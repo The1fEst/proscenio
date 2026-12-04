@@ -329,7 +329,7 @@ show their pressed fill.
 
 Past zero brightness the screen keeps dimming through the gamma, which scales the same color matrix
 night light sets (see [Night light](settings-displays.md#night-light)); the brightness goes through
-the backlight device or `ddcutil` (see [Sidebar](sidebar.md#brightness)).
+the backlight device or `ddcutil` (see [Sidebar](sidebar.md#gamma-and-brightness)).
 
 Hovering the region reveals a hint at the screen edge: arrows around a sun icon (`light_mode` at full
 gamma, `wb_twilight` below it), with the tooltip "Scroll to change brightness" after half a second.
