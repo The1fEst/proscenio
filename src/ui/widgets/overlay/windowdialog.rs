@@ -402,6 +402,7 @@ pub struct WindowDialog {
     pub root: Dialog,
     pub column: DialogColumn,
     on_dismissed: RefCell<Option<Rc<dyn Fn()>>>,
+    on_accepted: RefCell<Option<Rc<dyn Fn()>>>,
     on_closing: ClosedCallbacks,
     owned_values: RefCell<Vec<Rc<dyn std::any::Any>>>,
 }
@@ -422,6 +423,7 @@ impl WindowDialog {
             root: root.clone(),
             column,
             on_dismissed: RefCell::new(None),
+            on_accepted: RefCell::new(None),
             on_closing: ClosedCallbacks::default(),
             owned_values: RefCell::new(Vec::new()),
         });
@@ -450,11 +452,19 @@ impl WindowDialog {
         key_controller.connect_key_pressed({
             let dialog = Rc::downgrade(&dialog);
             move |_, key, _, _| {
-                if key != gtk4::gdk::Key::Escape {
+                let Some(dialog) = dialog.upgrade() else {
                     return glib::Propagation::Proceed;
-                }
-                if let Some(dialog) = dialog.upgrade() {
-                    dialog.dismiss();
+                };
+                match key {
+                    gtk4::gdk::Key::Escape => dialog.dismiss(),
+                    gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
+                        let action = dialog.on_accepted.borrow().clone();
+                        let Some(action) = action else {
+                            return glib::Propagation::Proceed;
+                        };
+                        action();
+                    }
+                    _ => return glib::Propagation::Proceed,
                 }
                 glib::Propagation::Stop
             }
@@ -476,6 +486,10 @@ impl WindowDialog {
 
     pub fn connect_dismiss(&self, action: impl Fn() + 'static) {
         self.on_dismissed.replace(Some(Rc::new(action)));
+    }
+
+    pub fn connect_accepted(&self, action: impl Fn() + 'static) {
+        self.on_accepted.replace(Some(Rc::new(action)));
     }
 
     pub fn connect_closed(&self, action: impl Fn() + 'static) {

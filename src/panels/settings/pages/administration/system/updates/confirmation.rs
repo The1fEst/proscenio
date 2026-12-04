@@ -95,6 +95,10 @@ pub fn build(
         let updates = updates.clone();
         move |_| updates.confirm()
     });
+    dialog.connect_accepted({
+        let updates = updates.clone();
+        move || updates.confirm()
+    });
     buttons.append(&update_button);
     dialog.column.add(&buttons, place);
     dialog.connect_closed(on_closed);
