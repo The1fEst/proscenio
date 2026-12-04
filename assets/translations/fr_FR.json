@@ -1736,5 +1736,6 @@
   "Add a web calendar": "Ajouter un calendrier web",
   "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Dans Google Agenda, utilisez l’adresse secrète au format iCal indiquée dans les paramètres du calendrier",
   "Address (https:// or webcal://)": "Adresse (https:// ou webcal://)",
-  "Add web calendar…": "Ajouter un calendrier web…"
+  "Add web calendar…": "Ajouter un calendrier web…",
+  "Join": "Rejoindre"
 }

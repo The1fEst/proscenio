@@ -1,4 +1,5 @@
 use gtk4::gdk::RGBA;
+use gtk4::gio;
 use gtk4::glib;
 use gtk4::graphene;
 use gtk4::gsk;
@@ -12,9 +13,10 @@ use crate::core::i18n::tr;
 use crate::panels::bar::clock::{strftime_from_qt, strip_seconds};
 use crate::services::session::agenda::Occurrence;
 use crate::services::session::agenda::civil::SECONDS_PER_DAY;
-use crate::ui::theme::{SharedTheme, pixel_size};
+use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
+use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::group::pointer_cursor;
 
@@ -23,6 +25,9 @@ const SPACING: i32 = 5;
 const CARD_PADDING: i32 = 6;
 const CARD_MARGIN: i32 = 10;
 const BAR_WIDTH: i32 = 4;
+const JOIN_HEIGHT: i32 = 32;
+const JOIN_SPACING: i32 = 4;
+const JOIN_PADDING: i32 = 12;
 const TITLE_MAX_CHARS: i32 = 32;
 const MAX_DOTS: usize = 3;
 const DOT_SIZE: f32 = 5.0;
@@ -125,9 +130,9 @@ fn build_card(
     lines.append(&details);
 
     let color = occurrence.color.as_deref().and_then(parse_color);
-    let theme = theme.clone();
+    let bar_theme = theme.clone();
     let bar = Paint::new(move |snapshot, width, height| {
-        let color = color.unwrap_or_else(|| theme.borrow().colors.col_primary);
+        let color = color.unwrap_or_else(|| bar_theme.borrow().colors.col_primary);
         fill_rounded(snapshot, &color, 0.0, 0.0, width, height);
     });
     bar.set_size_request(BAR_WIDTH, -1);
@@ -140,6 +145,9 @@ fn build_card(
     row.append(&bar);
     row.append(&lines);
     row.set_margin_end(CARD_MARGIN / 2);
+    if let Some(url) = &occurrence.meeting_url {
+        row.append(&build_join_button(theme, url));
+    }
     if let Some(note_id) = occurrence.note_id {
         let icon = text::symbol("sticky_note_2", pixel_size::LARGER as f64);
         text::set_color(&icon, "m3outline");
@@ -156,6 +164,36 @@ fn build_card(
         row.add_controller(click);
     }
     row.upcast()
+}
+
+fn build_join_button(theme: &SharedTheme, url: &str) -> RippleButton {
+    let button = RippleButton::new(theme);
+    button.set_radius(rounding::SMALL as f64);
+    button.set_look(Look {
+        background: |theme| theme.colors.col_primary,
+        hover: |theme| theme.colors.col_primary_hover,
+        ripple: |theme| theme.colors.col_primary_active,
+        ..Look::default()
+    });
+    button.set_size_request(-1, JOIN_HEIGHT);
+    button.set_valign(gtk4::Align::Center);
+    button.set_margin_end(CARD_PADDING);
+    let content = gtk4::Box::new(gtk4::Orientation::Horizontal, JOIN_SPACING);
+    let symbol = text::symbol_filled("videocam", pixel_size::LARGER as f64, 1.0);
+    text::set_color(&symbol, "colOnPrimary");
+    content.append(&Centered::integral(&symbol));
+    let label = text::styled(&tr("Join"));
+    text::set_color(&label, "colOnPrimary");
+    content.append(&Centered::new(&label));
+    button.set_content(&content, JOIN_PADDING, 0);
+    pointer_cursor(button.upcast_ref());
+    button.connect_clicked({
+        let url = url.to_owned();
+        move |_| {
+            let _ = gio::AppInfo::launch_default_for_uri(&url, gio::AppLaunchContext::NONE);
+        }
+    });
+    button
 }
 
 fn format_details(occurrence: &Occurrence, time_pattern: &str) -> String {
@@ -258,6 +296,7 @@ mod tests {
             summary: String::new(),
             location: "Room 4\nFloor 2".into(),
             note_id: None,
+            meeting_url: None,
             color: None,
         };
         assert_eq!(

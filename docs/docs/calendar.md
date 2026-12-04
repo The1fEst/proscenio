@@ -70,6 +70,23 @@ note icon at the end, and clicking the card opens the left sidebar of the same s
 When the note has been deleted, the card's second line reads *This note no longer exists* instead,
 and nothing else happens.
 
+An event with a link to a video meeting shows a **Join** button, with a camera symbol, at the end of
+its card. The link is the first one found, in this order, in the `X-GOOGLE-CONFERENCE`, `URL`,
+`LOCATION` and `DESCRIPTION` properties. A link in running text ends at whitespace, a quote, an
+angle bracket or a backslash, loses trailing punctuation, and reads `&amp;` as `&`. Only these are
+meetings:
+
+| Service | Link |
+|---|---|
+| Google Meet | `meet.google.com/abc-defg-hij` and `meet.google.com/lookup/…` |
+| Zoom | `zoom.us` or any `*.zoom.us`, under `/j/` or `/my/` |
+| Microsoft Teams | `teams.microsoft.com/l/meetup-join…`, `teams.microsoft.com/meet/…` and `teams.live.com/meet/…` |
+| Jitsi Meet | `meet.jit.si/<room>` |
+| Webex | `webex.com` or any `*.webex.com`, under `/meet/`, `/join/` or `/wbxmjs/`, or a `/j.php` link |
+
+A link with a username in front of the host does not count. Clicking **Join** opens the link with
+the default handler of the system, as `xdg-open` would. A card for a note has no **Join** button.
+
 The panel asks EDS for the six weeks of the grid each time the month changes. EDS is started
 through D-Bus activation when the panel opens and released when it closes, and the calendar list is
 read again on each opening. While the panel is open, changes to the events, to the selected

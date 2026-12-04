@@ -3,6 +3,7 @@ pub mod civil;
 mod days;
 mod eds;
 mod event;
+mod meeting;
 mod recurrence;
 mod sources;
 mod time;

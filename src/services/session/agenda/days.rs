@@ -20,6 +20,7 @@ pub struct Occurrence {
     pub summary: String,
     pub location: String,
     pub note_id: Option<u64>,
+    pub meeting_url: Option<String>,
     pub color: Option<String>,
 }
 
@@ -107,6 +108,7 @@ pub fn expand_events(
                     summary: event.summary.clone(),
                     location: event.location.clone(),
                     note_id: event.note_id,
+                    meeting_url: event.meeting_url.clone(),
                     color: color.map(str::to_owned),
                 });
             }
@@ -210,6 +212,19 @@ mod tests {
         );
         for day in [to_days(2026, 11, 4), to_days(2026, 11, 5)] {
             assert_eq!(days[&day][0].note_id, Some(5));
+        }
+    }
+
+    #[test]
+    fn an_occurrence_keeps_the_meeting_link_of_its_event_on_every_day() {
+        let days = bucket_text(
+            "BEGIN:VEVENT\nUID:a\nDTSTART:20261104T223000\nDTEND:20261105T013000\nLOCATION:https://zoom.us/j/3\nEND:VEVENT",
+        );
+        for day in [to_days(2026, 11, 4), to_days(2026, 11, 5)] {
+            assert_eq!(
+                days[&day][0].meeting_url.as_deref(),
+                Some("https://zoom.us/j/3")
+            );
         }
     }
 

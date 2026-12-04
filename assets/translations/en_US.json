@@ -1736,5 +1736,6 @@
   "Add a web calendar": "Add a web calendar",
   "In Google Calendar, use the secret address in iCal format from the calendar's settings": "In Google Calendar, use the secret address in iCal format from the calendar's settings",
   "Address (https:// or webcal://)": "Address (https:// or webcal://)",
-  "Add web calendar…": "Add web calendar…"
+  "Add web calendar…": "Add web calendar…",
+  "Join": "Join"
 }

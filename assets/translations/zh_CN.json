@@ -1736,5 +1736,6 @@
   "Add a web calendar": "添加网络日历",
   "In Google Calendar, use the secret address in iCal format from the calendar's settings": "在 Google 日历中，请使用日历设置里 iCal 格式的私密地址",
   "Address (https:// or webcal://)": "地址（https:// 或 webcal://）",
-  "Add web calendar…": "添加网络日历…"
+  "Add web calendar…": "添加网络日历…",
+  "Join": "加入"
 }

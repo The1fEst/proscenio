@@ -1,3 +1,4 @@
+use super::meeting::find_meeting_url;
 use super::recurrence::Rule;
 use super::time::{Time, parse_duration};
 use crate::core::icalendar::{self, Component, Property};
@@ -9,6 +10,7 @@ pub struct Event {
     pub summary: String,
     pub location: String,
     pub note_id: Option<u64>,
+    pub meeting_url: Option<String>,
     pub start: Time,
     pub end: Option<Time>,
     pub duration: Option<i64>,
@@ -46,11 +48,22 @@ impl Event {
                 })
                 .collect()
         };
+        let note_id = read_note_id(component);
+        let meeting_url = match note_id {
+            Some(_) => None,
+            None => find_meeting_url(&[
+                &read_text("X-GOOGLE-CONFERENCE"),
+                &read_text("URL"),
+                &read_text("LOCATION"),
+                &read_text("DESCRIPTION"),
+            ]),
+        };
         Some(Event {
             uid: read_text("UID"),
             summary: read_text("SUMMARY"),
             location: read_text("LOCATION"),
-            note_id: read_note_id(component),
+            note_id,
+            meeting_url,
             start: match component.property("DTSTART") {
                 Some(property) => Time::parse(property)?,
                 None if is_cancelled => recurrence_id.clone()?,
@@ -131,6 +144,45 @@ mod tests {
         );
         let ids: Vec<Option<u64>> = events.iter().map(|event| event.note_id).collect();
         assert_eq!(ids, [Some(7), Some(12), None, None]);
+    }
+
+    #[test]
+    fn a_meeting_link_comes_from_the_first_of_conference_url_location_and_description() {
+        let meeting_url_of = |properties: &str| {
+            let text = format!("BEGIN:VEVENT\nUID:a\nDTSTART:20261104\n{properties}END:VEVENT\n");
+            parse_events(&text).remove(0).meeting_url
+        };
+        assert_eq!(
+            meeting_url_of(
+                "DESCRIPTION:https://meet.jit.si/Fourth\nLOCATION:https://zoom.us/j/3\n\
+                 URL:https://teams.live.com/meet/2\nX-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij\n"
+            )
+            .as_deref(),
+            Some("https://meet.google.com/abc-defg-hij")
+        );
+        assert_eq!(
+            meeting_url_of("URL:https://example.com/info\nLOCATION:https://us02web.zoom.us/j/3\n")
+                .as_deref(),
+            Some("https://us02web.zoom.us/j/3")
+        );
+        assert_eq!(
+            meeting_url_of("DESCRIPTION:Dial in\\nhttps://meet.jit.si/Fourth\\n\n").as_deref(),
+            Some("https://meet.jit.si/Fourth")
+        );
+        assert_eq!(
+            meeting_url_of("LOCATION:Room 4\nURL:https://example.com\n"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_note_event_has_no_meeting_link() {
+        let events = parse_events(
+            "BEGIN:VEVENT\nUID:a\nDTSTART:20261104\nURL:proscenio://note/9\nDESCRIPTION:call https://meet.jit.si/Fourth\nEND:VEVENT\n\
+             BEGIN:VEVENT\nUID:b\nDTSTART:20261104\nX-PROSCENIO-NOTE:9\nLOCATION:https://zoom.us/j/3\nEND:VEVENT\n",
+        );
+        assert_eq!(events[0].meeting_url, None);
+        assert_eq!(events[1].meeting_url, None);
     }
 
     #[test]

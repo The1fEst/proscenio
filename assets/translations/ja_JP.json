@@ -1736,5 +1736,6 @@
   "Add a web calendar": "Webカレンダーを追加",
   "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Google カレンダーでは、カレンダーの設定にある iCal 形式の非公開アドレスを使います",
   "Address (https:// or webcal://)": "アドレス (https:// または webcal://)",
-  "Add web calendar…": "Webカレンダーを追加…"
+  "Add web calendar…": "Webカレンダーを追加…",
+  "Join": "参加"
 }
