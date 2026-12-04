@@ -62,7 +62,7 @@ write them:
 | Cursor | `Bibata-Modern-Ice` at 36 |
 
 **The wallpaper.** The default wallpaper is built into the binary. It is written to
-`~/.local/share/proscenio/default_wallpaper.png` and applied with `proscenio switchwall --image`,
+`~/.local/share/proscenio/default_wallpaper.jpg` and applied with `proscenio switchwall --image`,
 so the shell's [colors](colors.md) come from it.
 
 ## The welcome window

@@ -120,7 +120,7 @@ These last only as long as the session; most are removed as soon as their job is
 
 ## Data
 
-`~/.local/share/proscenio/default_wallpaper.png` is the default wallpaper built into the binary,
+`~/.local/share/proscenio/default_wallpaper.jpg` is the default wallpaper built into the binary,
 written out the first time it is needed.
 
 ## What proscenio saves for you

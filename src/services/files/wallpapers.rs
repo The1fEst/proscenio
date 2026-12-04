@@ -433,7 +433,7 @@ mod tests {
         let wallpapers = root.join("Pictures/Wallpapers");
         let share_folder = root.join("share/proscenio");
         std::fs::create_dir_all(&share_folder).unwrap();
-        let current = share_folder.join("default_wallpaper.png");
+        let current = share_folder.join("default_wallpaper.jpg");
         std::fs::write(&current, b"").unwrap();
 
         assert_eq!(start_folder(&wallpapers, &current), share_folder);
