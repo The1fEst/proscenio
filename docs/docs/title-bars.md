@@ -208,8 +208,8 @@ GTK apps read the buttons of their own header bar from `button-layout` in
 | `bars:enabled` on, `bars:behavior` is `float` | `:`, no buttons, since floating GTK windows get a bar and GTK cannot show buttons on tiled windows alone |
 | `bars:enabled` on, `bars:behavior` is `all`, buttons on the right | `appmenu:minimize,maximize,close` |
 | `bars:enabled` on, `bars:behavior` is `all`, buttons on the left | `close,minimize,maximize:appmenu` |
-| `bars:enabled` off | The value for `all`, on the button side set |
-| The plugin not enabled in `hyprpm` | The value for `all`, on the button side set |
+| `bars:enabled` off | `:`, no buttons |
+| The plugin not enabled in `hyprpm`, `bars:enabled` not off | The value for `all`, on the button side set |
 
 With `bars:behavior` at `float`, a tiled GTK window with its own header bar has no buttons.
 

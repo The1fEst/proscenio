@@ -34,7 +34,7 @@ fn are_buttons_hidden(
     are_bars_enabled: bool,
     are_bars_on_all_windows: bool,
 ) -> bool {
-    is_plugin_enabled && are_bars_enabled && !are_bars_on_all_windows
+    !are_bars_enabled || (is_plugin_enabled && !are_bars_on_all_windows)
 }
 
 fn button_layout(are_buttons_hidden: bool, are_buttons_on_left: bool) -> &'static str {
@@ -69,12 +69,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gtk_buttons_hide_only_while_floating_windows_alone_get_a_bar() {
+    fn gtk_buttons_hide_with_the_bars_off_or_on_floating_windows_only() {
         let cases = [
             ("bars on floating windows", true, true, false, true),
             ("bars on all windows", true, true, true, false),
-            ("bars off", true, false, false, false),
-            ("bars off, all windows", true, false, true, false),
+            ("bars off", true, false, false, true),
+            ("bars off, all windows", true, false, true, true),
+            ("bars off, plugin not enabled", false, false, false, true),
             ("plugin not enabled", false, true, false, false),
         ];
         for (name, is_plugin_enabled, are_bars_enabled, are_bars_on_all_windows, are_hidden) in
