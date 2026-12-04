@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "O mayido recusou a alteração: %1",
   "mayido sent a reply the shell does not understand": "O mayido enviou uma resposta que o shell não entende",
   "there is nothing to manage here": "não há nada para gerenciar aqui",
-  "Refresh": "Atualizar"
+  "Refresh": "Atualizar",
+  "Open in the last used mode": "Abrir no último modo usado"
 }

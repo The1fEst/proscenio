@@ -314,7 +314,9 @@ impl RegionSelector {
     }
 
     pub fn screenshot(self: &Rc<Self>) {
-        self.mode.set(Mode::Region);
+        if !self.config().region.should_remember_mode {
+            self.mode.set(Mode::Region);
+        }
         self.reopen();
     }
 

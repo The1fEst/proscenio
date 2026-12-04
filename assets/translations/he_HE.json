@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido דחה את השינוי: %1",
   "mayido sent a reply the shell does not understand": "mayido שלח תשובה שהמעטפת אינה מבינה",
   "there is nothing to manage here": "אין כאן מה לנהל",
-  "Refresh": "רענון"
+  "Refresh": "רענון",
+  "Open in the last used mode": "לפתוח במצב האחרון שבו השתמשת"
 }

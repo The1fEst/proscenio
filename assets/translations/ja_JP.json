@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido が変更を拒否しました: %1",
   "mayido sent a reply the shell does not understand": "mayido がシェルの理解できない応答を返しました",
   "there is nothing to manage here": "ここで管理するものはありません",
-  "Refresh": "更新"
+  "Refresh": "更新",
+  "Open in the last used mode": "最後に使ったモードで開く"
 }

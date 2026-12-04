@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido đã từ chối thay đổi: %1",
   "mayido sent a reply the shell does not understand": "mayido gửi một phản hồi mà shell không hiểu",
   "there is nothing to manage here": "ở đây không có gì để quản lý",
-  "Refresh": "Làm mới"
+  "Refresh": "Làm mới",
+  "Open in the last used mode": "Mở ở chế độ đã dùng gần nhất"
 }

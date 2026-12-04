@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido 拒绝了更改:%1",
   "mayido sent a reply the shell does not understand": "mayido 返回了 shell 无法理解的响应",
   "there is nothing to manage here": "这里没有可管理的内容",
-  "Refresh": "刷新"
+  "Refresh": "刷新",
+  "Open in the last used mode": "以上次使用的模式打开"
 }

@@ -58,6 +58,7 @@ pub struct RegionOptions {
     pub show_pointer: Cell<bool>,
     pub countdown: Cell<i64>,
     pub remember_region: Cell<bool>,
+    pub should_remember_mode: bool,
     pub record_sound: Cell<bool>,
     pub target_windows: bool,
     pub target_layers: bool,

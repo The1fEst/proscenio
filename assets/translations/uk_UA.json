@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido відхилив зміну: %1",
   "mayido sent a reply the shell does not understand": "mayido надіслав відповідь, якої оболонка не розуміє",
   "there is nothing to manage here": "керувати тут нічим",
-  "Refresh": "Оновити"
+  "Refresh": "Оновити",
+  "Open in the last used mode": "Відкривати в останньому використаному режимі"
 }

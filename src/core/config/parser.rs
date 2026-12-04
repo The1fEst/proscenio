@@ -79,6 +79,7 @@ impl Config {
                 show_pointer: Cell::new(flag(&region, "showPointer", false)),
                 countdown: Cell::new(number(&region, "countdownSeconds", 0.0) as i64),
                 remember_region: Cell::new(flag(&region, "rememberRegion", false)),
+                should_remember_mode: flag(&region, "rememberMode", false),
                 record_sound: Cell::new(flag(&region, "recordSound", false)),
                 target_windows: flag(&targets, "windows", true),
                 target_layers: flag(&targets, "layers", false),

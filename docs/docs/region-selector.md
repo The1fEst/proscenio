@@ -19,7 +19,7 @@ and `slurp` for recordings. The settings page for screenshots names whichever of
 
 | Global shortcut | `proscenio ipc call region …` | Opens the selector in |
 |---|---|---|
-| `regionScreenshot` | `screenshot` | the "As it is on screen" mode |
+| `regionScreenshot` | `screenshot` | the "As it is on screen" mode, or the mode used last, recording modes included, when `regionSelector.rememberMode` is on |
 | `regionRecord` | `record` | the "Record a region" mode, without sound |
 | `regionRecordWithSound` | `recordWithSound` | the "Record a region" mode, with sound |
 | `recordStop` | — | Stops a running recording |
@@ -35,7 +35,8 @@ dismiss it.
 
 ## Modes
 
-The toolbar at the bottom of each monitor switches between seven modes:
+The toolbar at the bottom of each monitor switches between seven modes. Choosing a mode, and opening
+or closing the options card, applies to every monitor:
 
 | Mode | Takes |
 |---|---|
@@ -215,6 +216,7 @@ in the [settings](settings.md).
 | `screenSnip.notify` | `true` | Notify after a screenshot |
 | `screenRecord.savePath` | the XDG videos folder | The recording folder |
 | `regionSelector.showPointer` | `false` | Include the pointer |
+| `regionSelector.rememberMode` | `false` | Open in the last used mode |
 | `regionSelector.targetRegions.windows` | `true` | Hint target regions: Windows |
 | `regionSelector.targetRegions.layers` | `false` | Hint target regions: Layers |
 | `regionSelector.targetRegions.showLabel` | `false` | Show region labels |

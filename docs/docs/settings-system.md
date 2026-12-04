@@ -97,6 +97,7 @@ snip actions, `wf-recorder` and `slurp` for recording.
 | Screenshots | Notify after a screenshot | `screenSnip.notify` | on | |
 | Screen recordings | Folder | `screenRecord.savePath` | the XDG Videos folder | |
 | Region selector | Include the pointer | `regionSelector.showPointer` | off | |
+| Region selector | Open in the last used mode | `regionSelector.rememberMode` | off | |
 | Hint target regions | Windows | `regionSelector.targetRegions.windows` | on | |
 | Hint target regions | Layers | `regionSelector.targetRegions.layers` | off | |
 | Hint target regions | Show region labels | `regionSelector.targetRegions.showLabel` | off | |

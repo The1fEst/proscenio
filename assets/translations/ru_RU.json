@@ -1723,5 +1723,6 @@
   "mayido refused the change: %1": "mayido отклонил изменение: %1",
   "mayido sent a reply the shell does not understand": "mayido прислал ответ, который оболочка не понимает",
   "there is nothing to manage here": "управлять здесь нечем",
-  "Refresh": "Обновить"
+  "Refresh": "Обновить",
+  "Open in the last used mode": "Открывать в последнем использованном режиме"
 }

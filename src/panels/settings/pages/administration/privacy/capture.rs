@@ -78,6 +78,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/regionSelector/showPointer",
         false,
     );
+    page.config_switch(
+        &selector_section,
+        "history",
+        &tr("Open in the last used mode"),
+        "/regionSelector/rememberMode",
+        false,
+    );
 
     let hints_section = page.subsection(&selector_section, &tr("Hint target regions"), "");
     let kinds_row = page.row(&hints_section);
