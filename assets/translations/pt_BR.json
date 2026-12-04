@@ -1603,7 +1603,7 @@
   "All day": "Dia inteiro",
   "No title": "Sem título",
   "Calendar events": "Eventos do calendário",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Mostra no painel do calendário os eventos do Evolution Data Server, usado pelo GNOME Agenda",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Mostra os eventos do Evolution Data Server no painel do calendário. Os calendários são gerenciados na página Calendários",
   "Scrolling capture": "Captura com rolagem",
   "Scroll region: copy (LMB) or annotate (RMB)": "Região a rolar: copiar (botão esquerdo) ou anotar (botão direito)",
   "Scroll the content": "Role o conteúdo",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "O mayido enviou uma resposta que o shell não entende",
   "there is nothing to manage here": "não há nada para gerenciar aqui",
   "Refresh": "Atualizar",
-  "Open in the last used mode": "Abrir no último modo usado"
+  "Open in the last used mode": "Abrir no último modo usado",
+  "Calendars": "Calendários",
+  "Which calendars the calendar panel shows, and web calendars to add": "Quais calendários o painel do calendário mostra e calendários da web para adicionar",
+  "Evolution Data Server is not available": "O Evolution Data Server não está disponível",
+  "This calendar no longer exists": "Este calendário não existe mais",
+  "Local": "Local",
+  "Contacts": "Contatos",
+  "Remove calendar": "Remover calendário",
+  "Remove “%1” and its events from this computer?": "Remover “%1” e seus eventos deste computador?",
+  "Add a web calendar": "Adicionar um calendário da web",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "No Google Agenda, use o endereço secreto no formato iCal das configurações do calendário",
+  "Address (https:// or webcal://)": "Endereço (https:// ou webcal://)",
+  "Add web calendar…": "Adicionar calendário da web…"
 }

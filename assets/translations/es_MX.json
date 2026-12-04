@@ -1603,7 +1603,7 @@
   "All day": "Todo el día",
   "No title": "Sin título",
   "Calendar events": "Eventos del calendario",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Muestra en el panel del calendario los eventos de Evolution Data Server, que usa GNOME Calendar",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Muestra los eventos de Evolution Data Server en el panel del calendario. Los calendarios se administran en la página Calendarios",
   "Scrolling capture": "Captura con desplazamiento",
   "Scroll region: copy (LMB) or annotate (RMB)": "Región a desplazar: copiar (clic izq.) o anotar (clic der.)",
   "Scroll the content": "Desplaza el contenido",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido envió una respuesta que el shell no entiende",
   "there is nothing to manage here": "no hay nada que administrar aquí",
   "Refresh": "Actualizar",
-  "Open in the last used mode": "Abrir en el último modo usado"
+  "Open in the last used mode": "Abrir en el último modo usado",
+  "Calendars": "Calendarios",
+  "Which calendars the calendar panel shows, and web calendars to add": "Qué calendarios muestra el panel del calendario y calendarios web para agregar",
+  "Evolution Data Server is not available": "Evolution Data Server no está disponible",
+  "This calendar no longer exists": "Este calendario ya no existe",
+  "Local": "Local",
+  "Contacts": "Contactos",
+  "Remove calendar": "Quitar calendario",
+  "Remove “%1” and its events from this computer?": "¿Quitar «%1» y sus eventos de esta computadora?",
+  "Add a web calendar": "Agregar un calendario web",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "En Google Calendar, usa la dirección secreta en formato iCal de los ajustes del calendario",
+  "Address (https:// or webcal://)": "Dirección (https:// o webcal://)",
+  "Add web calendar…": "Agregar calendario web…"
 }

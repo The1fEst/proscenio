@@ -1603,7 +1603,7 @@
   "All day": "Tutto il giorno",
   "No title": "Senza titolo",
   "Calendar events": "Eventi del calendario",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Mostra nel pannello del calendario gli eventi di Evolution Data Server, usato da GNOME Calendario",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Mostra gli eventi di Evolution Data Server nel pannello del calendario. I calendari si gestiscono nella pagina Calendari",
   "Scrolling capture": "Cattura con scorrimento",
   "Scroll region: copy (LMB) or annotate (RMB)": "Regione da scorrere: copia (tasto sinistro) o annota (tasto destro)",
   "Scroll the content": "Scorri il contenuto",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido ha inviato una risposta che la shell non capisce",
   "there is nothing to manage here": "qui non c'è nulla da gestire",
   "Refresh": "Aggiorna",
-  "Open in the last used mode": "Apri nell'ultima modalità usata"
+  "Open in the last used mode": "Apri nell'ultima modalità usata",
+  "Calendars": "Calendari",
+  "Which calendars the calendar panel shows, and web calendars to add": "Quali calendari mostra il pannello del calendario e calendari web da aggiungere",
+  "Evolution Data Server is not available": "Evolution Data Server non è disponibile",
+  "This calendar no longer exists": "Questo calendario non esiste più",
+  "Local": "Locale",
+  "Contacts": "Contatti",
+  "Remove calendar": "Rimuovi calendario",
+  "Remove “%1” and its events from this computer?": "Rimuovere «%1» e i suoi eventi da questo computer?",
+  "Add a web calendar": "Aggiungi un calendario web",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "In Google Calendar, usa l’indirizzo segreto in formato iCal dalle impostazioni del calendario",
+  "Address (https:// or webcal://)": "Indirizzo (https:// o webcal://)",
+  "Add web calendar…": "Aggiungi calendario web…"
 }

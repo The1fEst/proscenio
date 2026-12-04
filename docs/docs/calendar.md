@@ -49,10 +49,11 @@ the title starts with `•`, and clicking it jumps back to today's month.
 
 ### Events
 
-The events come from [Evolution Data Server](installing.md) (EDS), the store GNOME Calendar keeps its
-events in, so both show the same ones. The panel lists every calendar that is enabled and selected
-in EDS, with the color it has there. Without EDS, or without a selected calendar, the events
-section does not appear.
+The events come from [Evolution Data Server](installing.md) (EDS). The panel lists every calendar
+that is enabled and selected in EDS, with the color it has there; which ones are selected, and
+which web calendars exist, is set on **System › Calendars** (see
+[System settings](settings-system.md#calendars)). Without EDS, or without a selected calendar, the
+events section does not appear.
 
 A day with events has up to three dots under its number, one for each distinct calendar color.
 Clicking a day selects it, with a lighter fill than today's; the selection starts on today, and
@@ -71,8 +72,8 @@ and nothing else happens.
 
 The panel asks EDS for the six weeks of the grid each time the month changes. EDS is started
 through D-Bus activation when the panel opens and released when it closes, and the calendar list is
-read again on each opening. While the panel is open, changes made in GNOME Calendar or by a sync
-show up within a moment.
+read again on each opening. While the panel is open, changes to the events, to the selected
+calendars and to the calendar list show up within a moment.
 
 Recurring events are expanded by the panel: `FREQ` of `DAILY`, `WEEKLY`, `MONTHLY` or `YEARLY`
 with `INTERVAL`, `COUNT`, `UNTIL`, `WKST`, `BYDAY` (with ordinals such as `2TU` or `-1FR` for

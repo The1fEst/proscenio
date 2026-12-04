@@ -1603,7 +1603,7 @@
   "All day": "Ganztägig",
   "No title": "Kein Titel",
   "Calendar events": "Kalendertermine",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Zeigt im Kalender-Panel die Termine des Evolution Data Servers, den GNOME Kalender verwendet",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Zeigt die Termine des Evolution Data Server im Kalenderfenster. Die Kalender werden auf der Seite „Kalender“ verwaltet",
   "Scrolling capture": "Scroll-Aufnahme",
   "Scroll region: copy (LMB) or annotate (RMB)": "Bereich scrollen: kopieren (LMT) oder kommentieren (RMT)",
   "Scroll the content": "Inhalt scrollen",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido hat eine Antwort gesendet, die die Shell nicht versteht",
   "there is nothing to manage here": "hier gibt es nichts zu verwalten",
   "Refresh": "Aktualisieren",
-  "Open in the last used mode": "Im zuletzt verwendeten Modus öffnen"
+  "Open in the last used mode": "Im zuletzt verwendeten Modus öffnen",
+  "Calendars": "Kalender",
+  "Which calendars the calendar panel shows, and web calendars to add": "Welche Kalender das Kalenderfenster zeigt, und Webkalender zum Hinzufügen",
+  "Evolution Data Server is not available": "Evolution Data Server ist nicht verfügbar",
+  "This calendar no longer exists": "Dieser Kalender existiert nicht mehr",
+  "Local": "Lokal",
+  "Contacts": "Kontakte",
+  "Remove calendar": "Kalender entfernen",
+  "Remove “%1” and its events from this computer?": "„%1“ und seine Termine von diesem Computer entfernen?",
+  "Add a web calendar": "Webkalender hinzufügen",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Verwende in Google Kalender die geheime Adresse im iCal-Format aus den Einstellungen des Kalenders",
+  "Address (https:// or webcal://)": "Adresse (https:// oder webcal://)",
+  "Add web calendar…": "Webkalender hinzufügen…"
 }

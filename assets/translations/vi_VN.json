@@ -1603,7 +1603,7 @@
   "All day": "Cả ngày",
   "No title": "Không có tiêu đề",
   "Calendar events": "Sự kiện lịch",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Hiển thị trong bảng lịch các sự kiện của Evolution Data Server mà GNOME Calendar sử dụng",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Hiển thị các sự kiện của Evolution Data Server trong bảng lịch. Các lịch được quản lý ở trang Lịch",
   "Scrolling capture": "Chụp cuộn",
   "Scroll region: copy (LMB) or annotate (RMB)": "Vùng cuộn: chép (chuột trái) hoặc chú thích (chuột phải)",
   "Scroll the content": "Cuộn nội dung",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido gửi một phản hồi mà shell không hiểu",
   "there is nothing to manage here": "ở đây không có gì để quản lý",
   "Refresh": "Làm mới",
-  "Open in the last used mode": "Mở ở chế độ đã dùng gần nhất"
+  "Open in the last used mode": "Mở ở chế độ đã dùng gần nhất",
+  "Calendars": "Lịch",
+  "Which calendars the calendar panel shows, and web calendars to add": "Những lịch mà bảng lịch hiển thị, và lịch web để thêm",
+  "Evolution Data Server is not available": "Evolution Data Server không khả dụng",
+  "This calendar no longer exists": "Lịch này không còn tồn tại",
+  "Local": "Cục bộ",
+  "Contacts": "Danh bạ",
+  "Remove calendar": "Xóa lịch",
+  "Remove “%1” and its events from this computer?": "Xóa “%1” và các sự kiện của nó khỏi máy tính này?",
+  "Add a web calendar": "Thêm lịch web",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Trong Google Calendar, hãy dùng địa chỉ bí mật ở định dạng iCal trong phần cài đặt của lịch",
+  "Address (https:// or webcal://)": "Địa chỉ (https:// hoặc webcal://)",
+  "Add web calendar…": "Thêm lịch web…"
 }

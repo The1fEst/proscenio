@@ -453,7 +453,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
     page.tip(
         &events_switch.button,
-        &tr("Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel"),
+        &tr("Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page"),
     );
     let dates_section = page.subsection(
         &clock_section,

@@ -189,7 +189,7 @@ Optional; without it the feature does not appear.
 
 | Service | What needs it |
 |---|---|
-| Evolution Data Server (`evolution-data-server`) | the events in the [calendar panel](calendar.md); GNOME Calendar stores its events there |
+| Evolution Data Server (`evolution-data-server`) | the events in the [calendar panel](calendar.md) and the [Calendars](settings-system.md#calendars) settings, where the shell selects, adds and removes the calendars |
 
 ## Programs called on demand
 

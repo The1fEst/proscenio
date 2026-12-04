@@ -1603,7 +1603,7 @@
   "All day": "All day",
   "No title": "No title",
   "Calendar events": "Calendar events",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page",
   "Scrolling capture": "Scrolling capture",
   "Scroll region: copy (LMB) or annotate (RMB)": "Scroll region: copy (LMB) or annotate (RMB)",
   "Scroll the content": "Scroll the content",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido sent a reply the shell does not understand",
   "there is nothing to manage here": "there is nothing to manage here",
   "Refresh": "Refresh",
-  "Open in the last used mode": "Open in the last used mode"
+  "Open in the last used mode": "Open in the last used mode",
+  "Calendars": "Calendars",
+  "Which calendars the calendar panel shows, and web calendars to add": "Which calendars the calendar panel shows, and web calendars to add",
+  "Evolution Data Server is not available": "Evolution Data Server is not available",
+  "This calendar no longer exists": "This calendar no longer exists",
+  "Local": "Local",
+  "Contacts": "Contacts",
+  "Remove calendar": "Remove calendar",
+  "Remove “%1” and its events from this computer?": "Remove “%1” and its events from this computer?",
+  "Add a web calendar": "Add a web calendar",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "In Google Calendar, use the secret address in iCal format from the calendar's settings",
+  "Address (https:// or webcal://)": "Address (https:// or webcal://)",
+  "Add web calendar…": "Add web calendar…"
 }

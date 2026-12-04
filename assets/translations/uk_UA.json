@@ -1603,7 +1603,7 @@
   "All day": "Увесь день",
   "No title": "Без назви",
   "Calendar events": "Події календаря",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Показує на панелі календаря події з Evolution Data Server, яким користується GNOME Календар",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Показує події Evolution Data Server у панелі календаря. Календарями керують на сторінці «Календарі»",
   "Scrolling capture": "Знімок із прокручуванням",
   "Scroll region: copy (LMB) or annotate (RMB)": "Область прокручування: копіювати (ЛКМ) або розмітити (ПКМ)",
   "Scroll the content": "Прокручуйте вміст",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido надіслав відповідь, якої оболонка не розуміє",
   "there is nothing to manage here": "керувати тут нічим",
   "Refresh": "Оновити",
-  "Open in the last used mode": "Відкривати в останньому використаному режимі"
+  "Open in the last used mode": "Відкривати в останньому використаному режимі",
+  "Calendars": "Календарі",
+  "Which calendars the calendar panel shows, and web calendars to add": "Які календарі показує панель календаря, і вебкалендарі для додавання",
+  "Evolution Data Server is not available": "Evolution Data Server недоступний",
+  "This calendar no longer exists": "Цього календаря більше не існує",
+  "Local": "Локальний",
+  "Contacts": "Контакти",
+  "Remove calendar": "Видалити календар",
+  "Remove “%1” and its events from this computer?": "Видалити «%1» та його події з цього комп’ютера?",
+  "Add a web calendar": "Додати вебкалендар",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "У Google Календарі використовуйте секретну адресу у форматі iCal з налаштувань календаря",
+  "Address (https:// or webcal://)": "Адреса (https:// або webcal://)",
+  "Add web calendar…": "Додати вебкалендар…"
 }

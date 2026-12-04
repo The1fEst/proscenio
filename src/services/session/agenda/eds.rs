@@ -2,18 +2,21 @@ use gtk4::gio;
 use gtk4::glib::{self, Variant, VariantTy};
 use gtk4::prelude::*;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::core::i18n::tr;
 
+use super::calendars::{self, Entry};
 use super::civil::format_date_time;
-use super::sources::{self, Source, Target};
+use super::sources::{self, REMOVABLE_INTERFACE, Source, Target, WRITABLE_INTERFACE};
 
 const REGISTRY_BUS: &str = "org.gnome.evolution.dataserver.Sources5";
 const REGISTRY_PATH: &str = "/org/gnome/evolution/dataserver/SourceManager";
 const FACTORY_BUS: &str = "org.gnome.evolution.dataserver.Calendar8";
 const FACTORY_PATH: &str = "/org/gnome/evolution/dataserver/CalendarFactory";
 const FACTORY_INTERFACE: &str = "org.gnome.evolution.dataserver.CalendarFactory";
+const MANAGER_INTERFACE: &str = "org.gnome.evolution.dataserver.SourceManager";
 const CALENDAR_INTERFACE: &str = "org.gnome.evolution.dataserver.Calendar";
 const VIEW_INTERFACE: &str = "org.gnome.evolution.dataserver.CalendarView";
 const CALL_TIMEOUT_MILLIS: i32 = 10_000;
@@ -59,6 +62,102 @@ pub async fn read_targets(bus: &gio::DBusConnection) -> Option<Vec<Target>> {
     ))
 }
 
+pub async fn read_calendars(bus: &gio::DBusConnection) -> Option<Vec<Entry>> {
+    Some(calendars::entries_from_managed_objects(
+        &read_managed_objects(bus).await?,
+    ))
+}
+
+pub async fn write_selected(
+    bus: &gio::DBusConnection,
+    uid: &str,
+    is_selected: bool,
+) -> Result<(), String> {
+    let objects = read_managed_objects(bus)
+        .await
+        .ok_or_else(|| tr("Evolution Data Server is not available"))?;
+    let (path, data) = calendars::find_source(&objects, uid)
+        .ok_or_else(|| tr("This calendar no longer exists"))?;
+    let data = calendars::set_selected(&data, is_selected)
+        .ok_or_else(|| tr("This calendar no longer exists"))?;
+    call(
+        bus,
+        REGISTRY_BUS,
+        &path,
+        WRITABLE_INTERFACE,
+        "Write",
+        Some(&(data,).to_variant()),
+    )
+    .await
+    .map(|_| ())
+    .map_err(describe)
+}
+
+pub async fn create_source(bus: &gio::DBusConnection, uid: &str, data: &str) -> Result<(), String> {
+    let sources = HashMap::from([(uid.to_owned(), data.to_owned())]);
+    call(
+        bus,
+        REGISTRY_BUS,
+        REGISTRY_PATH,
+        MANAGER_INTERFACE,
+        "CreateSources",
+        Some(&(sources,).to_variant()),
+    )
+    .await
+    .map(|_| ())
+    .map_err(describe)
+}
+
+pub async fn remove_source(bus: &gio::DBusConnection, uid: &str) -> Result<(), String> {
+    let objects = read_managed_objects(bus)
+        .await
+        .ok_or_else(|| tr("Evolution Data Server is not available"))?;
+    let (path, _) = calendars::find_source(&objects, uid)
+        .ok_or_else(|| tr("This calendar no longer exists"))?;
+    call(
+        bus,
+        REGISTRY_BUS,
+        &path,
+        REMOVABLE_INTERFACE,
+        "Remove",
+        None,
+    )
+    .await
+    .map(|_| ())
+    .map_err(describe)
+}
+
+pub fn watch_registry(
+    bus: &gio::DBusConnection,
+    on_change: impl Fn() + 'static,
+) -> gio::SignalSubscription {
+    bus.subscribe_to_signal(
+        Some(REGISTRY_BUS),
+        None,
+        None,
+        None,
+        None,
+        gio::DBusSignalFlags::NONE,
+        move |signal| match (signal.interface_name, signal.signal_name) {
+            ("org.freedesktop.DBus.ObjectManager", "InterfacesAdded" | "InterfacesRemoved") => {
+                on_change()
+            }
+            ("org.freedesktop.DBus.Properties", "PropertiesChanged")
+                if glib::VariantDict::new(Some(&signal.parameters.child_value(1)))
+                    .contains("Data") =>
+            {
+                on_change()
+            }
+            _ => {}
+        },
+    )
+}
+
+fn describe(mut error: glib::Error) -> String {
+    gio::DBusError::strip_remote_error(&mut error);
+    error.message().to_owned()
+}
+
 pub async fn create_object(
     bus: &gio::DBusConnection,
     calendar_uid: &str,
@@ -77,10 +176,7 @@ pub async fn create_object(
     )
     .await;
     release(bus, &calendar, None);
-    result.map(|_| ()).map_err(|mut error| {
-        gio::DBusError::strip_remote_error(&mut error);
-        error.message().to_owned()
-    })
+    result.map(|_| ()).map_err(describe)
 }
 
 pub async fn open(bus: &gio::DBusConnection, uid: &str) -> Option<Calendar> {

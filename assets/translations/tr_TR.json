@@ -1603,7 +1603,7 @@
   "All day": "Tüm gün",
   "No title": "Başlıksız",
   "Calendar events": "Takvim etkinlikleri",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "GNOME Takvim'in kullandığı Evolution Data Server'daki etkinlikleri takvim panelinde gösterir",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Evolution Data Server etkinliklerini takvim panelinde gösterir. Takvimler Takvimler sayfasında yönetilir",
   "Scrolling capture": "Kaydırmalı yakalama",
   "Scroll region: copy (LMB) or annotate (RMB)": "Kaydırılacak bölge: kopyala (sol tık) veya işaretle (sağ tık)",
   "Scroll the content": "İçeriği kaydırın",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido, kabuğun anlamadığı bir yanıt gönderdi",
   "there is nothing to manage here": "burada yönetilecek bir şey yok",
   "Refresh": "Yenile",
-  "Open in the last used mode": "Son kullanılan kipte aç"
+  "Open in the last used mode": "Son kullanılan kipte aç",
+  "Calendars": "Takvimler",
+  "Which calendars the calendar panel shows, and web calendars to add": "Takvim panelinin hangi takvimleri gösterdiği ve eklenecek web takvimleri",
+  "Evolution Data Server is not available": "Evolution Data Server kullanılamıyor",
+  "This calendar no longer exists": "Bu takvim artık yok",
+  "Local": "Yerel",
+  "Contacts": "Kişiler",
+  "Remove calendar": "Takvimi kaldır",
+  "Remove “%1” and its events from this computer?": "“%1” ve etkinlikleri bu bilgisayardan kaldırılsın mı?",
+  "Add a web calendar": "Web takvimi ekle",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Google Takvim’de, takvimin ayarlarındaki iCal biçimindeki gizli adresi kullanın",
+  "Address (https:// or webcal://)": "Adres (https:// veya webcal://)",
+  "Add web calendar…": "Web takvimi ekle…"
 }

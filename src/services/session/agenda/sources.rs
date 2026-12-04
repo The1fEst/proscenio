@@ -1,9 +1,11 @@
 use gtk4::glib::{self, Variant};
 use std::collections::HashMap;
 
-const SOURCE_INTERFACE: &str = "org.gnome.evolution.dataserver.Source";
+pub(super) const SOURCE_INTERFACE: &str = "org.gnome.evolution.dataserver.Source";
+pub(super) const WRITABLE_INTERFACE: &str = "org.gnome.evolution.dataserver.Source.Writable";
+pub(super) const REMOVABLE_INTERFACE: &str = "org.gnome.evolution.dataserver.Source.Removable";
 
-type Interfaces = HashMap<String, HashMap<String, Variant>>;
+pub(super) type Interfaces = HashMap<String, HashMap<String, Variant>>;
 
 #[derive(Debug, PartialEq)]
 pub struct Source {
@@ -104,7 +106,7 @@ fn lookup_section<'a>(data: &'a str, section: &str) -> Option<impl Iterator<Item
     Some(lines.take_while(|line| !line.starts_with('[')))
 }
 
-fn lookup<'a>(data: &'a str, section: &str, key: &str) -> Option<&'a str> {
+pub(super) fn lookup<'a>(data: &'a str, section: &str, key: &str) -> Option<&'a str> {
     lookup_section(data, section)?.find_map(|line| {
         let (name, value) = line.split_once('=')?;
         (name.trim() == key).then(|| value.trim())

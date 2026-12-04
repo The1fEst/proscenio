@@ -1603,7 +1603,7 @@
   "All day": "Toute la journée",
   "No title": "Sans titre",
   "Calendar events": "Événements du calendrier",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "Affiche dans le panneau du calendrier les événements d'Evolution Data Server, que GNOME Agenda utilise",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "Affiche les événements d’Evolution Data Server dans le panneau du calendrier. Les calendriers se gèrent dans la page Calendriers",
   "Scrolling capture": "Capture défilante",
   "Scroll region: copy (LMB) or annotate (RMB)": "Zone à faire défiler : copier (clic gauche) ou annoter (clic droit)",
   "Scroll the content": "Faites défiler le contenu",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido a envoyé une réponse que le shell ne comprend pas",
   "there is nothing to manage here": "il n'y a rien à gérer ici",
   "Refresh": "Actualiser",
-  "Open in the last used mode": "Ouvrir dans le dernier mode utilisé"
+  "Open in the last used mode": "Ouvrir dans le dernier mode utilisé",
+  "Calendars": "Calendriers",
+  "Which calendars the calendar panel shows, and web calendars to add": "Les calendriers que le panneau du calendrier affiche, et les calendriers web à ajouter",
+  "Evolution Data Server is not available": "Evolution Data Server n’est pas disponible",
+  "This calendar no longer exists": "Ce calendrier n’existe plus",
+  "Local": "Local",
+  "Contacts": "Contacts",
+  "Remove calendar": "Supprimer le calendrier",
+  "Remove “%1” and its events from this computer?": "Supprimer « %1 » et ses événements de cet ordinateur ?",
+  "Add a web calendar": "Ajouter un calendrier web",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "Dans Google Agenda, utilisez l’adresse secrète au format iCal indiquée dans les paramètres du calendrier",
+  "Address (https:// or webcal://)": "Adresse (https:// ou webcal://)",
+  "Add web calendar…": "Ajouter un calendrier web…"
 }

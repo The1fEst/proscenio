@@ -1603,7 +1603,7 @@
   "All day": "כל היום",
   "No title": "ללא כותרת",
   "Calendar events": "אירועי לוח שנה",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "מציג בחלונית לוח השנה את האירועים של Evolution Data Server, שבו משתמש יומן GNOME",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "מציג בלוח השנה את האירועים של Evolution Data Server. לוחות השנה מנוהלים בעמוד לוחות שנה",
   "Scrolling capture": "צילום גלילה",
   "Scroll region: copy (LMB) or annotate (RMB)": "אזור לגלילה: העתקה (לחצן שמאלי) או הוספת הערות (לחצן ימני)",
   "Scroll the content": "גללו את התוכן",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido שלח תשובה שהמעטפת אינה מבינה",
   "there is nothing to manage here": "אין כאן מה לנהל",
   "Refresh": "רענון",
-  "Open in the last used mode": "לפתוח במצב האחרון שבו השתמשת"
+  "Open in the last used mode": "לפתוח במצב האחרון שבו השתמשת",
+  "Calendars": "לוחות שנה",
+  "Which calendars the calendar panel shows, and web calendars to add": "אילו לוחות שנה מוצגים בלוח השנה, ולוחות שנה מהאינטרנט להוספה",
+  "Evolution Data Server is not available": "Evolution Data Server אינו זמין",
+  "This calendar no longer exists": "לוח השנה הזה כבר לא קיים",
+  "Local": "מקומי",
+  "Contacts": "אנשי קשר",
+  "Remove calendar": "הסרת לוח שנה",
+  "Remove “%1” and its events from this computer?": "להסיר את “%1” ואת האירועים שלו מהמחשב הזה?",
+  "Add a web calendar": "הוספת לוח שנה מהאינטרנט",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "ב-Google Calendar, יש להשתמש בכתובת הסודית בפורמט iCal מהגדרות לוח השנה",
+  "Address (https:// or webcal://)": "כתובת (https:// או webcal://)",
+  "Add web calendar…": "הוספת לוח שנה מהאינטרנט…"
 }

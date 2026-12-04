@@ -12,7 +12,7 @@ These settings span three pages of the settings window and their subpages:
 |---|---|
 | Notifications | |
 | Privacy & Security | Screen Lock, Screenshots & Recording, Input Permissions |
-| System | Region & Language, Date & Time, Users, Autostart, Updates, About, Services, Advanced |
+| System | Region & Language, Date & Time, Calendars, Users, Autostart, Updates, About, Services, Advanced |
 
 Controls bound to the shell's config write `~/.config/proscenio/config.toml`. Its keys below are
 dotted TOML paths, so `notifications.timeout` is the `timeout` key of the `[notifications]` table.
@@ -139,9 +139,9 @@ position` prints and stores in `~/.config/mayido/prompt.json`.
 
 ![The System page with link rows for region, date and time, users, autostart, updates and the shell's services](/img/screenshots/settings-system.webp)
 
-The page is link rows to its subpages: **Region & Language**, **Date & Time**, **Users**, whose
-second line is the account's name from AccountsService, **Autostart**, **Updates** and **About**,
-then, under **The shell itself**, **Services** and **Advanced**.
+The page is link rows to its subpages: **Region & Language**, **Date & Time**, **Calendars**,
+**Users**, whose second line is the account's name from AccountsService, **Autostart**,
+**Updates** and **About**, then, under **The shell itself**, **Services** and **Advanced**.
 
 ### Region & Language
 
@@ -191,6 +191,33 @@ label follows the setting. **Seconds** makes the shell's clocks show
 seconds. The time and date formats use Qt's date and time notation, where `ddd` is the short weekday,
 `dd` the day, `MMM` the short month name, `yyyy` the year, `hh` and `mm` the hour and minute, and
 `AP` or `ap` the AM/PM marker.
+
+### Calendars
+
+The page manages the calendars of [Evolution Data Server](installing.md) (EDS) over D-Bus
+(`org.gnome.evolution.dataserver.Sources5`), the store the [calendar panel](calendar.md#events)
+reads its events from. Without EDS a notice says it is not available, and nothing else works. The
+list follows the registry: calendars added, changed or removed by anything show up at once.
+
+Each calendar is a card with a swatch in its color, its name, its kind (**Local**, **Web**,
+CalDAV, **Contacts**, **Weather**, or the backend's own name) and a switch. The switch is the
+calendar's `Selected` key: with it off, the calendar's events stay out of the calendar panel. It is
+written back through the source's `Source.Writable` `Write` method, changing only that line of the
+source's key file; a calendar EDS does not let the shell write has the switch disabled. Calendars
+come in the order of their `Order` key, then by name.
+
+A calendar EDS allows removing has a **−** button, which asks for confirmation and then calls
+`Source.Removable` `Remove`. The built-in personal calendar and the birthdays calendar have no such
+button.
+
+**Add web calendar…** asks for a name and an address and creates a read-only calendar through
+`SourceManager` `CreateSources`. The address starts with `https://`, `http://`, `webcal://` (fetched
+over HTTP) or `webcals://` (over HTTPS). For Google Calendar, use the *secret address in iCal
+format* from the calendar's settings. Addresses with a username or password are refused. The new
+source is a `webcal` backend calendar under the `webcal-stub` parent, selected, with the first
+color of the palette that no calendar uses yet, refreshed every 30 minutes and kept for offline
+use. The address is stored split the way EDS stores it: host, port, `[Security]` method (`tls` for
+HTTPS), path and query.
 
 ### Users
 

@@ -1,6 +1,7 @@
 pub mod about;
 pub mod advanced;
 pub mod autostart;
+pub mod calendars;
 pub mod datetime;
 pub mod region;
 pub mod services;
@@ -31,6 +32,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Date & Time"),
         &tr("Clock format, date formats and the pomodoro timer"),
         context.subpage_opener("datetime"),
+    );
+    page.link_row(
+        &main_section,
+        "calendar_month",
+        &tr("Calendars"),
+        &tr("Which calendars the calendar panel shows, and web calendars to add"),
+        context.subpage_opener("calendars"),
     );
     let user_name_label = page.link_row(
         &main_section,

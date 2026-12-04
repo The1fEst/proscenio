@@ -113,7 +113,7 @@ of one short line in the editor, the field starts with it. The match is case-ins
 
 The calendar button after the tabs (tooltip **Add to calendar**) opens a dialog that puts the open
 note in the calendar as an event in [Evolution Data Server](installing.md) (EDS), so
-GNOME Calendar and synced calendars show it too.
+other EDS clients and synced calendars show it too.
 
 | Field | Value |
 |---|---|
@@ -129,8 +129,8 @@ the dialog and nothing is created. **Cancel**, Escape or a click outside closes 
 The event has the note's tab title as its summary, the first 500 characters of the note as its
 description, and a `URL` of `proscenio://note/<id>` with an `X-PROSCENIO-NOTE` property holding the
 same id. An all-day event ends on the next date; a timed one is in the system time zone. The
-[calendar](calendar.md#events) opens the note from the event's card. Changing or deleting the event
-is done in GNOME Calendar, and the note does not track its events.
+[calendar](calendar.md#events) opens the note from the event's card. The shell does not change or
+delete the event afterward, and the note does not track its events.
 
 ## Keys
 

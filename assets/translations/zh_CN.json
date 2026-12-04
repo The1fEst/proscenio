@@ -1603,7 +1603,7 @@
   "All day": "全天",
   "No title": "无标题",
   "Calendar events": "日历日程",
-  "Shows the events of Evolution Data Server, which GNOME Calendar uses, in the calendar panel": "在日历面板中显示 GNOME 日历所用的 Evolution Data Server 中的日程",
+  "Shows the events of Evolution Data Server in the calendar panel. The calendars are managed on the Calendars page": "在日历面板中显示 Evolution Data Server 的日程。日历在“日历”页面中管理",
   "Scrolling capture": "滚动截图",
   "Scroll region: copy (LMB) or annotate (RMB)": "滚动区域：复制（左键）或标注（右键）",
   "Scroll the content": "请滚动内容",
@@ -1724,5 +1724,17 @@
   "mayido sent a reply the shell does not understand": "mayido 返回了 shell 无法理解的响应",
   "there is nothing to manage here": "这里没有可管理的内容",
   "Refresh": "刷新",
-  "Open in the last used mode": "以上次使用的模式打开"
+  "Open in the last used mode": "以上次使用的模式打开",
+  "Calendars": "日历",
+  "Which calendars the calendar panel shows, and web calendars to add": "日历面板显示哪些日历，以及要添加的网络日历",
+  "Evolution Data Server is not available": "Evolution Data Server 不可用",
+  "This calendar no longer exists": "此日历已不存在",
+  "Local": "本地",
+  "Contacts": "联系人",
+  "Remove calendar": "移除日历",
+  "Remove “%1” and its events from this computer?": "要从此电脑移除“%1”及其日程吗？",
+  "Add a web calendar": "添加网络日历",
+  "In Google Calendar, use the secret address in iCal format from the calendar's settings": "在 Google 日历中，请使用日历设置里 iCal 格式的私密地址",
+  "Address (https:// or webcal://)": "地址（https:// 或 webcal://）",
+  "Add web calendar…": "添加网络日历…"
 }
