@@ -47,6 +47,12 @@ pub fn build(context: &Context) -> Rc<Page> {
     page.config_switch(&sliders_section, "check", &tr("Enable"), SLIDERS, false);
     let slider_switches: Vec<_> = [
         (
+            "wb_twilight",
+            "Gamma",
+            "/sidebar/quickSliders/showGamma",
+            true,
+        ),
+        (
             "brightness_6",
             "Brightness",
             "/sidebar/quickSliders/showBrightness",

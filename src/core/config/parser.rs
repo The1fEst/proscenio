@@ -370,6 +370,7 @@ impl Config {
             parallax_sidebar: flag(&parallax, "enableSidebar", true),
             workspace_zoom: number(&parallax, "workspaceZoom", 1.07),
             quick_sliders: flag(&quick_sliders, "enable", false),
+            should_show_gamma_slider: flag(&quick_sliders, "showGamma", true),
             slider_volume: flag(&quick_sliders, "showVolume", true),
             slider_mic: flag(&quick_sliders, "showMic", false),
             slider_brightness: flag(&quick_sliders, "showBrightness", true),
@@ -591,6 +592,24 @@ mod tests {
         assert!(toggles_of(&empty_list).is_empty());
         let own_list = json!({ "sidebar": { "quickToggles": { "android": { "toggles": [{ "type": "mic" }] } } } });
         assert_eq!(toggles_of(&own_list), [("mic".to_owned(), 1)]);
+    }
+
+    #[test]
+    fn quick_sliders_show_gamma_brightness_and_volume_unless_switched_off() {
+        let flags = |root: Value| {
+            let config = Config::parse(&root);
+            (
+                config.should_show_gamma_slider,
+                config.slider_brightness,
+                config.slider_volume,
+                config.slider_mic,
+            )
+        };
+        assert_eq!(flags(json!({})), (true, true, true, false));
+        let root = json!({ "sidebar": { "quickSliders": {
+            "showGamma": false, "showBrightness": false, "showVolume": false, "showMic": true
+        } } });
+        assert_eq!(flags(root), (false, false, false, true));
     }
 
     #[test]

@@ -237,6 +237,7 @@ pub struct Config {
     pub parallax_sidebar: bool,
     pub workspace_zoom: f64,
     pub quick_sliders: bool,
+    pub should_show_gamma_slider: bool,
     pub slider_volume: bool,
     pub slider_mic: bool,
     pub slider_brightness: bool,

@@ -19,6 +19,7 @@ use crate::core::scope::Scope;
 use crate::panels::notifications::list;
 use crate::platform::wayland::grab;
 use crate::services::Services;
+use crate::services::hardware::brightness::GAMMA_FLOOR;
 use crate::ui::theme::SharedTheme;
 use crate::ui::widgets::input::slider::Slider;
 use crate::ui::widgets::overlay::windowdialog::WindowDialog;
@@ -149,7 +150,10 @@ pub fn build(
     column.append(&system_row);
 
     if config.quick_sliders
-        && (config.slider_brightness || config.slider_volume || config.slider_mic)
+        && (config.should_show_gamma_slider
+            || config.slider_brightness
+            || config.slider_volume
+            || config.slider_mic)
     {
         column.append(&sliders(config, theme, services, &screen, scope));
     }
@@ -296,33 +300,40 @@ fn sliders(
     let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     group.add_css_class("sidebar-group");
 
+    let mut light_row = Vec::new();
+    if config.should_show_gamma_slider {
+        let light = services.light.clone();
+        let slider = Slider::new(theme, "wb_twilight", None, Vec::new());
+        let show = {
+            let light = light.clone();
+            move |slider: &Slider| {
+                let gamma = light.gamma.get();
+                slider.set((gamma - GAMMA_FLOOR) / (100.0 - GAMMA_FLOOR));
+                slider.set_tooltip(&format!("{} {gamma}%", tr("Gamma")));
+            }
+        };
+        show(&slider);
+        scope.keep(light.subscribe({
+            let slider = slider.clone();
+            move |_| show(&slider)
+        }));
+        slider.on_moved(move |value| {
+            light.set_gamma(value * (100.0 - GAMMA_FLOOR) + GAMMA_FLOOR);
+        });
+        light_row.push(slider.area.clone().upcast());
+    }
     if config.slider_brightness {
         let light = services.light.clone();
         let screen = screen.to_owned();
-        let slider = Slider::new(theme, "light_mode", Some(("wb_twilight", 0.3)), vec![0.3]);
-        let show: Rc<dyn Fn(&Slider)> = {
+        let slider = Slider::new(theme, "light_mode", None, Vec::new());
+        let show = {
             let light = light.clone();
             let screen = screen.clone();
-            Rc::new(move |slider| {
-                let (level, gamma) = (light.level(&screen), light.gamma.get());
-                if gamma == 100.0 {
-                    slider.set(0.3 + level * 0.7);
-                    slider.set_stops(Vec::new());
-                    slider.set_tooltip(&format!("{}%", (level * 100.0).round()));
-                    return;
-                }
-                slider.set(
-                    (gamma - crate::services::hardware::brightness::GAMMA_FLOOR)
-                        / (100.0 - crate::services::hardware::brightness::GAMMA_FLOOR)
-                        * 0.3,
-                );
-                slider.set_stops(if level == 0.0 {
-                    Vec::new()
-                } else {
-                    vec![0.3 + level * 0.7]
-                });
-                slider.set_tooltip(&format!("{} {gamma}%", tr("Gamma")));
-            })
+            move |slider: &Slider| {
+                let level = light.level(&screen);
+                slider.set(level);
+                slider.set_tooltip(&format!("{}%", (level * 100.0).round()));
+            }
         };
         show(&slider);
         scope.keep(light.subscribe({
@@ -332,26 +343,14 @@ fn sliders(
         }));
         let weak = Rc::downgrade(&slider);
         slider.on_moved(move |value| {
-            if value >= 0.3 {
-                light.set_level(&screen, (value - 0.3) / 0.7);
-                if light.gamma.get() != 100.0 {
-                    light.set_gamma(100.0);
-                }
-            } else {
-                if light.level(&screen) != 0.0 {
-                    light.set_level(&screen, 0.0);
-                }
-                light.set_gamma(
-                    value / 0.3 * (100.0 - crate::services::hardware::brightness::GAMMA_FLOOR)
-                        + crate::services::hardware::brightness::GAMMA_FLOOR,
-                );
-            }
+            light.set_level(&screen, value);
             if let Some(slider) = weak.upgrade() {
                 show(&slider);
             }
         });
-        group.append(&slider.area);
+        light_row.push(slider.area.clone().upcast());
     }
+    append_row(&group, light_row);
 
     if config.slider_brightness && services.light.has_keyboard_backlight() {
         let light = services.light.clone();
@@ -366,6 +365,7 @@ fn sliders(
         group.append(&slider.area);
     }
 
+    let mut audio_row = Vec::new();
     if let Some(audio) = &services.audio {
         if config.slider_volume {
             let slider = Slider::new(theme, "volume_up", None, Vec::new());
@@ -379,7 +379,7 @@ fn sliders(
                 let audio = audio.clone();
                 move |value| audio.set_sink_volume(value)
             });
-            group.append(&slider.area);
+            audio_row.push(slider.area.clone().upcast());
         }
         if config.slider_mic {
             let slider = Slider::new(theme, "mic", None, Vec::new());
@@ -393,9 +393,22 @@ fn sliders(
                 let audio = audio.clone();
                 move |value| audio.set_source_volume(value)
             });
-            group.append(&slider.area);
+            audio_row.push(slider.area.clone().upcast());
         }
     }
+    append_row(&group, audio_row);
 
     group.upcast()
+}
+
+fn append_row(group: &gtk4::Box, sliders: Vec<gtk4::Widget>) {
+    if sliders.is_empty() {
+        return;
+    }
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, PADDING);
+    row.set_homogeneous(true);
+    for slider in &sliders {
+        row.append(slider);
+    }
+    group.append(&row);
 }

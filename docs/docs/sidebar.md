@@ -75,12 +75,15 @@ On the right, four buttons:
 
 ## Quick sliders
 
-A group of up to four sliders under the system row. It is off by default and appears only when it
-is enabled and at least one slider is picked:
+A group of sliders under the system row, in two rows of two: gamma and brightness, then volume and
+microphone. Each slider is its own switch. A row with one slider on gives it the whole width, and a
+row with both off is absent. The group is off by default and appears only when it is enabled and at
+least one slider is picked:
 
 ```toml
 [sidebar.quickSliders]
 enable = true          # default false
+showGamma = true       # default true
 showBrightness = true  # default true
 showVolume = true      # default true
 showMic = false        # default false
@@ -92,14 +95,14 @@ see [Appearance settings](settings-appearance.md).
 While a slider's handle is held, a tooltip over it shows the value. A value changed elsewhere, by a
 key or another panel, moves the slider too.
 
-### Brightness
+### Gamma and brightness
 
-One slider drives two controls of the monitor the sidebar is on:
+Two independent sliders side by side, for the monitor the sidebar is on:
 
-| Part of the slider | Controls |
-|---|---|
-| Upper 70 % | the backlight, 0 to 100 %: `ddcutil` (DDC/CI) for an external monitor, the backlight device in `/sys/class/backlight` for any other screen |
-| Lower 30 % | the gamma, 25 to 100 %, through the screen's color matrix (see [Night light](settings-displays.md#night-light)) |
+| Slider | Icon | Controls |
+|---|---|---|
+| Gamma | `wb_twilight` | the gamma, 25 to 100 %, through the screen's color matrix (see [Night light](settings-displays.md#night-light)) |
+| Brightness | `light_mode` | the backlight, 0 to 100 %: `ddcutil` (DDC/CI) for an external monitor, the backlight device in `/sys/class/backlight` for any other screen |
 
 Of several backlight devices, the shell takes the first by type, `firmware`, then `platform`, then
 `raw`, and then by name. It reads `actual_brightness`, or `brightness` where that is missing, and
@@ -107,21 +110,18 @@ writes through logind's `SetBrightness` on its own session, so it needs no root.
 the shell, by brightness keys the firmware handles or by another program, reaches the slider and the
 [on-screen display](osd.md) through the device's udev change event.
 
-Dragging into the lower part turns the backlight down to zero and dims further with gamma; dragging
-back up sets gamma to 100 % again. A `wb_twilight` icon marks the split. The tooltip shows the
-backlight percentage, or `Gamma` and its percentage in the lower part. When gamma is below 100 %
-while the backlight is above zero, as the night light dialog's two sliders can leave it, the handle
-shows the gamma and a dot on the track marks the backlight level.
+The tooltip shows `Gamma` and its percentage on the gamma slider and the backlight percentage on the
+brightness slider.
 
 ### Keyboard brightness
 
-On a machine with a keyboard backlight, a second slider with the `backlight_high` icon follows the
-brightness slider and shows with it under `showBrightness`. It sets the LED in `/sys/class/leds`
-whose name ends in `:kbd_backlight`, the first by name, from off to its `max_brightness`, through
-logind's `SetBrightness` as well. The LED sends no udev event when its level changes, so the shell
-reads `brightness` again on every tick of the background loop, every `resources.updateInterval`
-milliseconds (3000 by default), and a change made outside the shell reaches the slider and the
-[on-screen display](osd.md) on the next tick.
+On a machine with a keyboard backlight, a slider with the `backlight_high` icon takes a full-width
+row of its own under the gamma and brightness row and shows with the brightness slider under
+`showBrightness`. It sets the LED in `/sys/class/leds` whose name ends in `:kbd_backlight`, the
+first by name, from off to its `max_brightness`, through logind's `SetBrightness` as well. The LED
+sends no udev event when its level changes, so the shell reads `brightness` again on every tick of
+the background loop, every `resources.updateInterval` milliseconds (3000 by default), and a change
+made outside the shell reaches the slider and the [on-screen display](osd.md) on the next tick.
 
 ### Volume and microphone
 
