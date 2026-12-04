@@ -16,7 +16,7 @@ use crate::core::gsettings;
 use crate::core::i18n::{tr, trf};
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::process;
-use crate::platform::dbus::notify::{self, Notification, Urgency};
+use crate::platform::dbus::notify::{self, Notification};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::hyprpm::{self, HYPRPM, PluginAction, RebuildOutcome, SYSTEM_TOOLS};
 use crate::services::session::states::States;
@@ -312,45 +312,18 @@ impl FractionTracker {
 }
 
 struct Progress {
-    summary: String,
-    id: Cell<u32>,
     line: RefCell<String>,
     is_update_queued: Cell<bool>,
     has_ended: Cell<bool>,
 }
 
 impl Progress {
-    fn new(summary: String) -> Self {
+    fn new() -> Self {
         Progress {
-            summary,
-            id: Cell::new(0),
             line: RefCell::default(),
             is_update_queued: Cell::new(false),
             has_ended: Cell::new(false),
         }
-    }
-
-    fn show(self: &Rc<Self>) {
-        let body = glib::markup_escape_text(&self.line.borrow());
-        let progress = self.clone();
-        notify::send_then(
-            &Notification {
-                app: APP,
-                summary: &self.summary,
-                body: &body,
-                icon: ICON,
-                urgency: Urgency::Low,
-                replaces_id: self.id.get(),
-                ..Default::default()
-            },
-            move |id| {
-                if progress.has_ended.get() {
-                    notify::close(id);
-                } else {
-                    progress.id.set(id);
-                }
-            },
-        );
     }
 
     fn push_line(self: &Rc<Self>, line: &str) {
@@ -369,17 +342,11 @@ impl Progress {
                 return;
             }
             set_status(Status::Busy(progress.line.borrow().clone()));
-            if progress.id.get() != 0 {
-                progress.show();
-            }
         });
     }
 
     fn end(&self) {
         self.has_ended.set(true);
-        if self.id.get() != 0 {
-            notify::close(self.id.get());
-        }
     }
 }
 
@@ -441,7 +408,7 @@ fn start_session(
         has_failed: Cell::new(false),
         socket: RefCell::default(),
         token: RefCell::default(),
-        progress: Rc::new(Progress::new(job.progress_summary())),
+        progress: Rc::new(Progress::new()),
         job,
         tracker: RefCell::new(FractionTracker::new(commands.len())),
         commands: RefCell::new(commands),
@@ -469,9 +436,6 @@ fn start_session(
                                 "{ERROR_PREFIX}{HELPER} speaks protocol {version}, the shell {VERSION}"
                             ));
                             close_input(&session.input);
-                        }
-                        if session.input.borrow().is_some() {
-                            session.progress.show();
                         }
                     }
                     Ok(Event::Line(line)) => {
@@ -611,14 +575,6 @@ async fn finish(job: &PluginJob, reason: &str, has_session: bool, has_failed: bo
     })
     .await;
     let summary = job.success_summary();
-    notify::send(&Notification {
-        app: APP,
-        summary: &summary,
-        body: &body,
-        icon: ICON,
-        urgency: Urgency::Low,
-        ..Default::default()
-    });
     FRACTION.set(1.0);
     set_status(Status::Success(if body.is_empty() {
         summary

@@ -246,7 +246,7 @@ session ends, the shell checks the result and loads the plugin as after a
 Both buttons are disabled while a session or a rebuild check runs, and only one runs at a time.
 Under the plugin's name, the card shows **Installing the Hyprland plugin** or **Rebuilding the
 Hyprland plugin** until the session starts, then each `hyprpm` command as it starts and its last output line,
-at most twice a second, and at the end the outcome: the summary of the notification that follows,
+at most twice a second, and at the end the outcome: the success summary,
 the login message, or the failure's reason in the error color. A wavy progress bar under the card
 fills while a session or a rebuild runs: with each finished `hyprpm` command and, inside `hyprpm update`,
 with the stages it prints (headers, clone, build, install, load state); it is full when the session succeeds. The card shows the automatic rebuild
@@ -278,14 +278,12 @@ The check needs neither a password nor the network. A rebuild runs `hyprpm updat
 [root session](#the-root-session), as the **Update** button does. A check asked for while a session
 runs follows it.
 
-Once the password is accepted, a notification shows each `hyprpm` command as it starts and the last
-line of its output or the session's, at most twice a second, titled **Installing the Hyprland plugin** for **Install** and
-**Rebuilding the Hyprland plugin** for **Update** and a rebuild. When the session ends:
+When the session ends:
 
 | Result | What follows |
 |---|---|
-| The session ran all of its commands, the last one did not exit with an error, `proscenio_hyprland` is enabled, `state.toml` has the installed `abiHash`, the same Hyprland runs | `hyprpm reload`, `hyprctl dismissnotify`, and **Hyprland plugin installed** or **Hyprland plugin rebuilt** |
-| The session started, `proscenio_hyprland` is enabled, `state.toml` has the installed `abiHash`, an older Hyprland runs, whatever the commands' exit codes | `hyprctl dismissnotify`, and **Hyprland plugin installed** or **Hyprland plugin rebuilt** with **Hyprland was updated. The plugin comes back after you log in again.** |
+| The session ran all of its commands, the last one did not exit with an error, `proscenio_hyprland` is enabled, `state.toml` has the installed `abiHash`, the same Hyprland runs | `hyprpm reload`, `hyprctl dismissnotify`, and the card shows **Hyprland plugin installed** or **Hyprland plugin rebuilt** |
+| The session started, `proscenio_hyprland` is enabled, `state.toml` has the installed `abiHash`, an older Hyprland runs, whatever the commands' exit codes | `hyprctl dismissnotify`, and the card shows **Hyprland was updated. The plugin comes back after you log in again.** |
 | Anything else | **Could not install the Hyprland plugin** or **Could not rebuild the Hyprland plugin**, with **Try again from Settings → System → Updates.** below the reason: the session's last error, **The authentication was canceled or failed.** when the session never started, **A rebuild needs pkexec, … and XDG_RUNTIME_DIR set to …** when it could not start, or else the last output line |
 
 `hyprpm update` builds against the installed Hyprland, `Hyprland --version-json`, while the session
