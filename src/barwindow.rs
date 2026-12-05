@@ -8,8 +8,7 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use crate::connector;
 use crate::core::config::Config;
 use crate::core::scope::Scope;
-use crate::panels::overview;
-use crate::panels::{bar, calendar, leftsidebar, mediacontrols, mixer, settings, sidebar};
+use crate::panels::bar;
 use crate::services::Services;
 use crate::ui::theme;
 use crate::ui::{anim, reserve, widgets};
@@ -23,13 +22,7 @@ pub fn open_bar(
     config: &Rc<Config>,
     theme: &theme::SharedTheme,
     services: &Services,
-    sidebar: &Rc<sidebar::Sidebar>,
-    left_sidebar: &Rc<leftsidebar::LeftSidebar>,
-    calendar: &Rc<calendar::Calendar>,
-    media: &Rc<mediacontrols::MediaControls>,
-    volume_mixer: &Option<Rc<mixer::VolumeMixer>>,
-    overview: &Rc<overview::Overview>,
-    settings: &Rc<settings::Settings>,
+    panels: &bar::Panels<'_>,
     monitor: &gdk::Monitor,
     scope: &Scope,
 ) -> gtk4::ApplicationWindow {
@@ -38,35 +31,9 @@ pub fn open_bar(
         width: monitor.geometry().width(),
     };
     let body = if config.vertical {
-        bar::vertical::build(
-            config,
-            theme,
-            services,
-            sidebar,
-            left_sidebar,
-            calendar,
-            media,
-            volume_mixer,
-            overview,
-            settings,
-            screen,
-            scope,
-        )
+        bar::vertical::build(config, theme, services, panels, screen, scope)
     } else {
-        bar::build(
-            config,
-            theme,
-            services,
-            sidebar,
-            left_sidebar,
-            calendar,
-            media,
-            volume_mixer,
-            overview,
-            settings,
-            screen,
-            scope,
-        )
+        bar::build(config, theme, services, panels, screen, scope)
     };
     let content = widgets::display::text::Shift::new(&body);
     let edge_alignment = if config.bottom {

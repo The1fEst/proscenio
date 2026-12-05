@@ -17,7 +17,7 @@ use crate::ui::widgets::input::ripple::RippleButton;
 use crate::ui::widgets::overlay::popup;
 
 use super::{
-    Group, Screen, VERTICAL_INDICATOR_SPACING, battery, bluetooth, build_bar_theme, clock,
+    Group, Panels, Screen, VERTICAL_INDICATOR_SPACING, battery, bluetooth, build_bar_theme, clock,
     horizontal_separator, indicator_look, is_over_button, keyboard, media, mixer, mute, network,
     privacy, resources, scroll_volume, tray, updates, watch_moved_away, workspaces,
 };
@@ -29,18 +29,11 @@ const WORKSPACES_GROUP_PADDING: i32 = 6;
 const INDICATORS_HORIZONTAL_PADDING: i32 = 6;
 const INDICATORS_VERTICAL_PADDING: i32 = 4;
 
-#[allow(clippy::too_many_arguments)]
 pub fn build(
     config: &Rc<Config>,
     theme: &SharedTheme,
     services: &Services,
-    sidebar: &Rc<crate::panels::sidebar::Sidebar>,
-    left_sidebar: &Rc<crate::panels::leftsidebar::LeftSidebar>,
-    calendar: &Rc<crate::panels::calendar::Calendar>,
-    media: &Rc<MediaControls>,
-    volume_mixer: &Option<Rc<VolumeMixer>>,
-    overview: &Rc<crate::panels::overview::Overview>,
-    settings: &Rc<crate::panels::settings::Settings>,
+    panels: &Panels<'_>,
     screen: Screen<'_>,
     scope: &Scope,
 ) -> gtk4::Widget {
@@ -55,6 +48,15 @@ pub fn build(
         }
     }
 
+    let Panels {
+        sidebar,
+        left_sidebar,
+        calendar,
+        media,
+        volume_mixer,
+        overview,
+        settings,
+    } = *panels;
     let bar_theme = build_bar_theme(config, theme, scope);
     let sections = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     sections.append(&top_section(&bar_theme, services, left_sidebar, scope));

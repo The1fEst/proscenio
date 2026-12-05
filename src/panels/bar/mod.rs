@@ -49,17 +49,21 @@ pub struct Screen<'a> {
     pub width: i32,
 }
 
+pub struct Panels<'a> {
+    pub sidebar: &'a Rc<crate::panels::sidebar::Sidebar>,
+    pub left_sidebar: &'a Rc<crate::panels::leftsidebar::LeftSidebar>,
+    pub calendar: &'a Rc<crate::panels::calendar::Calendar>,
+    pub media: &'a Rc<crate::panels::mediacontrols::MediaControls>,
+    pub volume_mixer: &'a Option<Rc<crate::panels::mixer::VolumeMixer>>,
+    pub overview: &'a Rc<crate::panels::overview::Overview>,
+    pub settings: &'a Rc<crate::panels::settings::Settings>,
+}
+
 pub fn build(
     config: &Rc<Config>,
     theme: &SharedTheme,
     services: &Services,
-    sidebar: &Rc<crate::panels::sidebar::Sidebar>,
-    left_sidebar: &Rc<crate::panels::leftsidebar::LeftSidebar>,
-    calendar: &Rc<crate::panels::calendar::Calendar>,
-    media: &Rc<crate::panels::mediacontrols::MediaControls>,
-    volume_mixer: &Option<Rc<crate::panels::mixer::VolumeMixer>>,
-    overview: &Rc<crate::panels::overview::Overview>,
-    settings: &Rc<crate::panels::settings::Settings>,
+    panels: &Panels<'_>,
     screen: Screen<'_>,
     scope: &Scope,
 ) -> gtk4::Widget {
@@ -70,22 +74,24 @@ pub fn build(
     let bar_theme = build_bar_theme(config, theme, scope);
 
     let strip = Strip::new(
-        &left_section(config, services, theme, &bar_theme, left_sidebar, scope),
-        &middle_section(
+        &left_section(
+            config,
+            services,
+            theme,
+            &bar_theme,
+            panels.left_sidebar,
+            scope,
+        ),
+        &middle_section(config, theme, &bar_theme, services, panels, &screen, scope),
+        &right_section(
             config,
             theme,
             &bar_theme,
             services,
-            sidebar,
-            calendar,
-            media,
-            volume_mixer,
-            overview,
+            panels.sidebar,
+            panels.settings,
             &screen,
             scope,
-        ),
-        &right_section(
-            config, theme, &bar_theme, services, sidebar, settings, &screen, scope,
         ),
     );
     let background = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
@@ -271,14 +277,18 @@ fn middle_section(
     theme: &SharedTheme,
     bar_theme: &SharedTheme,
     services: &Services,
-    sidebar: &Rc<crate::panels::sidebar::Sidebar>,
-    calendar: &Rc<crate::panels::calendar::Calendar>,
-    media: &Rc<crate::panels::mediacontrols::MediaControls>,
-    volume_mixer: &Option<Rc<crate::panels::mixer::VolumeMixer>>,
-    overview: &Rc<crate::panels::overview::Overview>,
+    panels: &Panels<'_>,
     screen: &Screen<'_>,
     scope: &Scope,
 ) -> gtk4::Widget {
+    let Panels {
+        sidebar,
+        calendar,
+        media,
+        volume_mixer,
+        overview,
+        ..
+    } = *panels;
     let shortening_level = config.shortening_level(screen.width);
     let side_width = config.center_side_width(screen.width);
 

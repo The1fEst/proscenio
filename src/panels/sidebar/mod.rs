@@ -99,6 +99,7 @@ impl Sidebar {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build(
     app: &gtk4::Application,
     config: &Rc<Config>,

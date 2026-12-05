@@ -49,8 +49,7 @@ impl Tooltip {
                 draw(
                     area,
                     cr,
-                    width,
-                    height,
+                    (width, height),
                     &text.borrow(),
                     &theme,
                     reveal_progress.get(),
@@ -232,8 +231,7 @@ fn measure(widget: &impl IsA<gtk4::Widget>, value: &str) -> (i32, i32) {
 fn draw(
     area: &gtk4::DrawingArea,
     cr: &cairo::Context,
-    width: i32,
-    height: i32,
+    size: (i32, i32),
     value: &str,
     theme: &SharedTheme,
     reveal_progress: f64,
@@ -243,7 +241,7 @@ fn draw(
         return;
     }
     let theme = theme.borrow();
-    let (width, height) = (width as f64, height as f64);
+    let (width, height) = (size.0 as f64, size.1 as f64);
     let (full_width, full_height) = exact.unwrap_or((width, height));
     let (bubble_width, bubble_height) =
         (full_width * reveal_progress, full_height * reveal_progress);
