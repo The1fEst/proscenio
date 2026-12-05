@@ -81,9 +81,12 @@ read this snapshot.
 A window that switches from tiled to floating keeps the size it had when it mapped, which can be the
 whole tiled area. The shell compares that size with the work area of the window's monitor: the
 monitor's pixel size divided by its scale, minus the area reserved by layer surfaces such as the
-bar. An axis larger than 85 % of the work area becomes 70 % of it, rounded down. When either axis
-changed, the window is resized and centered. A window that already fits is left alone, so a size
-given to a floating window earlier stays.
+bar. An axis larger than 85 % of the work area becomes 70 % of it, rounded down. The window
+is also checked for position: its rectangle, grown upward by the height of the
+[title bar](title-bars.md) when the Hyprland plugin is loaded (`plugin:proscenio_hyprland:bars:height`), has to
+lie inside the work area. When either axis changed or the window sticks out of the work area, it is
+resized and centered. A window that fits in both size and position is left alone, so a geometry given to a
+floating window earlier stays.
 
 ## Wayland protocols
 
