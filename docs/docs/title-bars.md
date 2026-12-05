@@ -11,6 +11,8 @@ bar in the Material 3 palette with the window's title and three buttons. It also
 [fullscreen toggle](#fullscreen-toggle). It lives in `plugin/` and is built and loaded by `hyprpm`,
 apart from the shell.
 
+![A title bar with the pointer on its close button](/img/screenshots/title-bars.webp)
+
 ## Which windows get a bar
 
 A window gets a bar when bars are enabled, it is placed where bars are shown, has its `decorate` rule

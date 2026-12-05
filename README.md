@@ -15,6 +15,7 @@ for Hyprland itself. Its colors come from the wallpaper.
 | ![The cheatsheet](docs/static/img/screenshots/cheatsheet.webp) | ![The welcome window](docs/static/img/screenshots/welcome.webp) |
 | ![The session screen](docs/static/img/screenshots/session.webp) | ![The lock screen](docs/static/img/screenshots/lock.webp) |
 | ![The desktop in light mode with the sidebar open](docs/static/img/screenshots/sidebar-light.webp) | ![The desktop in light mode](docs/static/img/screenshots/desktop-light.webp) |
+| ![Floating windows with title bars, in dark mode](docs/static/img/screenshots/floating-dark.webp) | ![Floating windows with title bars, in light mode](docs/static/img/screenshots/floating-light.webp) |
 
 ## Install
 
