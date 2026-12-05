@@ -15,6 +15,13 @@ use crate::ui::widgets::layout::column::Column;
 use crate::ui::widgets::layout::group::{GroupButton, Look as ButtonLook};
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
+type GlyphWidgets = (
+    Option<gtk4::Label>,
+    Option<gtk4::DrawingArea>,
+    Option<Rc<dyn Fn(f64)>>,
+    gtk4::Widget,
+);
+
 pub const CELL_HEIGHT: f64 = 56.0;
 const PADDING: f64 = 6.0;
 const ICON_SPAN: f64 = CELL_HEIGHT - PADDING * 2.0;
@@ -113,12 +120,7 @@ impl QuickToggle {
         button.jump_radius();
 
         let icon_size = if is_expanded { 22.0 } else { 24.0 };
-        let (symbol, custom, fill, glyph_widget): (
-            Option<gtk4::Label>,
-            Option<gtk4::DrawingArea>,
-            Option<Rc<dyn Fn(f64)>>,
-            gtk4::Widget,
-        ) = match glyph {
+        let (symbol, custom, fill, glyph_widget): GlyphWidgets = match glyph {
             Glyph::Symbol => {
                 let label = text::symbol("", icon_size);
                 let fill = text::fill_motion(&label, icon_size, 0.0);

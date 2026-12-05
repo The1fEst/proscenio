@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
-use super::{Commit, Spin, State};
+use super::{Commit, CurrentReader, Spin, State};
 use crate::core::i18n::tr;
 use crate::panels::settings::content::Page;
-use crate::services::hardware::displays::{Displays, format_number};
+use crate::services::hardware::displays::format_number;
 use crate::ui::widgets::input::controls::ComboBox;
 use crate::ui::widgets::input::spinbox::SpinBox;
 
@@ -140,7 +140,7 @@ pub(super) fn option_spin(
     range: (i64, i64),
     step: i64,
     decimals: u32,
-    read_current: Box<dyn Fn(&Displays, &str) -> i64>,
+    read_current: CurrentReader,
     commit: Commit,
 ) -> (gtk4::Box, Spin) {
     let spin = SpinBox::new(&page.theme, range.0, range.1, step, decimals);

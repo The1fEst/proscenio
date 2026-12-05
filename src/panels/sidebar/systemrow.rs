@@ -15,6 +15,8 @@ use crate::ui::widgets::layout::group::{ButtonGroup, GroupButton};
 use crate::ui::widgets::layout::row::Row;
 use crate::ui::widgets::{display::customicon, display::text, overlay::tooltip};
 
+type QuickToggleParts = (GroupButton, Rc<tooltip::Tooltip>, Rc<dyn Fn(bool)>);
+
 const ICON: i32 = 25;
 const BUTTON: f64 = 40.0;
 const SYMBOL: f64 = 22.0;
@@ -107,11 +109,7 @@ pub fn build(
     (row.upcast(), stop_editing)
 }
 
-fn quick_toggle(
-    theme: &SharedTheme,
-    icon: &str,
-    tip: &str,
-) -> (GroupButton, Rc<tooltip::Tooltip>, Rc<dyn Fn(bool)>) {
+fn quick_toggle(theme: &SharedTheme, icon: &str, tip: &str) -> QuickToggleParts {
     let button = GroupButton::new(theme, BUTTON, BUTTON);
     button.set_clicked_width(BUTTON + 20.0);
     button.set_radii(BUTTON / 2.0, rounding::SMALL as f64);

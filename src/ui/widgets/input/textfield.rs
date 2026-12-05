@@ -28,6 +28,8 @@ const DISABLED_FADE: f32 = 0.62;
 const OUTLINED_LABEL_RAISE: f64 = 1.0;
 
 type Draw = Box<dyn Fn(&gtk4::Snapshot, f32, f32)>;
+type FinishedCallback = Rc<dyn Fn(String)>;
+
 type TextHeight = Box<dyn Fn(i32) -> i32>;
 
 mod imp {
@@ -191,7 +193,7 @@ pub struct TextField {
     is_hovered: Cell<bool>,
     float: Cell<Tween>,
     is_ticking: Cell<bool>,
-    on_finished: RefCell<Option<Rc<dyn Fn(String)>>>,
+    on_finished: RefCell<Option<FinishedCallback>>,
     on_accepted: RefCell<Option<Rc<dyn Fn()>>>,
     on_changed: RefCell<Option<Rc<dyn Fn()>>>,
     current: RefCell<Option<Box<dyn Fn() -> String>>>,

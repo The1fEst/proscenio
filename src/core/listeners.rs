@@ -1,7 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-type List<A> = RefCell<Vec<(u64, Rc<dyn Fn(&A)>)>>;
+type Listener<A> = Rc<dyn Fn(&A)>;
+type List<A> = RefCell<Vec<(u64, Listener<A>)>>;
 
 pub struct Listeners<A: 'static = ()> {
     list: Rc<List<A>>,
@@ -62,7 +63,7 @@ impl<A: 'static> Listeners<A> {
     }
 
     pub fn notify_with(&self, value: &A) {
-        let listeners: Vec<Rc<dyn Fn(&A)>> = self
+        let listeners: Vec<Listener<A>> = self
             .list
             .borrow()
             .iter()

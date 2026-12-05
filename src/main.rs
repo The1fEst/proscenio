@@ -43,6 +43,13 @@ use crate::ui::{unload, widgets};
 
 const APP_ID: &str = "dev.fEst.Proscenio";
 
+type Action<T> = (&'static str, fn(&T));
+type IpcAction<T> = (&'static str, &'static str, fn(&T));
+type ShortcutAction<T> = (&'static str, &'static str, fn(&T));
+type TrackAction = (&'static str, fn(&mpris::Mpris, &mpris::Track));
+type OskAction = (&'static str, &'static str, &'static str, fn(&osk::Osk));
+type SurfaceHandler = Box<dyn Fn(&Surfaces)>;
+
 fn main() -> glib::ExitCode {
     unload::single_arena();
     let arguments: Vec<String> = std::env::args().collect();
@@ -181,7 +188,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     let should_reopen_welcome = std::env::var_os(core::process::OPEN_WELCOME).is_some();
     unsafe { std::env::remove_var(core::process::OPEN_WELCOME) };
     let welcome_window = welcome::Welcome::new(app, &theme, &services);
-    let welcome_actions: [(&str, fn(&Rc<welcome::Welcome>)); 3] = [
+    let welcome_actions: [Action<Rc<welcome::Welcome>>; 3] = [
         ("open", |welcome| welcome.open()),
         ("close", |welcome| welcome.close()),
         ("toggle", |welcome| welcome.toggle()),
@@ -260,7 +267,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         move || slideshow::advance(&wallpapers)
     });
     let keyboard = osk::Osk::new(app, &theme, &services.states, &services.xkb);
-    let keyboard_actions: [(&str, &str, &str, fn(&osk::Osk)); 3] = [
+    let keyboard_actions: [OskAction; 3] = [
         (
             "toggle",
             "oskToggle",
@@ -353,7 +360,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     actions::add("osdVolumeHide", "Hides volume OSD on press", move || {
         osd.hide()
     });
-    let region_actions: [(&str, &str, fn(&Rc<regionselector::RegionSelector>)); 4] = [
+    let region_actions: [ShortcutAction<Rc<regionselector::RegionSelector>>; 4] = [
         (
             "regionScreenshot",
             "Takes a screenshot of the selected region",
@@ -482,7 +489,7 @@ fn register_ipc(
     region: &Rc<regionselector::RegionSelector>,
 ) {
     let run_on_focused = focused_runner(surfaces);
-    let panel_actions: [(&'static str, &'static str, fn(&Surfaces)); 28] = [
+    let panel_actions: [IpcAction<Surfaces>; 28] = [
         ("sidebarRight", "toggle", |screen_surfaces| {
             screen_surfaces.sidebar.toggle()
         }),
@@ -579,7 +586,7 @@ fn register_ipc(
         ipc.add(target, name, move || run_on_focused(&act));
     }
 
-    let bar_actions: [(&'static str, fn(&states::States)); 3] = [
+    let bar_actions: [Action<states::States>; 3] = [
         ("toggle", |states| {
             states.set_bar_open(!states.is_bar_open.get())
         }),
@@ -591,7 +598,7 @@ fn register_ipc(
         ipc.add("bar", name, move || act(&states));
     }
 
-    let osd_actions: [(&'static str, fn(&Rc<osd::Osd>)); 3] = [
+    let osd_actions: [Action<Rc<osd::Osd>>; 3] = [
         ("trigger", |osd| osd.trigger()),
         ("hide", |osd| osd.hide()),
         ("toggle", |osd| osd.toggle()),
@@ -601,7 +608,7 @@ fn register_ipc(
         ipc.add("osdVolume", name, move || act(&osd));
     }
 
-    let region_actions: [(&'static str, fn(&Rc<regionselector::RegionSelector>)); 4] = [
+    let region_actions: [Action<Rc<regionselector::RegionSelector>>; 4] = [
         ("screenshot", |region| region.screenshot()),
         ("record", |region| region.record()),
         ("recordWithSound", |region| region.record_with_sound()),
@@ -612,7 +619,7 @@ fn register_ipc(
         ipc.add("region", name, move || act(&region));
     }
 
-    let player_actions: [(&'static str, fn(&mpris::Mpris, &mpris::Track)); 3] = [
+    let player_actions: [TrackAction; 3] = [
         ("playPause", |mpris, track| mpris.toggle_playing(track)),
         ("previous", |mpris, track| mpris.previous(track)),
         ("next", |mpris, track| mpris.skip_or_end(track)),
@@ -677,7 +684,7 @@ fn register_ipc(
 fn bind(surfaces: &Rc<RefCell<Vec<Surfaces>>>) {
     let run_on_focused = focused_runner(surfaces);
 
-    let shortcut_actions: [(&str, &str, Box<dyn Fn(&Surfaces)>); 22] = [
+    let shortcut_actions: [(&str, &str, SurfaceHandler); 22] = [
         (
             "searchToggle",
             "Toggles search on press",
@@ -809,7 +816,7 @@ fn bind(surfaces: &Rc<RefCell<Vec<Surfaces>>>) {
 }
 
 fn bind_states(states: &states::States) {
-    let bar_shortcut_actions: [(&str, &str, fn(&states::States)); 3] = [
+    let bar_shortcut_actions: [ShortcutAction<states::States>; 3] = [
         ("barToggle", "Toggles bar on press", |states| {
             states.set_bar_open(!states.is_bar_open.get())
         }),

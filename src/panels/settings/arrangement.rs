@@ -9,6 +9,9 @@ use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
 
+type MovedCallback = Box<dyn Fn(&str, i64, i64)>;
+type PickedCallback = Box<dyn Fn(&str)>;
+
 const HEIGHT: i32 = 240;
 const FILL_RATIO: f64 = 0.9;
 const SNAP_DISTANCE: f64 = 10.0;
@@ -34,8 +37,8 @@ pub struct Arrangement {
     monitors: RefCell<Vec<Monitor>>,
     selected_name: RefCell<String>,
     drag: RefCell<Option<Drag>>,
-    on_moved: RefCell<Option<Box<dyn Fn(&str, i64, i64)>>>,
-    on_picked: RefCell<Option<Box<dyn Fn(&str)>>>,
+    on_moved: RefCell<Option<MovedCallback>>,
+    on_picked: RefCell<Option<PickedCallback>>,
     is_hovering: Cell<bool>,
 }
 

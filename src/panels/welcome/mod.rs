@@ -35,6 +35,8 @@ use crate::ui::widgets::layout::flow::Flow;
 use crate::ui::widgets::layout::group::ButtonGroup;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
+type NamedSelection = (Vec<String>, Rc<Selection>);
+
 const TITLE: &str = "proscenio Welcome";
 const WIDTH: i32 = 900;
 const HEIGHT: i32 = 650;
@@ -408,7 +410,7 @@ fn displays(page: &Rc<Page>, services: &Rc<Services>) {
     let rate_section = page.subsection(&row, &tr("Refresh rate"), "");
     let rate_combo = page.combo(&rate_section, "refresh");
 
-    let selection: Rc<RefCell<Option<(Vec<String>, Rc<Selection>)>>> = Rc::default();
+    let selection: Rc<RefCell<Option<NamedSelection>>> = Rc::default();
     let refresh: Rc<dyn Fn()> = Rc::new({
         let (state, arrangement, choices_box, resolution_combo, rate_combo, selection, theme) = (
             Rc::downgrade(&state),

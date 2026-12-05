@@ -14,6 +14,8 @@ use crate::ui::widgets::display::text;
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::group::pointer_cursor;
 
+type ChangedCallback = Rc<dyn Fn(i64)>;
+
 const HEIGHT: i32 = 35;
 const VALUE_WIDTH: i32 = 40;
 const VALUE_DROP: i32 = 2;
@@ -41,7 +43,7 @@ pub struct SpinBox {
     to: i64,
     step: i64,
     decimals: u32,
-    on_changed: RefCell<Option<Rc<dyn Fn(i64)>>>,
+    on_changed: RefCell<Option<ChangedCallback>>,
     down: Rc<Indicator>,
     up: Rc<Indicator>,
 }

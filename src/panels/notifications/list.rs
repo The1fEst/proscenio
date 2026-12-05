@@ -20,6 +20,8 @@ use crate::ui::widgets::layout::row::Row;
 use crate::ui::widgets::overlay::slide::{DragList, Slide};
 use crate::ui::widgets::{coalesce, display::text};
 
+type StatusUpdater = Rc<dyn Fn(Option<&str>)>;
+
 const MINIMUM: i32 = 170;
 const GAP: i32 = 5;
 const STATUS_HEIGHT: f64 = 36.0;
@@ -275,7 +277,7 @@ fn status_button(
     theme: &SharedTheme,
     icon: Option<&str>,
     has_text: bool,
-) -> (GroupButton, Rc<dyn Fn(Option<&str>)>) {
+) -> (GroupButton, StatusUpdater) {
     let button = GroupButton::new(theme, 0.0, STATUS_HEIGHT);
     button.set_look(ButtonLook {
         background: |theme| theme.colors.col_layer2,
@@ -302,7 +304,7 @@ fn status_button(
     let content_box = Centered::integral(&content);
     button.set_content(&content_box);
 
-    let update: Rc<dyn Fn(Option<&str>)> = {
+    let update: StatusUpdater = {
         let button = button.clone();
         Rc::new(move |value: Option<&str>| {
             let token = if button.is_toggled() {

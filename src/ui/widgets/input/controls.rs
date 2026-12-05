@@ -11,6 +11,8 @@ use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 
+type ActivatedCallback = Rc<dyn Fn(usize)>;
+
 const SCALE: f64 = 0.75;
 const SWITCH_WIDTH: f64 = 52.0 * SCALE;
 const SWITCH_HEIGHT: f64 = 32.0 * SCALE;
@@ -332,7 +334,7 @@ pub struct ComboBox {
     items: RefCell<Vec<String>>,
     current: Cell<i32>,
     is_built: Cell<bool>,
-    on_activated: RefCell<Option<Rc<dyn Fn(usize)>>>,
+    on_activated: RefCell<Option<ActivatedCallback>>,
 }
 
 impl ComboBox {

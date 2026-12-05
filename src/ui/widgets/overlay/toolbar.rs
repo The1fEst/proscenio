@@ -13,6 +13,8 @@ use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
+type SelectedCallback = Box<dyn Fn(usize)>;
+
 const SPACING: i32 = 4;
 const TAB_HEIGHT: i32 = 40;
 const TAB_PADDING: i32 = 10;
@@ -98,7 +100,7 @@ pub struct TabBar {
     bounds: Cell<[Tween; 4]>,
     is_placed: Cell<bool>,
     is_ticking: Cell<bool>,
-    on_selected: RefCell<Option<Box<dyn Fn(usize)>>>,
+    on_selected: RefCell<Option<SelectedCallback>>,
 }
 
 impl TabBar {

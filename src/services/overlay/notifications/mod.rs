@@ -814,13 +814,15 @@ mod tests {
         list
     }
 
+    type EvictionCase<'a> = (&'a [u8], usize, &'a [u32], &'a [u32]);
+
     fn collect_ids(list: &[Notification]) -> Vec<u32> {
         list.iter().map(|entry| entry.id).collect()
     }
 
     #[test]
     fn the_oldest_non_critical_notifications_are_evicted_first() {
-        let cases: [(&[u8], usize, &[u32], &[u32]); 6] = [
+        let cases: [EvictionCase; 6] = [
             (&[1, 1, 1, 1], 3, &[2, 3, 4], &[1]),
             (&[2, 1, 1, 1], 3, &[1, 3, 4], &[2]),
             (&[2, 1, 2, 1, 1], 2, &[3, 5], &[2, 4, 1]),
@@ -843,7 +845,7 @@ mod tests {
     #[test]
     fn trimming_the_history_forgets_what_the_evicted_ones_held() {
         let notifications = new_detached();
-        let mut list = build_history(&vec![1; HISTORY_LIMIT + 2]);
+        let mut list = build_history(&[1; HISTORY_LIMIT + 2]);
         for (index, entry) in list.iter_mut().enumerate() {
             entry.id = 900_000 + index as u32;
         }

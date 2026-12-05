@@ -14,11 +14,13 @@ use crate::ui::widgets::layout::group::{GroupButton, Look as GroupLook};
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 use gtk4::prelude::*;
 
+type OptionsMenu = (gtk4::Box, Vec<Rc<ConfigSwitch>>, Rc<dyn Fn(bool)>);
+
 pub(super) fn options_menu(
     theme: &SharedTheme,
     config: &Rc<Config>,
     on_change: Rc<dyn Fn()>,
-) -> (gtk4::Box, Vec<Rc<ConfigSwitch>>, Rc<dyn Fn(bool)>) {
+) -> OptionsMenu {
     let menu = gtk4::Box::new(gtk4::Orientation::Vertical, MENU_SPACING);
     menu.add_css_class("region-options");
     menu.set_size_request(MENU_WIDTH, -1);

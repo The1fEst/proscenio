@@ -33,11 +33,13 @@ const GLOBAL_VRR_MODES: [(&str, &str); 4] = [
     ("Fullscreen games and video", "3"),
 ];
 
+type CurrentReader = Box<dyn Fn(&Displays, &str) -> i64>;
+
 type Commit = Box<dyn Fn(&Rc<Displays>, &Monitor, i64)>;
 
 pub(super) struct Spin {
     spin: Rc<SpinBox>,
-    read_current: Box<dyn Fn(&Displays, &str) -> i64>,
+    read_current: CurrentReader,
 }
 
 pub(super) struct MainWidgets {
