@@ -578,6 +578,17 @@ pub fn title(text: &str) -> gtk4::Label {
     label
 }
 
+pub fn create_paragraph(text: &str, color: &str) -> gtk4::Label {
+    let label = text::styled(text);
+    text::set_color(&label, color);
+    label.set_wrap(true);
+    label.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
+    label.set_xalign(0.0);
+    label.set_natural_wrap_mode(gtk4::NaturalWrapMode::None);
+    label.set_halign(gtk4::Align::Center);
+    label
+}
+
 pub fn section_header(text: &str) -> gtk4::Label {
     let label = text::styled(text);
     text::set_font(&label, Family::Title, pixel_size::LARGE as f64, "wght=550");

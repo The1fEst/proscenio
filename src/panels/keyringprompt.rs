@@ -141,11 +141,7 @@ impl KeyringPromptWindows {
             if content.is_empty() {
                 continue;
             }
-            let paragraph = text::styled(&content);
-            text::set_color(&paragraph, color);
-            paragraph.set_wrap(true);
-            paragraph.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
-            paragraph.set_xalign(0.0);
+            let paragraph = windowdialog::create_paragraph(&content, color);
             dialog.column.add(&paragraph, Place::wide());
         }
 

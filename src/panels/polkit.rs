@@ -129,11 +129,7 @@ impl PolkitWindows {
         title.set_justify(gtk4::Justification::Center);
         dialog.column.add(&title, Place::wide());
 
-        let paragraph = text::styled(message);
-        text::set_color(&paragraph, "colOnSurfaceVariant");
-        paragraph.set_wrap(true);
-        paragraph.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
-        paragraph.set_xalign(0.0);
+        let paragraph = windowdialog::create_paragraph(message, "colOnSurfaceVariant");
         dialog.column.add(&paragraph, Place::wide());
 
         let field =
