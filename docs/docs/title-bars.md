@@ -7,7 +7,7 @@ description: The proscenio_hyprland plugin that draws a Material 3 title bar on 
 # Title bars
 
 `proscenio_hyprland` is a Hyprland plugin that draws a title bar above a window that asks for one: a
-bar in the Material 3 palette with the window's title and three round buttons. It also adds the
+bar in the Material 3 palette with the window's title and three buttons. It also adds the
 [fullscreen toggle](#fullscreen-toggle). It lives in `plugin/` and is built and loaded by `hyprpm`,
 apart from the shell.
 
