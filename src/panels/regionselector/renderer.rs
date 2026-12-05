@@ -115,20 +115,20 @@ impl Selection {
                     )
                 });
             if let Some((target, above)) = hit {
-                let [target_x, target_y, target_width, target_height] = target.bounds;
-                let outline = gsk::RoundedRect::from_rect(
-                    rect(target_x, target_y, target_width, target_height),
-                    target.radius as f32,
-                );
-                snapshot.push_mask(gsk::MaskMode::InvertedAlpha);
-                for part in uncovered_parts(&target.bounds, above) {
-                    snapshot.push_rounded_clip(&outline);
-                    snapshot.append_color(&RGBA::BLACK, &part);
-                    snapshot.pop();
+                for part in build_dim_parts(self.size, &target.bounds, above) {
+                    snapshot.append_color(&colors.overlay, &part);
                 }
-                snapshot.pop();
-                snapshot.append_color(&colors.overlay, &rect(0.0, 0.0, width, height));
-                snapshot.pop();
+                let corners = build_corner_pieces(&target.bounds, target.radius);
+                for part in uncovered_parts(&target.bounds, above) {
+                    for (square, path) in &corners {
+                        let Some(clip) = part.intersection(square) else {
+                            continue;
+                        };
+                        snapshot.push_clip(&clip);
+                        snapshot.append_fill(path, gsk::FillRule::Winding, &colors.overlay);
+                        snapshot.pop();
+                    }
+                }
             } else {
                 for bounds in [
                     rect(0.0, 0.0, width, y.max(0.0)),
@@ -365,16 +365,21 @@ fn find_target(bounds: [f64; 4], groups: [(bool, &[Target]); 2]) -> Option<(&Tar
         })
 }
 
-fn uncovered_parts(bounds: &[f64; 4], above: &[Target]) -> Vec<graphene::Rect> {
-    let pixel_rect = |[x, y, width, height]: [f64; 4]| {
-        let (left, top) = (x.floor() as i32, y.floor() as i32);
-        let (right, bottom) = ((x + width).ceil() as i32, (y + height).ceil() as i32);
-        gtk4::cairo::RectangleInt::new(left, top, right - left, bottom - top)
-    };
-    let region = gtk4::cairo::Region::create_rectangle(&pixel_rect(*bounds));
+fn build_uncovered_region(bounds: &[f64; 4], above: &[Target]) -> gtk4::cairo::Region {
+    let region = gtk4::cairo::Region::create_rectangle(&snap_to_pixels(*bounds));
     for other in above {
-        let _ = region.subtract_rectangle(&pixel_rect(other.bounds));
+        let _ = region.subtract_rectangle(&snap_to_pixels(other.bounds));
     }
+    region
+}
+
+fn snap_to_pixels([x, y, width, height]: [f64; 4]) -> gtk4::cairo::RectangleInt {
+    let (left, top) = (x.floor() as i32, y.floor() as i32);
+    let (right, bottom) = ((x + width).ceil() as i32, (y + height).ceil() as i32);
+    gtk4::cairo::RectangleInt::new(left, top, right - left, bottom - top)
+}
+
+fn split_region(region: &gtk4::cairo::Region) -> Vec<graphene::Rect> {
     (0..region.num_rectangles())
         .map(|index| {
             let part = region.rectangle(index);
@@ -386,6 +391,50 @@ fn uncovered_parts(bounds: &[f64; 4], above: &[Target]) -> Vec<graphene::Rect> {
             )
         })
         .collect()
+}
+
+fn uncovered_parts(bounds: &[f64; 4], above: &[Target]) -> Vec<graphene::Rect> {
+    split_region(&build_uncovered_region(bounds, above))
+}
+
+fn build_dim_parts(size: (f64, f64), bounds: &[f64; 4], above: &[Target]) -> Vec<graphene::Rect> {
+    let region = gtk4::cairo::Region::create_rectangle(&snap_to_pixels([0.0, 0.0, size.0, size.1]));
+    let _ = region.subtract(&build_uncovered_region(bounds, above));
+    split_region(&region)
+}
+
+fn build_corner_pieces(bounds: &[f64; 4], radius: f64) -> Vec<(graphene::Rect, gsk::Path)> {
+    let [x, y, width, height] = bounds.map(|value| value as f32);
+    let radius = (radius as f32).min(width / 2.0).min(height / 2.0);
+    if radius <= 0.0 {
+        return Vec::new();
+    }
+    let (right, bottom) = (x + width, y + height);
+    [
+        ((x, y), (x + radius, y), (x, y + radius)),
+        ((right, y), (right, y + radius), (right - radius, y)),
+        (
+            (right, bottom),
+            (right - radius, bottom),
+            (right, bottom - radius),
+        ),
+        ((x, bottom), (x, bottom - radius), (x + radius, bottom)),
+    ]
+    .into_iter()
+    .map(|(corner, start, end)| {
+        let builder = gsk::PathBuilder::new();
+        builder.move_to(corner.0, corner.1);
+        builder.line_to(start.0, start.1);
+        builder.svg_arc_to(radius, radius, 0.0, false, false, end.0, end.1);
+        builder.close();
+        let min_x = corner.0.min(start.0).min(end.0);
+        let min_y = corner.1.min(start.1).min(end.1);
+        (
+            graphene::Rect::new(min_x, min_y, radius, radius),
+            builder.to_path(),
+        )
+    })
+    .collect()
 }
 
 #[cfg(test)]
@@ -412,6 +461,27 @@ mod tests {
             7500.0
         );
         assert!(uncovered_parts(&window, &[above([-10.0, -10.0, 200.0, 200.0])]).is_empty());
+    }
+
+    #[test]
+    fn the_dimmed_parts_and_the_uncovered_parts_tile_the_screen() {
+        let above = |bounds: [f64; 4]| Target {
+            bounds,
+            label: String::new(),
+            radius: 0.0,
+        };
+        let size = (200.0, 100.0);
+        let window = [50.0, 20.0, 80.0, 60.0];
+        let windows_above = [above([100.0, 40.0, 100.0, 100.0])];
+        let mut parts = build_dim_parts(size, &window, &windows_above);
+        parts.extend(uncovered_parts(&window, &windows_above));
+        let area: f32 = parts.iter().map(|part| part.width() * part.height()).sum();
+        assert_eq!(area, 200.0 * 100.0);
+        for (index, part) in parts.iter().enumerate() {
+            for other in &parts[index + 1..] {
+                assert!(part.intersection(other).is_none());
+            }
+        }
     }
 
     #[test]
