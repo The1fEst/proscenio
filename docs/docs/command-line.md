@@ -149,18 +149,6 @@ Prints `scheme-neutral` for an image whose colorfulness is below 40 and `scheme-
 other, the choice `switchwall --type auto` makes. `--colorfulness` prints the measured number instead.
 An image it cannot read makes it exit with 1 and print `scheme-tonal-spot` on stderr.
 
-### colors kde-selection
-
-```bash
-proscenio colors kde-selection
-```
-
-Copies `primary_container` and `on_primary_container` from
-`~/.local/state/proscenio/generated/colors.json` into the `[Colors:Selection]` group of
-`~/.config/kdeglobals` and of the color scheme file it names. When that changed `kdeglobals`, it tells
-running Qt apps through `org.kde.KGlobalSettings.notifyChange`. It fails when `colors.json` is missing
-or lacks either color.
-
 ## record
 
 ```bash

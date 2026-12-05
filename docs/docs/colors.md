@@ -151,7 +151,7 @@ matter to proscenio itself:
 
 | Output | What reads it |
 |---|---|
-| `~/.local/state/proscenio/generated/colors.json` | The shell's own colors, and `colors kde-selection` |
+| `~/.local/state/proscenio/generated/colors.json` | The shell's own colors |
 | `~/.local/state/proscenio/generated/color.txt` | The Qt color scheme and the code editors, when the colors come from an accent color |
 | A Lua file the Hyprland config loads, defining `border_colors` | The window border settings, described under Hyprland border colors below |
 
@@ -267,13 +267,6 @@ groups are replaced with the scheme's, along with the `WM` colors, `frameContras
 emits `org.kde.kconfig.notify.ConfigChanged` on `/kdeglobals` and `org.kde.KGlobalSettings.notifyChange`
 on `/KGlobalSettings`, so that running Qt apps whose platform theme reads `kdeglobals` reload their
 palette.
-
-Last, it runs the same step as `proscenio colors kde-selection`: the selection colors become the
-palette's primary container. `primary_container` and `on_primary_container` from `colors.json` replace
-the existing background keys (`BackgroundNormal`, `BackgroundAlternate`, `DecorationFocus`,
-`DecorationHover`) and foreground keys (`ForegroundNormal`, `ForegroundActive`, `ForegroundInactive`)
-of `[Colors:Selection]`, in `kdeglobals` and in the color scheme file `kdeglobals` names. When
-`kdeglobals` changed, it sends `notifyChange` again.
 
 The [title bars](title-bars.md#the-bars-colors) take the `Colors:Header` background of the same scheme.
 With `enableQtApps` off, a run writes nothing for Qt, and the title bars take `surface_container`

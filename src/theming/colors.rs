@@ -11,7 +11,7 @@ use crate::theming::material::Scheme;
 use crate::theming::material::roles::ROLES;
 use crate::theming::quantize;
 
-pub const USAGE: &str = "usage: proscenio colors generate [--path IMAGE | --color HEX] [options]\n       proscenio colors scheme-for-image [--colorfulness] IMAGE\n       proscenio colors kde-selection\n";
+pub const USAGE: &str = "usage: proscenio colors generate [--path IMAGE | --color HEX] [options]\n       proscenio colors scheme-for-image [--colorfulness] IMAGE\n";
 
 const PRECISION_BITS: u32 = 32 - 8 - 2;
 const QUANTIZE_COLORS: usize = 128;
@@ -39,7 +39,6 @@ pub fn run(arguments: &[String]) -> glib::ExitCode {
     let result = match arguments.first().map(String::as_str) {
         Some("generate") => generate(&arguments[1..], None),
         Some("scheme-for-image") => scheme_for_image(&arguments[1..]),
-        Some("kde-selection") => kde_selection(),
         _ => Err(USAGE.to_owned()),
     };
     match result {
@@ -746,90 +745,6 @@ fn unpremultiply(image: &mut Image) {
             *channel = ((255 * *channel as u32) / alpha).min(255) as u8;
         }
     }
-}
-
-pub fn kde_selection() -> Result<String, String> {
-    let colors = crate::core::paths::generated_dir().join("colors.json");
-    let kdeglobals = glib::user_config_dir().join("kdeglobals");
-    let schemes = glib::user_data_dir().join("color-schemes");
-    let json: Value = std::fs::read_to_string(&colors)
-        .map_err(|error| error.to_string())
-        .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
-        .map_err(|error| format!("no generated colors to read: {error}"))?;
-    let (Some(background), Some(foreground)) = (
-        json.get("primary_container").and_then(Value::as_str),
-        json.get("on_primary_container").and_then(Value::as_str),
-    ) else {
-        return Err("generated colors carry no primary container".to_owned());
-    };
-    let was_changed = patch_selection(&kdeglobals, background, foreground);
-    let scheme = std::fs::read_to_string(&kdeglobals).ok().and_then(|text| {
-        text.lines()
-            .find_map(|line| line.strip_prefix("ColorScheme="))
-            .map(|name| schemes.join(format!("{}.colors", name.trim())))
-    });
-    if let Some(scheme) = scheme {
-        patch_selection(&scheme, background, foreground);
-    }
-    if was_changed {
-        let _ = std::process::Command::new("dbus-send")
-            .args([
-                "--session",
-                "--type=signal",
-                "/KGlobalSettings",
-                "org.kde.KGlobalSettings.notifyChange",
-                "int32:0",
-                "int32:0",
-            ])
-            .output();
-    }
-    Ok(String::new())
-}
-
-fn patch_selection(path: &Path, background: &str, foreground: &str) -> bool {
-    const SECTION: &str = "[Colors:Selection]";
-    const BACKGROUND_KEYS: [&str; 4] = [
-        "BackgroundNormal",
-        "BackgroundAlternate",
-        "DecorationFocus",
-        "DecorationHover",
-    ];
-    const FOREGROUND_KEYS: [&str; 3] =
-        ["ForegroundNormal", "ForegroundActive", "ForegroundInactive"];
-    let Ok(bytes) = std::fs::read(path) else {
-        return false;
-    };
-    let text = String::from_utf8_lossy(&bytes);
-    let mut is_inside_section = false;
-    let mut was_changed = false;
-    let mut body = Vec::new();
-    for line in text.lines() {
-        let mut line = line.to_owned();
-        if line.starts_with('[') {
-            is_inside_section = line.trim() == SECTION;
-        } else if is_inside_section && let Some((key, _)) = line.split_once('=') {
-            let key = key.trim().to_owned();
-            let new_value = if BACKGROUND_KEYS.contains(&key.as_str()) {
-                Some(background)
-            } else if FOREGROUND_KEYS.contains(&key.as_str()) {
-                Some(foreground)
-            } else {
-                None
-            };
-            if let Some(new_value) = new_value {
-                let new_line = format!("{key}={new_value}");
-                if line != new_line {
-                    line = new_line;
-                    was_changed = true;
-                }
-            }
-        }
-        body.push(line);
-    }
-    if was_changed {
-        let _ = std::fs::write(path, body.join("\n") + "\n");
-    }
-    was_changed
 }
 
 fn with_newline(mut text: String) -> String {

@@ -663,12 +663,6 @@ fn apply_kde(scheme: &str) {
         apply_sone(source, scheme, is_dark);
         apply_mayido(source, scheme, is_dark);
     }
-    if !is_qt_themed {
-        return;
-    }
-    if let Err(error) = colors::kde_selection() {
-        eprintln!("{error}");
-    }
 }
 
 fn apply_code() {
