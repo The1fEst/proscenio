@@ -285,7 +285,9 @@ impl Dispatch<ZwpLinuxDmabufFeedbackV1, ()> for State {
                 let mut bytes = vec![0u8; size as usize];
                 if File::from(fd).read_exact_at(&mut bytes, 0).is_ok() {
                     state.table = bytes
-                        .chunks_exact(16)
+                        .as_chunks::<16>()
+                        .0
+                        .iter()
                         .map(|entry| {
                             (
                                 u32::from_ne_bytes(entry[..4].try_into().unwrap()),
@@ -296,7 +298,7 @@ impl Dispatch<ZwpLinuxDmabufFeedbackV1, ()> for State {
                 }
             }
             zwp_linux_dmabuf_feedback_v1::Event::TrancheFormats { indices } => {
-                for index in indices.chunks_exact(2) {
+                for index in indices.as_chunks::<2>().0 {
                     let index = u16::from_ne_bytes([index[0], index[1]]) as usize;
                     if let Some(pair) = state.table.get(index)
                         && !state.accepted_modifiers.contains(pair)
@@ -876,7 +878,7 @@ fn shrink(
             for y in top..bottom {
                 let row = if is_inverted { height - 1 - y } else { y };
                 let pixels = &bytes[row * stride + left * 4..row * stride + right * 4];
-                for pixel in pixels.chunks_exact(4) {
+                for pixel in pixels.as_chunks::<4>().0 {
                     for (total, channel) in sum.iter_mut().zip(pixel) {
                         *total += *channel as u32;
                     }

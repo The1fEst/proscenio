@@ -101,10 +101,10 @@ pub fn run(arguments: &[String]) -> glib::ExitCode {
     let Ok(text) = std::fs::read_to_string(LOCALE_GEN) else {
         return glib::ExitCode::FAILURE;
     };
-    if let Some(new_text) = enable(&text, locale) {
-        if std::fs::write(LOCALE_GEN, new_text).is_err() || !process::run(&["locale-gen"]) {
-            return glib::ExitCode::FAILURE;
-        }
+    if let Some(new_text) = enable(&text, locale)
+        && (std::fs::write(LOCALE_GEN, new_text).is_err() || !process::run(&["locale-gen"]))
+    {
+        return glib::ExitCode::FAILURE;
     }
     let assignment = format!("LANG={locale}");
     let is_set = Command::new("localectl")

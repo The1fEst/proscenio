@@ -289,7 +289,7 @@ fn opener_dialog(
         let mime = kind.mime.clone();
         let on_changed = on_changed.clone();
         move |_| {
-            let _ = gio::AppInfo::reset_type_associations(&mime);
+            gio::AppInfo::reset_type_associations(&mime);
             on_changed();
             if let Some(dialog) = dialog.upgrade() {
                 dialog.dismiss();

@@ -270,10 +270,9 @@ impl Prompter {
                 }
             })
             .build();
-        let Ok(registration) = registration_result else {
+        if registration_result.is_err() {
             return;
-        };
-        std::mem::forget(registration);
+        }
         for name in NAMES {
             gio::bus_own_name_on_connection(
                 session,

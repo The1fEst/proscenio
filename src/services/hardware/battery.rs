@@ -196,24 +196,23 @@ impl Battery {
         }
         if let (Some(was_plugged), Some(is_plugged)) =
             (previous_alerts.is_plugged, alerts.is_plugged)
+            && was_plugged != is_plugged
         {
-            if was_plugged != is_plugged {
-                play_sound(if is_plugged {
-                    "power-plug"
-                } else {
-                    "power-unplug"
-                });
-                let target_profile = config::value_str(if is_plugged {
-                    PROFILE_ON_CHARGER
-                } else {
-                    PROFILE_ON_BATTERY
-                });
-                if let (Some(system), Some(profile)) = (
-                    &self.system,
-                    target_profile.filter(|profile| !profile.is_empty()),
-                ) {
-                    power::set_active_profile(system, &profile);
-                }
+            play_sound(if is_plugged {
+                "power-plug"
+            } else {
+                "power-unplug"
+            });
+            let target_profile = config::value_str(if is_plugged {
+                PROFILE_ON_CHARGER
+            } else {
+                PROFILE_ON_BATTERY
+            });
+            if let (Some(system), Some(profile)) = (
+                &self.system,
+                target_profile.filter(|profile| !profile.is_empty()),
+            ) {
+                power::set_active_profile(system, &profile);
             }
         }
     }

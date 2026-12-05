@@ -117,10 +117,9 @@ impl StatusNotifierWatcher {
                     .to_variant(),
             })
             .build();
-        let Ok(registration) = registration_result else {
+        if registration_result.is_err() {
             return;
-        };
-        std::mem::forget(registration);
+        }
         let watcher_for_name = Rc::downgrade(self);
         gio::bus_own_name_on_connection(
             &self.connection,

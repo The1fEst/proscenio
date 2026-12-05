@@ -105,12 +105,12 @@ impl State {
             selection.set_current(&Value::from(name.clone()));
         }
 
-        let others = self.others(&monitor);
+        let others = self.others(monitor);
         if let Some(root) = &widgets.use_as_root {
             root.set_visible(!others.is_empty());
         }
         let primary_name = self.displays.primary();
-        let mirror_target_name = self.mirror_target_name(&monitor);
+        let mirror_target_name = self.mirror_target_name(monitor);
         let mut use_as_values = vec!["main".to_owned(), "extend".to_owned()];
         let mut use_as_labels = vec![tr("Main display"), tr("Extended display")];
         for other in &others {
@@ -124,7 +124,7 @@ impl State {
                 }],
             ));
         }
-        if can_turn_off(&monitor, &others) {
+        if can_turn_off(monitor, &others) {
             use_as_values.push("off".to_owned());
             use_as_labels.push(tr("Off"));
         }
@@ -142,7 +142,7 @@ impl State {
             .use_as_combo
             .set_items(&use_as_labels, position(&use_as_values, &current_use));
 
-        let modes = shown_modes_of(&monitor, self.shows_all_resolutions.get());
+        let modes = shown_modes_of(monitor, self.shows_all_resolutions.get());
         let scale = monitor.scale.max(0.01);
         let logical_size = format!(
             "{}x{}",
@@ -170,7 +170,7 @@ impl State {
             .resolution_combo
             .set_items(&mode_labels, position(&mode_values, &logical_size));
 
-        let rates: Vec<i64> = rates_of(&monitor)
+        let rates: Vec<i64> = rates_of(monitor)
             .iter()
             .map(|rate| rate.round() as i64)
             .collect();

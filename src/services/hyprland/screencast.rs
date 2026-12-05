@@ -205,7 +205,7 @@ mod tests {
             [monitor.clone(), window.clone()]
         );
         sessions.stop(&window);
-        assert_eq!(external_targets(&sessions), [monitor.clone()]);
+        assert_eq!(external_targets(&sessions), std::slice::from_ref(&monitor));
         sessions.stop(&monitor);
         sessions.stop(&monitor);
         assert_eq!(external_targets(&sessions), []);
@@ -219,7 +219,7 @@ mod tests {
         sessions.start(target(Kind::Window, "Tab A"), false, now);
         sessions.start(monitor.clone(), false, now);
         sessions.stop(&target(Kind::Window, "Tab B"));
-        assert_eq!(external_targets(&sessions), [monitor.clone()]);
+        assert_eq!(external_targets(&sessions), std::slice::from_ref(&monitor));
         sessions.stop(&target(Kind::Window, "Tab B"));
         assert_eq!(external_targets(&sessions), [monitor]);
     }
@@ -287,7 +287,7 @@ mod tests {
         sessions.start(share.clone(), false, start - Duration::from_millis(1500));
         assert_eq!(
             sessions.confirmed_targets(start, min_age, &[]),
-            [share.clone()]
+            std::slice::from_ref(&share)
         );
         assert_eq!(
             sessions.next_confirmation(start, min_age, &[]),
@@ -319,11 +319,11 @@ mod tests {
         sessions.start(monitor.clone(), false, now);
         assert_eq!(sessions.confirmed_targets(now, min_age, &[]), []);
         assert_eq!(
-            sessions.confirmed_targets(now, min_age, &[monitor.clone()]),
-            [monitor.clone()]
+            sessions.confirmed_targets(now, min_age, std::slice::from_ref(&monitor)),
+            std::slice::from_ref(&monitor)
         );
         assert_eq!(
-            sessions.next_confirmation(now, min_age, &[monitor.clone()]),
+            sessions.next_confirmation(now, min_age, std::slice::from_ref(&monitor)),
             None
         );
         sessions.stop(&monitor);

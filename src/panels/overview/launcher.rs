@@ -318,7 +318,7 @@ impl Launcher {
             if launcher.math_generation.get() != generation {
                 return;
             }
-            let Some(answer) = output.lines().filter(|line| !line.is_empty()).last() else {
+            let Some(answer) = output.lines().rfind(|line| !line.is_empty()) else {
                 return;
             };
             if *launcher.math_answer.borrow() == answer {

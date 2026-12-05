@@ -492,7 +492,7 @@ impl Clock {
                 settings.y.min(screen_height - height).max(0.0),
             )
         } else {
-            let random = self.random.get().unwrap_or_else(|| {
+            self.random.get().unwrap_or_else(|| {
                 let pick = |screen: f64, size: f64| {
                     let most = screen - size - PLACEMENT_PADDING;
                     (PLACEMENT_PADDING
@@ -502,8 +502,7 @@ impl Clock {
                 let spot = (pick(screen_width, width), pick(screen_height, height));
                 self.random.set(Some(spot));
                 spot
-            });
-            random
+            })
         };
         let now = self.now();
         let should_animate = self.is_placed.replace(true) && self.drag_position.get().is_none();

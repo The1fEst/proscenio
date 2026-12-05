@@ -277,11 +277,11 @@ fn drm_usage(fdinfos: &[String]) -> Option<Drm> {
                     let region_bytes = total_regions.entry(region).or_default();
                     *region_bytes = region_bytes.saturating_add(bytes);
                 }
-            } else if let Some(region) = key.strip_prefix("drm-memory-") {
-                if let Some(bytes) = parse_size(value) {
-                    let region_bytes = legacy_regions.entry(region).or_default();
-                    *region_bytes = region_bytes.saturating_add(bytes);
-                }
+            } else if let Some(region) = key.strip_prefix("drm-memory-")
+                && let Some(bytes) = parse_size(value)
+            {
+                let region_bytes = legacy_regions.entry(region).or_default();
+                *region_bytes = region_bytes.saturating_add(bytes);
             }
         }
         legacy_regions.retain(|region, _| !total_regions.contains_key(region));

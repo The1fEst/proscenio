@@ -451,12 +451,10 @@ impl Grid {
                 return;
             };
             let target_workspace = state.target_workspace.take();
-            let drop_position = drag.has_moved.then(|| {
-                (
-                    drag.pointer.0 - drag.grab_offset.0,
-                    drag.pointer.1 - drag.grab_offset.1,
-                )
-            });
+            let drop_position = drag.has_moved.then_some((
+                drag.pointer.0 - drag.grab_offset.0,
+                drag.pointer.1 - drag.grab_offset.1,
+            ));
             (drag, target_workspace, drop_position)
         };
         self.update_tooltip();

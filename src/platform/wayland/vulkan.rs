@@ -157,7 +157,7 @@ fn query((major, minor): (u64, u64)) -> Vec<(u32, u64)> {
         return Vec::new();
     }
     let modifiers = find_device(instance, major, minor)
-        .map(|device| query_modifiers(device))
+        .map(query_modifiers)
         .unwrap_or_default();
     unsafe { vkDestroyInstance(instance, null()) };
     modifiers

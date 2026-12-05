@@ -147,7 +147,7 @@ fn grow(naturals: &[f64], expand_flags: &[bool], extra: f64) -> Vec<f64> {
     let factor = |index: usize| match (expand_flags[index] || !has_expanding_child, naturals[index])
     {
         (false, _) => 0.0,
-        (true, natural) if natural == 0.0 => 1.0,
+        (true, 0.0) => 1.0,
         (true, natural) => natural,
     };
     let factors: f64 = (0..naturals.len()).map(factor).sum();

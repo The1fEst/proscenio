@@ -553,19 +553,19 @@ impl Flickable {
     fn press(&self, gesture: &gtk4::GestureDrag, x: f64, y: f64) {
         let imp = self.imp();
         let strip = self.width() as f64 - BAR_WIDTH - BAR_PADDING * 2.0;
-        if x >= strip {
-            if let Some((size, position)) = self.bar_area() {
-                gesture.set_state(gtk4::EventSequenceState::Claimed);
-                let offset = self.bar_position(y) - position;
-                let offset = if offset < 0.0 || offset > size {
-                    size / 2.0
-                } else {
-                    offset
-                };
-                imp.bar.set(Some(offset));
-                self.refresh_bar();
-                return;
-            }
+        if x >= strip
+            && let Some((size, position)) = self.bar_area()
+        {
+            gesture.set_state(gtk4::EventSequenceState::Claimed);
+            let offset = self.bar_position(y) - position;
+            let offset = if offset < 0.0 || offset > size {
+                size / 2.0
+            } else {
+                offset
+            };
+            imp.bar.set(Some(offset));
+            self.refresh_bar();
+            return;
         }
         let speed = match imp.motion.get() {
             Motion::Flick {

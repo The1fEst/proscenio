@@ -625,7 +625,7 @@ impl RegionSelector {
             path: screenshot::temp_path(&screen),
             screen,
             size: (geometry.width() as f64, geometry.height() as f64),
-            scale: scale as f64,
+            scale,
             offset,
             mode: Cell::new(self.mode.get()),
             phase: Cell::new(Phase::Select),

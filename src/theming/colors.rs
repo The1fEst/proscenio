@@ -411,7 +411,12 @@ fn load_deep_png(path: &Path, has_alpha: bool) -> Result<Image, String> {
             .arg(path)
             .args(["-depth", "16", "-endian", "MSB", format]),
     )?;
-    let pixels: Vec<u8> = raw.chunks_exact(2).map(|sample| sample[0]).collect();
+    let pixels: Vec<u8> = raw
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|sample| sample[0])
+        .collect();
     if pixels.len() != width * height * channels {
         return Err(format!("{}: unreadable PNG", path.display()));
     }
@@ -721,7 +726,7 @@ fn resize(image: &Image, width: usize, height: usize, filter: Filter) -> Image {
 
 fn premultiply(image: &Image) -> Vec<u8> {
     let mut pixels = image.pixels.clone();
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         let alpha = pixel[3] as u32;
         for channel in &mut pixel[..3] {
             let value = *channel as u32 * alpha + 128;
@@ -732,7 +737,7 @@ fn premultiply(image: &Image) -> Vec<u8> {
 }
 
 fn unpremultiply(image: &mut Image) {
-    for pixel in image.pixels.chunks_exact_mut(4) {
+    for pixel in image.pixels.as_chunks_mut::<4>().0 {
         let alpha = pixel[3] as u32;
         if alpha == 0 || alpha == 255 {
             continue;
