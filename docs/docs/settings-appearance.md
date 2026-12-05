@@ -187,7 +187,7 @@ Every control here is a Hyprland option or line in `appearance.lua`.
 | Shadows | Drop shadows under windows | `decoration:shadow:enabled` | on or off |
 | Shadows | Size (px) | `decoration:shadow:range` | 0–100 px |
 | Shadows | Falloff | `decoration:shadow:render_power` | 1–4 |
-| Shadows | Opacity (%) | `decoration:shadow:color` | 0–100 %; the alpha of a black shadow color line in `appearance.lua`, 13 % until the line exists |
+| Shadows | Opacity (%) | `decoration:shadow:color` | 0–100 %; the alpha of a black shadow color line in `appearance.lua`, 50 % until the line exists |
 | Shadows | Sharp edge | `decoration:shadow:sharp` | on or off |
 | Dimming | Dim windows out of focus | `decoration:dim_inactive` | on or off |
 | Dimming | Dim by (%) | `decoration:dim_strength` | 0–100 % |

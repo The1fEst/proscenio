@@ -191,11 +191,15 @@ pub fn build(context: &Context) -> Rc<Page> {
         ("Other windows", &hyprconfig::INACTIVE_BORDER),
     ] {
         let color_combo = page.combo_row(&borders_section, "palette", &tr(label));
+        let offered: Vec<&(&str, &str)> = BORDER_COLORS
+            .iter()
+            .filter(|(_, key)| *key != border.color)
+            .collect();
         let keys: Vec<&str> = std::iter::once(border.color)
-            .chain(BORDER_COLORS.iter().map(|(_, key)| *key))
+            .chain(offered.iter().map(|(_, key)| *key))
             .collect();
         let names: Vec<String> = std::iter::once("Default")
-            .chain(BORDER_COLORS.iter().map(|(name, _)| *name))
+            .chain(offered.iter().map(|(name, _)| *name))
             .map(tr)
             .collect();
         let current_key = hyprconfig::border_color(border).key;

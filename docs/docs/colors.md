@@ -337,11 +337,10 @@ settings files, typically in a file a matugen template writes. Its values are si
 
 | Key | Offered as |
 |---|---|
-| `active` | Default, for the focused window |
+| `primary` | Default, for the focused window; Primary, for the other windows |
 | `inactive` | Default, for the other windows |
 | `outline` | Outline |
 | `outline_variant` | Outline variant |
-| `primary` | Primary |
 | `secondary` | Secondary |
 | `tertiary` | Tertiary |
 
@@ -349,7 +348,6 @@ A matugen template for it:
 
 ```lua
 border_colors = {
-    active          = "{{colors.outline_variant.default.hex_stripped}}",
     inactive        = "{{colors.surface_container_low.default.hex_stripped}}",
     outline         = "{{colors.outline.default.hex_stripped}}",
     outline_variant = "{{colors.outline_variant.default.hex_stripped}}",
@@ -359,10 +357,10 @@ border_colors = {
 }
 ```
 
-Which roles `active` and `inactive` stand for is the template's choice. The guard on each line
+Which role `inactive` stands for is the template's choice. The guard on each line
 means a missing table or key leaves that border as the rest of the config sets it. Until a border is
-changed in the settings, no line is written, and the page shows Default at 47 % for the focused
-window and 20 % for the others.
+changed in the settings, no line is written, and the page shows Default at 100 % for the focused
+window and 90 % for the others.
 
 ## Settings
 

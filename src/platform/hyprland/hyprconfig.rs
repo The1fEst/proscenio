@@ -356,14 +356,14 @@ pub struct Border {
 
 pub const ACTIVE_BORDER: Border = Border {
     field: "active_border",
-    color: "active",
-    default: 0x77,
+    color: "primary",
+    default: 0xFF,
 };
 
 pub const INACTIVE_BORDER: Border = Border {
     field: "inactive_border",
     color: "inactive",
-    default: 0x33,
+    default: 0xE6,
 };
 
 #[derive(Debug, PartialEq)]
@@ -374,7 +374,7 @@ pub struct BorderColor {
 
 const BORDER_GUARD: &str = "if border_colors";
 const SHADOW_MARKER: &str = "hl.config({ decoration = { shadow = { color = \"rgba(000000";
-const SHADOW_DEFAULT_ALPHA: u8 = 0x20;
+const SHADOW_DEFAULT_ALPHA: u8 = 0x80;
 const BAR_COLOR_MARKER: &str = "proscenio_hyprland = { bars = { color = ";
 
 fn parse_alpha(text: &str) -> Option<u8> {
@@ -819,19 +819,22 @@ mod tests {
             alpha,
         };
         let text = "hl.config({ general = { gaps_in = 4 } })\n";
-        assert_eq!(border_color_in(text, &ACTIVE_BORDER), color("active", 0x77));
-        let colored_text = with_border_color(text, &ACTIVE_BORDER, &color("active", 0xCC));
+        assert_eq!(
+            border_color_in(text, &ACTIVE_BORDER),
+            color("primary", 0xFF)
+        );
+        let colored_text = with_border_color(text, &ACTIVE_BORDER, &color("outline", 0xCC));
         assert_eq!(
             colored_text,
-            "hl.config({ general = { gaps_in = 4 } })\nif border_colors and border_colors.active then hl.config({ general = { col = { active_border = \"rgba(\" .. border_colors.active .. \"CC)\" } } }) end\n"
+            "hl.config({ general = { gaps_in = 4 } })\nif border_colors and border_colors.outline then hl.config({ general = { col = { active_border = \"rgba(\" .. border_colors.outline .. \"CC)\" } } }) end\n"
         );
         assert_eq!(
             border_color_in(&colored_text, &ACTIVE_BORDER),
-            color("active", 0xCC)
+            color("outline", 0xCC)
         );
         assert_eq!(
             border_color_in(&colored_text, &INACTIVE_BORDER),
-            color("inactive", 0x33)
+            color("inactive", 0xE6)
         );
         let recolored_text =
             with_border_color(&colored_text, &ACTIVE_BORDER, &color("secondary", 0xFF));
@@ -868,12 +871,12 @@ mod tests {
 
     #[test]
     fn a_border_alpha_with_a_sign_falls_back_to_the_default() {
-        let text = "if border_colors and border_colors.active then hl.config({ general = { col = { active_border = \"rgba(\" .. border_colors.active .. \"+8)\" } } }) end\n";
+        let text = "if border_colors and border_colors.outline then hl.config({ general = { col = { active_border = \"rgba(\" .. border_colors.outline .. \"+8)\" } } }) end\n";
         assert_eq!(
             border_color_in(text, &ACTIVE_BORDER),
             BorderColor {
-                key: "active".to_owned(),
-                alpha: 0x77,
+                key: "primary".to_owned(),
+                alpha: 0xFF,
             }
         );
     }
