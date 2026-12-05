@@ -24,8 +24,7 @@ namespace Layout {
 
 struct SButtonAnimation {
     PHLANIMVAR<CHyprColor> discColor;
-    PHLANIMVAR<float>      iconAlpha;
-    PHLANIMVAR<float>      stateLayerAlpha;
+    PHLANIMVAR<float>      invertedIconAlpha;
 };
 
 class CTitleBarDecoration : public IHyprWindowDecoration {

@@ -222,7 +222,7 @@ The [color run](colors.md#gtk-and-qt) and the shell's start write the
 colors differ from the line already there:
 
 ```lua
-for _, plugin in ipairs(hl.get_loaded_plugins()) do if plugin.name == "proscenio_hyprland" then hl.config({ plugin = { proscenio_hyprland = { bars = { color = "rgb(211f26)", inactive_color = "rgb(211f26)", title_color = "rgb(e6e0e9)", inactive_title_color = "rgb(cac4d0)", inactive_button_color = "rgb(36343b)", close_color = "rgb(f2b8b5)", close_icon_color = "rgb(601410)", minimize_color = "rgb(efb8c8)", minimize_icon_color = "rgb(492532)", maximize_color = "rgb(d0bcff)", maximize_icon_color = "rgb(381e72)" } } } }) end end
+for _, plugin in ipairs(hl.get_loaded_plugins()) do if plugin.name == "proscenio_hyprland" then hl.config({ plugin = { proscenio_hyprland = { bars = { color = "rgb(211f26)", inactive_color = "rgb(211f26)", title_color = "rgb(e6e0e9)", inactive_title_color = "rgb(cac4d0)", close_color = "rgb(f2b8b5)" } } } }) end end
 ```
 
 ### Workspace groups
@@ -381,6 +381,10 @@ Before anything else reads them, the shell tidies the files:
    and so on. The file is then renamed to `settings.lua.bak`.
 2. An option line found in a file other than its page's moves to that page's file, unless that file
    already sets the option.
+3. A guarded `proscenio_hyprland` bars line drops `close_icon_color`, `minimize_color`,
+   `minimize_icon_color`, `maximize_color`, `maximize_icon_color` and `inactive_button_color`, which
+   the plugin does not register and Hyprland would report as config errors. A line left with no
+   options is removed.
 
 ## hypridle.conf
 

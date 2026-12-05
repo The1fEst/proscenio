@@ -49,7 +49,7 @@ struct SGlobalState {
         SP<Config::Values::CFontWeightValue> titleWeight;
         SP<Config::Values::CStringValue>     titleFont, buttonSide, barBehavior;
         SP<Config::Values::CColorValue>      barColor, inactiveBarColor, titleColor, inactiveTitleColor;
-        SP<Config::Values::CColorValue>      closeColor, closeIconColor, minimizeColor, minimizeIconColor, maximizeColor, maximizeIconColor, inactiveButtonColor;
+        SP<Config::Values::CColorValue>      closeColor;
     } config;
 };
 

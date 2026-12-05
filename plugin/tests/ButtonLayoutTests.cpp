@@ -5,7 +5,7 @@
 #include <format>
 #include <vector>
 
-constexpr double       DISC_SIZE = 16.0;
+constexpr double       DISC_SIZE = 22.0;
 
 static SButtonGeometry makeGeometry(double discX, double discY, double discSize, double hitX, double hitWidth, double barHeight) {
     return {.discBox = {discX, discY, discSize, discSize}, .hitBox = {hitX, 0, hitWidth, barHeight}};
@@ -22,36 +22,36 @@ static void testExactLayouts() {
     };
 
     SBarLayout rightLayout;
-    rightLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(268, 12, 16, 264, 36, 40);
-    rightLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(244, 12, 16, 240, 24, 40);
-    rightLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(220, 12, 16, 216, 24, 40);
+    rightLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(265, 9, 22, 264, 36, 40);
+    rightLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(241, 9, 22, 240, 24, 40);
+    rightLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(217, 9, 22, 216, 24, 40);
     rightLayout.groupBox                     = {216, 0, 84, 40};
 
     SBarLayout leftLayout;
-    leftLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(16, 12, 16, 0, 36, 40);
-    leftLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(40, 12, 16, 36, 24, 40);
-    leftLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(64, 12, 16, 60, 24, 40);
+    leftLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(13, 9, 22, 0, 36, 40);
+    leftLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(37, 9, 22, 36, 24, 40);
+    leftLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(61, 9, 22, 60, 24, 40);
     leftLayout.groupBox                     = {0, 0, 84, 40};
 
     SBarLayout shortBarLayout;
-    shortBarLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(274, 0, 10, 270, 30, 10);
-    shortBarLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(256, 0, 10, 252, 18, 10);
-    shortBarLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(238, 0, 10, 234, 18, 10);
-    shortBarLayout.groupBox                     = {234, 0, 66, 10};
+    shortBarLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(277, 0, 10, 276, 24, 10);
+    shortBarLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(265, 0, 10, 264, 12, 10);
+    shortBarLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(253, 0, 10, 252, 12, 10);
+    shortBarLayout.groupBox                     = {252, 0, 48, 10};
 
     SBarLayout closeOnlyRightLayout;
-    closeOnlyRightLayout.buttons[BAR_BUTTON_CLOSE] = makeGeometry(8, 12, 16, 4, 36, 40);
+    closeOnlyRightLayout.buttons[BAR_BUTTON_CLOSE] = makeGeometry(5, 9, 22, 4, 36, 40);
     closeOnlyRightLayout.groupBox                  = {4, 0, 36, 40};
 
     SBarLayout twoButtonsLeftLayout;
-    twoButtonsLeftLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(16, 12, 16, 0, 36, 40);
-    twoButtonsLeftLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(40, 12, 16, 36, 24, 40);
+    twoButtonsLeftLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(13, 9, 22, 0, 36, 40);
+    twoButtonsLeftLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(37, 9, 22, 36, 24, 40);
     twoButtonsLeftLayout.groupBox                     = {0, 0, 60, 40};
 
     SBarLayout allFitRightLayout;
-    allFitRightLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(52, 12, 16, 48, 36, 40);
-    allFitRightLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(28, 12, 16, 24, 24, 40);
-    allFitRightLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(4, 12, 16, 0, 24, 40);
+    allFitRightLayout.buttons[BAR_BUTTON_CLOSE]    = makeGeometry(49, 9, 22, 48, 36, 40);
+    allFitRightLayout.buttons[BAR_BUTTON_MAXIMIZE] = makeGeometry(25, 9, 22, 24, 24, 40);
+    allFitRightLayout.buttons[BAR_BUTTON_MINIMIZE] = makeGeometry(1, 9, 22, 0, 24, 40);
     allFitRightLayout.groupBox                     = {0, 0, 84, 40};
 
     SBarLayout noRoomLayout;

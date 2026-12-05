@@ -4,7 +4,6 @@ SButtonStateUpdate CButtonStateMachine::onPointerMove(const SBarLayout& layout, 
     const auto PREVIOUS_STATE = state();
 
     m_buttonAtPointer = layout.findButtonAt(x, y);
-    m_isOverGroup     = layout.groupBox.containsPoint(x, y);
 
     return {.isStateChanged = state() != PREVIOUS_STATE};
 }
@@ -13,7 +12,6 @@ SButtonStateUpdate CButtonStateMachine::onPointerLeave() {
     const auto PREVIOUS_STATE = state();
 
     m_buttonAtPointer.reset();
-    m_isOverGroup = false;
 
     return {.isStateChanged = state() != PREVIOUS_STATE};
 }
@@ -37,10 +35,10 @@ SButtonStateUpdate CButtonStateMachine::onRelease() {
 
 SButtonState CButtonStateMachine::state() const {
     if (!m_armedButton)
-        return {.hoveredButton = m_buttonAtPointer, .pressedButton = std::nullopt, .isOverGroup = m_isOverGroup};
+        return {.hoveredButton = m_buttonAtPointer, .pressedButton = std::nullopt};
 
     const auto ACTIVE_BUTTON = m_buttonAtPointer == m_armedButton ? m_armedButton : std::nullopt;
-    return {.hoveredButton = ACTIVE_BUTTON, .pressedButton = ACTIVE_BUTTON, .isOverGroup = m_isOverGroup};
+    return {.hoveredButton = ACTIVE_BUTTON, .pressedButton = ACTIVE_BUTTON};
 }
 
 bool CButtonStateMachine::hasArmedButton() const {

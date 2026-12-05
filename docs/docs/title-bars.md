@@ -101,8 +101,8 @@ tiled layout. The title fills the space the buttons leave.
 
 ### Buttons
 
-The buttons are 16 px discs, 8 px apart and 16 px from the bar's edge. The order depends on
-`bars:button_side`:
+Each button is a 22 px circle, 2 px from the next one and 13 px from the bar's edge. The order
+depends on `bars:button_side`:
 
 | `bars:button_side` | Order from the left |
 |---|---|
@@ -124,20 +124,33 @@ minimized, and focusing it there moves it back to the active workspace.
 
 ### States
 
-- **Focused:** the bar and the title use `bars:color` and `bars:title_color`, and the discs use their
-  role colors.
-- **Unfocused:** the bar uses `bars:inactive_color`, the title `bars:inactive_title_color` and the
-  discs `bars:inactive_button_color`.
-- **Pointer over the buttons:** all three discs take their role colors and show their icons in the
-  matching icon color, whether or not the window has the focus. The icons are hidden otherwise.
-- **Pointer over one button:** that disc gets a state layer of 8 % in its icon color.
-- **Pressed:** the state layer is 10 %. A button fires on release, only while the pointer is still on
-  the button it was pressed on.
+The bar uses `bars:color` and the title `bars:title_color` on a focused window, and
+`bars:inactive_color` and `bars:inactive_title_color` on an unfocused one. The buttons follow KDE
+Breeze and take their colors from these two: below, the title color and the bar color are the ones for
+the window's focus.
 
-The colors fade in and out. A window with the `no_anim` rule changes at once.
+- **Idle:** no circle; the icon is drawn in the title color.
+- **Pointer over a button:** a circle in the title color shows behind the icon, and the icon turns to
+  the bar color. The Close circle is `bars:close_color` mixed 25 % toward the title color on a focused window,
+  and `bars:close_color` itself on an unfocused one.
+- **Pressed:** the circle is the bar color mixed 30 % toward the title color, and the Close circle is
+  `bars:close_color` mixed halfway toward the bar color. The icon stays in the bar color. A button
+  fires on release, only while the pointer is still on the button it was pressed on.
 
-The icons are strokes with round caps and joins, drawn at the disc's size in device pixels. The
-stroke is 2 px wide on a 16 px disc and scales with it.
+The circle and the icon color fade in and out, and so do the colors on a focus change. A window with
+the `no_anim` rule changes at once.
+
+The icons are drawn on an 18-unit grid that the circle fills, in KDE Breeze's shapes:
+
+| Icon | Strokes |
+|---|---|
+| Close | (5,5)–(13,13) and (13,5)–(5,13) |
+| Minimize | (4,7), (9,12), (14,7) |
+| Maximize | (4,11), (9,6), (14,11) |
+| Restore | the closed diamond (4,9), (9,4), (14,9), (9,14) |
+
+The strokes are one unit wide and never thinner than 1 device pixel, with round caps, mitered joins on
+the chevrons and round joins on the diamond. They are drawn at the circle's size in device pixels.
 
 ### Pointer
 
@@ -349,13 +362,7 @@ Every option lives under `plugin:proscenio_hyprland:bars:`.
 | `title_size` | int | 14 | The title's font size, at least 1 |
 | `title_weight` | font weight | 500 | The title's weight, a number from 100 to 1000 or a name such as `bold` |
 | `button_side` | string | `right` | `right` or `left` |
-| `close_color` | color | `#F2B8B5` | The Close disc |
-| `close_icon_color` | color | `#601410` | The Close icon and its state layer |
-| `minimize_color` | color | `#EFB8C8` | The Minimize disc |
-| `minimize_icon_color` | color | `#492532` | The Minimize icon and its state layer |
-| `maximize_color` | color | `#D0BCFF` | The Maximize disc |
-| `maximize_icon_color` | color | `#381E72` | The Maximize icon and its state layer |
-| `inactive_button_color` | color | `#36343B` | All three discs on an unfocused window |
+| `close_color` | color | `#F2B8B5` | The Close circle under the pointer, from which the pressed one is mixed |
 
 The [region selector](region-selector.md#picking-a-window) reads `bars:height` and the
 [window list](#listing-the-windows-with-a-bar) to take a window together with its bar. **Appearance › Windows › Title bars** in the
@@ -385,10 +392,7 @@ the source color in `color.txt`, the scheme type and the current mode:
 | `bars:color`, `bars:inactive_color` | The `BackgroundNormal` of `Colors:Header` in the Qt scheme with `appearance.wallpaperTheming.enableQtApps` on, so that a bar and a Qt app's toolbar have one color; `surface_container` with it off |
 | `bars:title_color` | `on_surface` |
 | `bars:inactive_title_color` | `on_surface_variant` |
-| `bars:inactive_button_color` | `surface_container_highest` |
-| `bars:close_color`, `bars:close_icon_color` | `error`, `on_error` |
-| `bars:minimize_color`, `bars:minimize_icon_color` | `tertiary`, `on_tertiary` |
-| `bars:maximize_color`, `bars:maximize_icon_color` | `primary`, `on_primary` |
+| `bars:close_color` | `error` |
 
 The options go in [one guarded line](hyprland.md#title-bar-colors) in `settings/appearance.lua`, which
 overrides what the Hyprland config set before it. The shell also writes the line when it starts, from

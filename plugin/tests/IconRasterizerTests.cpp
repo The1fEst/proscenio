@@ -27,49 +27,55 @@ struct SIconShape {
     std::vector<SDesignPoint> emptyPoints;
     double                    inkArea;
     bool                      isVerticallySymmetric;
+    double                    inkCenterY;
 };
 
-constexpr double                     DESIGN_SIZE        = 16;
+constexpr double                     DESIGN_SIZE        = 18;
 constexpr double                     INKED_COVERAGE     = 0.7;
 constexpr double                     EMPTY_COVERAGE     = 0.02;
 constexpr double                     INK_AREA_TOLERANCE = 0.03;
 constexpr int                        MIRROR_TOLERANCE   = 10;
 constexpr uint8_t                    INK_ALPHA_FLOOR    = 64;
 
-static const std::vector<int>        SIZES = {16, 26, 40};
+static const std::vector<int>        SIZES         = {22, 33, 44};
+static const std::vector<int>        SAMPLED_SIZES = {36, 44, 66};
 
 static const std::vector<SIconShape> SHAPES = {
     {
         "minimize",
         BAR_ICON_MINIMIZE,
-        {{-4, -2}, {-2, 0}, {0, 2}, {2, 0}, {4, -2}},
-        {{0, -5}, {0, -4}, {0, -2}, {0, 5}, {-4, 2}, {4, 2}},
-        25.56,
+        {{-5, -2}, {-2.5, 0.5}, {0, 3}, {2.5, 0.5}, {5, -2}},
+        {{0, -4}, {0, -2}, {0, 0}, {0, 5}, {-5, 2}, {5, 2}},
+        14.93,
         false,
+        0.5,
     },
     {
         "maximize",
         BAR_ICON_MAXIMIZE,
-        {{-4, 2}, {-2, 0}, {0, -2}, {2, 0}, {4, 2}},
-        {{0, 5}, {0, 4}, {0, 2}, {0, -5}, {-4, -2}, {4, -2}},
-        25.56,
+        {{-5, 2}, {-2.5, -0.5}, {0, -3}, {2.5, -0.5}, {5, 2}},
+        {{0, 4}, {0, 2}, {0, 0}, {0, -5}, {-5, -2}, {5, -2}},
+        14.93,
         false,
+        -0.5,
     },
     {
         "restore",
         BAR_ICON_RESTORE,
-        {{-4, 0}, {-2, -2}, {0, -4}, {2, -2}, {4, 0}, {2, 2}, {0, 4}, {-2, 2}},
-        {{0, 0}, {-5, -5}, {5, -5}, {-5, 5}, {5, 5}},
-        44.39,
+        {{-5, 0}, {-2.5, -2.5}, {0, -5}, {2.5, -2.5}, {5, 0}, {2.5, 2.5}, {0, 5}, {-2.5, 2.5}},
+        {{0, 0}, {-6, 0}, {-5, -5}, {5, -5}, {-5, 5}, {5, 5}},
+        28.07,
         true,
+        0,
     },
     {
         "close",
         BAR_ICON_CLOSE,
         {{-4, -4}, {-2, -2}, {0, 0}, {2, 2}, {4, 4}, {4, -4}, {2, -2}, {-2, 2}, {-4, 4}},
         {{0, -4}, {0, 4}, {-4, 0}, {4, 0}},
-        47.54,
+        23.20,
         true,
+        0,
     },
 };
 
@@ -125,7 +131,7 @@ static double measureInkArea(cairo_surface_t* surface) {
 
 static void testIconsDrawTheirShapes() {
     for (const auto& shape : SHAPES) {
-        for (const int size : SIZES) {
+        for (const int size : SAMPLED_SIZES) {
             const auto SURFACE = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size);
             const auto LABEL   = std::format("{} at {}", shape.name, size);
 
@@ -141,13 +147,25 @@ static void testIconsDrawTheirShapes() {
     }
 }
 
-static void testStrokeCapsAndJoinsAreRound() {
-    const auto SURFACE = rasterizeIcon(BAR_ICON_MINIMIZE, {1, 1, 1, 1}, 160);
+static void testStrokeCapsAndJoins() {
+    const auto MINIMIZE_SURFACE = rasterizeIcon(BAR_ICON_MINIMIZE, {1, 1, 1, 1}, 360);
+    const auto RESTORE_SURFACE  = rasterizeIcon(BAR_ICON_RESTORE, {1, 1, 1, 1}, 360);
 
-    expect(sampleCoverage(SURFACE.get(), {-4.64, -2.64}) >= INKED_COVERAGE, "the cap reaches past the end of the line");
-    expect(sampleCoverage(SURFACE.get(), {-4, -3.27}) <= EMPTY_COVERAGE, "the cap has no square corner");
-    expect(sampleCoverage(SURFACE.get(), {0, 2.9}) >= INKED_COVERAGE, "the join is not beveled");
-    expect(sampleCoverage(SURFACE.get(), {0, 3.3}) <= EMPTY_COVERAGE, "the join is not mitered");
+    expect(sampleCoverage(MINIMIZE_SURFACE.get(), {-5.3, -2.3}) >= INKED_COVERAGE, "the cap reaches past the end of the line");
+    expect(sampleCoverage(MINIMIZE_SURFACE.get(), {-5, -2.65}) <= EMPTY_COVERAGE, "the cap has no square corner");
+    expect(sampleCoverage(MINIMIZE_SURFACE.get(), {0, 3.6}) >= INKED_COVERAGE, "the chevron's join is mitered");
+    expect(sampleCoverage(RESTORE_SURFACE.get(), {0, -5.4}) >= INKED_COVERAGE, "the diamond's join is not beveled");
+    expect(sampleCoverage(RESTORE_SURFACE.get(), {0, -5.62}) <= EMPTY_COVERAGE, "the diamond's join is round");
+}
+
+static void testStrokeIsAtLeastOnePixel() {
+    constexpr int    SIZE          = 9;
+    constexpr double EXPECTED_AREA = 11.88;
+
+    const auto       SURFACE = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, SIZE);
+    const double     AREA    = measureInkArea(SURFACE.get());
+
+    expect(std::abs(AREA - EXPECTED_AREA) <= EXPECTED_AREA * 0.1, std::format("ink area {:.2f} px of a one-pixel stroke on a {} px surface", AREA, SIZE));
 }
 
 static void testIconsAreSymmetric() {
@@ -186,7 +204,7 @@ static void testIconsAreCenteredAndFit() {
             expect(INK.maxX >= 0, "icon has ink: " + LABEL);
             expect(INK.minX > 0 && INK.minY > 0 && INK.maxX < size - 1 && INK.maxY < size - 1, "ink fits inside the surface: " + LABEL);
             expect(std::abs((INK.minX + INK.maxX + 1) / 2.0 - size / 2.0) <= 1.0, "ink is centered horizontally: " + LABEL);
-            expect(std::abs((INK.minY + INK.maxY + 1) / 2.0 - size / 2.0) <= 1.0, "ink is centered vertically: " + LABEL);
+            expect(std::abs((INK.minY + INK.maxY + 1) / 2.0 - size / 2.0 - shape.inkCenterY * size / DESIGN_SIZE) <= 1.0, "ink is centered vertically: " + LABEL);
         }
     }
 }
@@ -248,7 +266,8 @@ static void testTranslucentCrossingIsBlendedOnce() {
 
 int main() {
     testIconsDrawTheirShapes();
-    testStrokeCapsAndJoinsAreRound();
+    testStrokeCapsAndJoins();
+    testStrokeIsAtLeastOnePixel();
     testIconsAreSymmetric();
     testIconsAreCenteredAndFit();
     testPixelsArePremultipliedBgra();

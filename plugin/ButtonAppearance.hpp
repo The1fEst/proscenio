@@ -2,16 +2,21 @@
 
 #include "ButtonStateMachine.hpp"
 
-constexpr float HOVER_STATE_LAYER_ALPHA = 0.08F;
-constexpr float PRESS_STATE_LAYER_ALPHA = 0.10F;
+#include <cstdint>
 
-struct SButtonAppearance {
-    bool  usesRoleColor   = false;
-    float iconAlpha       = 0;
-    float stateLayerAlpha = 0;
-
-    bool  operator==(const SButtonAppearance&) const = default;
+struct SButtonPalette {
+    uint32_t barColor   = 0;
+    uint32_t titleColor = 0;
+    uint32_t closeColor = 0;
 };
 
-SButtonAppearance computeButtonAppearance(eBarButton button, const SButtonState& state, bool isWindowFocused);
+struct SButtonAppearance {
+    uint32_t circleColor       = 0;
+    float    invertedIconAlpha = 0;
+
+    bool     operator==(const SButtonAppearance&) const = default;
+};
+
+uint32_t          mixColors(uint32_t startColor, uint32_t endColor, float progress);
+SButtonAppearance computeButtonAppearance(eBarButton button, const SButtonState& state, const SButtonPalette& palette, bool isWindowFocused);
 eBarIcon          selectIcon(eBarButton button, bool isWindowMaximized);

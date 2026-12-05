@@ -56,16 +56,10 @@ const PER_MONITOR: &str = "/background/perMonitor/enable";
 const OVERRIDES: &str = "/background/perMonitor/wallpapers";
 
 const SCHEME_FILE: &str = "scheme.txt";
-const BAR_COLOR_ROLES: [(&str, Role); 9] = [
+const BAR_COLOR_ROLES: [(&str, Role); 3] = [
     ("title_color", Role::OnSurface),
     ("inactive_title_color", Role::OnSurfaceVariant),
-    ("inactive_button_color", Role::SurfaceContainerHighest),
     ("close_color", Role::Error),
-    ("close_icon_color", Role::OnError),
-    ("minimize_color", Role::Tertiary),
-    ("minimize_icon_color", Role::OnTertiary),
-    ("maximize_color", Role::Primary),
-    ("maximize_icon_color", Role::OnPrimary),
 ];
 
 const LOCK_FILE: &str = "switchwall.lock";

@@ -148,16 +148,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     config.buttonSide     = makeShared<Config::Values::CStringValue>("plugin:proscenio_hyprland:bars:button_side", "Side of the bar the buttons sit on: right or left", "right");
     config.barBehavior    = makeShared<Config::Values::CStringValue>("plugin:proscenio_hyprland:bars:behavior", "Windows that get a bar: float or all", "float",
                                                                      Config::Values::SStringValueOptions{.validator = validateBarBehavior});
-    config.closeColor     = makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:close_color", "Color of the close button", 0xFFF2B8B5);
-    config.closeIconColor = makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:close_icon_color", "Color of the close icon and its state layer", 0xFF601410);
-    config.minimizeColor  = makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:minimize_color", "Color of the minimize button", 0xFFEFB8C8);
-    config.minimizeIconColor =
-        makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:minimize_icon_color", "Color of the minimize icon and its state layer", 0xFF492532);
-    config.maximizeColor = makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:maximize_color", "Color of the maximize button", 0xFFD0BCFF);
-    config.maximizeIconColor =
-        makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:maximize_icon_color", "Color of the maximize icon and its state layer", 0xFF381E72);
-    config.inactiveButtonColor =
-        makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:inactive_button_color", "Color of the buttons on an unfocused window", 0xFF36343B);
+    config.closeColor     = makeShared<Config::Values::CColorValue>("plugin:proscenio_hyprland:bars:close_color", "Color of the close button's hover circle", 0xFFF2B8B5);
 
     HyprlandAPI::addConfigValueV2(PHANDLE, config.barsEnabled);
     HyprlandAPI::addConfigValueV2(PHANDLE, config.barHeight);
@@ -171,12 +162,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, config.buttonSide);
     HyprlandAPI::addConfigValueV2(PHANDLE, config.barBehavior);
     HyprlandAPI::addConfigValueV2(PHANDLE, config.closeColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.closeIconColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.minimizeColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.minimizeIconColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.maximizeColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.maximizeIconColor);
-    HyprlandAPI::addConfigValueV2(PHANDLE, config.inactiveButtonColor);
 
     HyprlandAPI::registerHyprCtlCommand(PHANDLE, {.name = PLUGIN_NAME, .match = IPC::Socket1::COMMAND_MATCH_PREFIX, .handler = listWindowsWithBar});
     HyprlandAPI::addLuaFunction(PHANDLE, PLUGIN_NAME, "toggle_fullscreen", toggleFullscreenFromLua);

@@ -7,7 +7,6 @@
 struct SButtonState {
     std::optional<eBarButton> hoveredButton;
     std::optional<eBarButton> pressedButton;
-    bool                      isOverGroup = false;
 
     bool                      operator==(const SButtonState&) const = default;
 };
@@ -32,5 +31,4 @@ class CButtonStateMachine {
   private:
     std::optional<eBarButton> m_buttonAtPointer;
     std::optional<eBarButton> m_armedButton;
-    bool                      m_isOverGroup = false;
 };

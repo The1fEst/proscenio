@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-constexpr double BUTTON_GAP  = 8.0;
-constexpr double BAR_PADDING = 16.0;
+constexpr double BUTTON_GAP  = 2.0;
+constexpr double BAR_PADDING = 13.0;
 
 bool             SLayoutBox::containsPoint(double pointX, double pointY) const {
     return pointX >= x && pointX < x + w && pointY >= y && pointY < y + h;

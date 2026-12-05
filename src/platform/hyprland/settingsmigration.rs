@@ -18,7 +18,7 @@ const OLD_BAR_LINE_END: &str = " } } }) end end";
 const BAR_LINE_START: &str = "for _, plugin in ipairs(hl.get_loaded_plugins()) do if plugin.name == \"proscenio_hyprland\" then hl.config({ plugin = { proscenio_hyprland = { bars = { ";
 const BAR_LINE_END: &str = " } } } }) end end";
 
-const BAR_OPTION_NAMES: [(&str, &str); 16] = [
+const BAR_OPTION_NAMES: [(&str, &str); 10] = [
     ("bar_height", "height"),
     ("bar_color", "color"),
     ("inactive_bar_color", "inactive_color"),
@@ -29,12 +29,15 @@ const BAR_OPTION_NAMES: [(&str, &str); 16] = [
     ("title_weight", "title_weight"),
     ("button_side", "button_side"),
     ("close_color", "close_color"),
-    ("close_icon_color", "close_icon_color"),
-    ("minimize_color", "minimize_color"),
-    ("minimize_icon_color", "minimize_icon_color"),
-    ("maximize_color", "maximize_color"),
-    ("maximize_icon_color", "maximize_icon_color"),
-    ("inactive_button_color", "inactive_button_color"),
+];
+
+const REMOVED_BAR_OPTIONS: [&str; 6] = [
+    "close_icon_color",
+    "minimize_color",
+    "minimize_icon_color",
+    "maximize_color",
+    "maximize_icon_color",
+    "inactive_button_color",
 ];
 
 const AREAS: [Area; 10] = [
@@ -173,18 +176,43 @@ fn rename_bar_option(option: &str) -> Option<String> {
     Some(new_option)
 }
 
+fn is_kept_bar_option(option: &str) -> bool {
+    let name = option.split_once(" = ").map_or(option, |(name, _)| name);
+    !REMOVED_BAR_OPTIONS.contains(&name)
+}
+
+fn format_bar_line(options: &[String]) -> String {
+    if options.is_empty() {
+        return String::new();
+    }
+    format!("{BAR_LINE_START}{}{BAR_LINE_END}", options.join(", "))
+}
+
 fn rename_bar_line(statement: &str) -> Option<String> {
     let options = statement
         .strip_prefix(OLD_BAR_LINE_START)?
         .strip_suffix(OLD_BAR_LINE_END)?;
     let new_options = options
         .split(", ")
+        .filter(|option| is_kept_bar_option(option))
         .map(rename_bar_option)
         .collect::<Option<Vec<String>>>()?;
-    Some(format!(
-        "{BAR_LINE_START}{}{BAR_LINE_END}",
-        new_options.join(", ")
-    ))
+    Some(format_bar_line(&new_options))
+}
+
+fn drop_removed_bar_options(statement: &str) -> Option<String> {
+    let options = statement
+        .strip_prefix(BAR_LINE_START)?
+        .strip_suffix(BAR_LINE_END)?;
+    if options.split(", ").all(is_kept_bar_option) {
+        return None;
+    }
+    let kept_options: Vec<String> = options
+        .split(", ")
+        .filter(|option| is_kept_bar_option(option))
+        .map(str::to_owned)
+        .collect();
+    Some(format_bar_line(&kept_options))
 }
 
 fn move_lines(
@@ -203,9 +231,12 @@ fn move_lines(
                 continue;
             }
             let code = statement.trim_end();
-            if let Some(bar_line) = rename_bar_line(code) {
-                remainder.push_str(&bar_line);
-                remainder.push_str(&line[code.len()..]);
+            if let Some(bar_line) = rename_bar_line(code).or_else(|| drop_removed_bar_options(code))
+            {
+                if !bar_line.is_empty() {
+                    remainder.push_str(&bar_line);
+                    remainder.push_str(&line[code.len()..]);
+                }
                 continue;
             }
             match option_of(statement).and_then(|option| Some((option_area(&option)?, option))) {
@@ -514,7 +545,7 @@ mod tests {
                     "bar_color = \"rgb(211f26)\", inactive_bar_color = \"rgb(211f26)\", title_color = \"rgb(e6e0e9)\", inactive_title_color = \"rgb(cac4d0)\", inactive_button_color = \"rgb(36343b)\", close_color = \"rgb(f2b8b5)\", close_icon_color = \"rgb(601410)\", minimize_color = \"rgb(efb8c8)\", minimize_icon_color = \"rgb(492532)\", maximize_color = \"rgb(d0bcff)\", maximize_icon_color = \"rgb(381e72)\"",
                 ),
                 build_new_line(
-                    "color = \"rgb(211f26)\", inactive_color = \"rgb(211f26)\", title_color = \"rgb(e6e0e9)\", inactive_title_color = \"rgb(cac4d0)\", inactive_button_color = \"rgb(36343b)\", close_color = \"rgb(f2b8b5)\", close_icon_color = \"rgb(601410)\", minimize_color = \"rgb(efb8c8)\", minimize_icon_color = \"rgb(492532)\", maximize_color = \"rgb(d0bcff)\", maximize_icon_color = \"rgb(381e72)\"",
+                    "color = \"rgb(211f26)\", inactive_color = \"rgb(211f26)\", title_color = \"rgb(e6e0e9)\", inactive_title_color = \"rgb(cac4d0)\", close_color = \"rgb(f2b8b5)\"",
                 ),
             ),
             (
@@ -553,6 +584,63 @@ mod tests {
                 move_lines(vec![(Area::Appearance, old_text)], &|_| None),
                 vec![(Area::Appearance, new_text)],
                 "{name}, without a final newline"
+            );
+        }
+    }
+
+    #[test]
+    fn the_title_bar_options_the_plugin_dropped_are_removed() {
+        let build_line = |plugin: &str, options: &str| {
+            let scope = if plugin == "proscenio_bars" {
+                format!("{plugin} = {{ {options} }}")
+            } else {
+                format!("{plugin} = {{ bars = {{ {options} }} }}")
+            };
+            format!(
+                "for _, plugin in ipairs(hl.get_loaded_plugins()) do if plugin.name == \"{plugin}\" then hl.config({{ plugin = {{ {scope} }} }}) end end"
+            )
+        };
+        let removed_options = "inactive_button_color = \"rgb(36343b)\", close_icon_color = \"rgb(601410)\", minimize_color = \"rgb(efb8c8)\", minimize_icon_color = \"rgb(492532)\", maximize_color = \"rgb(d0bcff)\", maximize_icon_color = \"rgb(381e72)\"";
+        let kept_line = build_line(
+            "proscenio_hyprland",
+            "color = \"rgb(211f26)\", title_color = \"rgb(e6e0e9)\", close_color = \"rgb(f2b8b5)\"",
+        );
+        let cases = [
+            (
+                "every color",
+                build_line(
+                    "proscenio_hyprland",
+                    &format!(
+                        "color = \"rgb(211f26)\", title_color = \"rgb(e6e0e9)\", {removed_options}, close_color = \"rgb(f2b8b5)\""
+                    ),
+                ),
+                format!("{kept_line}\n"),
+            ),
+            (
+                "only dropped colors",
+                build_line("proscenio_hyprland", removed_options),
+                String::new(),
+            ),
+            (
+                "only dropped colors under the old plugin name",
+                build_line("proscenio_bars", removed_options),
+                String::new(),
+            ),
+            (
+                "no dropped colors",
+                kept_line.clone(),
+                format!("{kept_line}\n"),
+            ),
+        ];
+        for (name, old_line, new_text) in cases {
+            let other_line = "hl.config({ decoration = { rounding = 10 } })";
+            assert_eq!(
+                move_lines(
+                    vec![(Area::Appearance, format!("{other_line}\n{old_line}\n"))],
+                    &|_| None
+                ),
+                vec![(Area::Appearance, format!("{other_line}\n{new_text}"))],
+                "{name}"
             );
         }
     }

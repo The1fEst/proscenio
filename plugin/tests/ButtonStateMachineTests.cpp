@@ -38,8 +38,7 @@ constexpr SPoint       LEFT_MINIMIZE  = {48, 20};
 constexpr SPoint       LEFT_MAXIMIZE  = {72, 20};
 constexpr SPoint       LEFT_FREE      = {200, 20};
 
-constexpr SButtonState IDLE_STATE           = {};
-constexpr SButtonState ARMED_IN_GROUP_STATE = {.hoveredButton = std::nullopt, .pressedButton = std::nullopt, .isOverGroup = true};
+constexpr SButtonState IDLE_STATE = {};
 
 static SStep           makeMove(SPoint point, SButtonState expectedState, bool isStateChanged) {
     return {INPUT_MOVE, point, expectedState, {.isStateChanged = isStateChanged}};
@@ -58,11 +57,11 @@ static SStep makeRelease(SButtonState expectedState, bool isStateChanged, std::o
 }
 
 static SButtonState makeHoverState(eBarButton button) {
-    return {.hoveredButton = button, .pressedButton = std::nullopt, .isOverGroup = true};
+    return {.hoveredButton = button, .pressedButton = std::nullopt};
 }
 
 static SButtonState makePressState(eBarButton button) {
-    return {.hoveredButton = button, .pressedButton = button, .isOverGroup = true};
+    return {.hoveredButton = button, .pressedButton = button};
 }
 
 static SScenario makeClickScenario(const char* name, eButtonSide side, SPoint point, eBarButton button) {
@@ -114,7 +113,7 @@ int main() {
          {
              makeMove(LEFT_CLOSE, makeHoverState(BAR_BUTTON_CLOSE), true),
              makePress(makePressState(BAR_BUTTON_CLOSE), true),
-             makeMove(LEFT_MAXIMIZE, ARMED_IN_GROUP_STATE, true),
+             makeMove(LEFT_MAXIMIZE, IDLE_STATE, true),
              makeRelease(makeHoverState(BAR_BUTTON_MAXIMIZE), true),
          }},
         {"release off the bar cancels",
@@ -143,8 +142,8 @@ int main() {
          {
              makeMove(RIGHT_CLOSE, makeHoverState(BAR_BUTTON_CLOSE), true),
              makePress(makePressState(BAR_BUTTON_CLOSE), true),
-             makeMove(RIGHT_MAXIMIZE, ARMED_IN_GROUP_STATE, true),
-             makeMove(RIGHT_MINIMIZE, ARMED_IN_GROUP_STATE, false),
+             makeMove(RIGHT_MAXIMIZE, IDLE_STATE, true),
+             makeMove(RIGHT_MINIMIZE, IDLE_STATE, false),
              makeMove(RIGHT_CLOSE, makePressState(BAR_BUTTON_CLOSE), true),
          }},
         {"a press on the free area never arms",
@@ -175,14 +174,14 @@ int main() {
          {
              makeMove(RIGHT_CLOSE, makeHoverState(BAR_BUTTON_CLOSE), true),
              makePress(makePressState(BAR_BUTTON_CLOSE), true),
-             makeMove(RIGHT_MINIMIZE, ARMED_IN_GROUP_STATE, true),
+             makeMove(RIGHT_MINIMIZE, IDLE_STATE, true),
              makePress(makePressState(BAR_BUTTON_MINIMIZE), true),
              makeRelease(makeHoverState(BAR_BUTTON_MINIMIZE), true, BAR_BUTTON_MINIMIZE),
          }},
     };
 
     for (const auto& scenario : SCENARIOS) {
-        const auto          LAYOUT = computeBarLayout(300, 40, scenario.side, 16);
+        const auto          LAYOUT = computeBarLayout(300, 40, scenario.side, 22);
         CButtonStateMachine machine;
 
         for (size_t i = 0; i < scenario.steps.size(); ++i) {

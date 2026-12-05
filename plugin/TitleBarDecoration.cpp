@@ -46,7 +46,7 @@
 
 using namespace Render::GL;
 
-constexpr double  DISC_SIZE                = 16.0;
+constexpr double  DISC_SIZE                = 22.0;
 constexpr double  DRAG_THRESHOLD           = 4.0;
 constexpr int     BAR_PRIORITY             = 10005;
 constexpr auto    DOUBLE_CLICK_INTERVAL_MS = std::chrono::milliseconds(400);
@@ -121,30 +121,6 @@ static CHyprColor toColor(Config::INTEGER color) {
     return CHyprColor{sc<uint64_t>(color)};
 }
 
-static Config::INTEGER selectRoleColor(eBarButton button) {
-    const auto& CONFIG = g_pGlobalState->config;
-
-    switch (button) {
-        case BAR_BUTTON_CLOSE: return CONFIG.closeColor->value();
-        case BAR_BUTTON_MINIMIZE: return CONFIG.minimizeColor->value();
-        case BAR_BUTTON_MAXIMIZE: return CONFIG.maximizeColor->value();
-    }
-
-    return 0;
-}
-
-static Config::INTEGER selectIconColor(eBarButton button) {
-    const auto& CONFIG = g_pGlobalState->config;
-
-    switch (button) {
-        case BAR_BUTTON_CLOSE: return CONFIG.closeIconColor->value();
-        case BAR_BUTTON_MINIMIZE: return CONFIG.minimizeIconColor->value();
-        case BAR_BUTTON_MAXIMIZE: return CONFIG.maximizeIconColor->value();
-    }
-
-    return 0;
-}
-
 CTitleBarDecoration::CTitleBarDecoration(PHLWINDOW window) : IHyprWindowDecoration(window), m_window(window) {
     if (const auto MONITOR = window->m_monitor.lock())
         MONITOR->m_scheduledRecalc = true;
@@ -162,8 +138,7 @@ CTitleBarDecoration::CTitleBarDecoration(PHLWINDOW window) : IHyprWindowDecorati
 
     for (auto& animation : m_buttonAnimations) {
         createAnimation(animation.discColor, CHyprColor{});
-        createAnimation(animation.iconAlpha, 0.F);
-        createAnimation(animation.stateLayerAlpha, 0.F);
+        createAnimation(animation.invertedIconAlpha, 0.F);
     }
 
     syncAnimations(true);
@@ -323,16 +298,19 @@ void CTitleBarDecoration::syncAnimations(bool isInstant) {
     setGoal(m_barColor, toColor(m_isWindowFocused ? CONFIG.barColor->value() : CONFIG.inactiveBarColor->value()));
     setGoal(m_titleFocusAlpha, m_isWindowFocused ? 1.F : 0.F);
 
-    const auto STATE = m_buttonStateMachine.state();
+    const auto           STATE   = m_buttonStateMachine.state();
+    const SButtonPalette PALETTE = {
+        .barColor   = sc<uint32_t>(m_isWindowFocused ? CONFIG.barColor->value() : CONFIG.inactiveBarColor->value()),
+        .titleColor = sc<uint32_t>(m_isWindowFocused ? CONFIG.titleColor->value() : CONFIG.inactiveTitleColor->value()),
+        .closeColor = sc<uint32_t>(CONFIG.closeColor->value()),
+    };
 
     for (size_t i = 0; i < BAR_BUTTON_COUNT; ++i) {
-        const auto BUTTON     = sc<eBarButton>(i);
-        const auto APPEARANCE = computeButtonAppearance(BUTTON, STATE, m_isWindowFocused);
+        const auto APPEARANCE = computeButtonAppearance(sc<eBarButton>(i), STATE, PALETTE, m_isWindowFocused);
         auto&      animation  = m_buttonAnimations[i];
 
-        setGoal(animation.discColor, toColor(APPEARANCE.usesRoleColor ? selectRoleColor(BUTTON) : CONFIG.inactiveButtonColor->value()));
-        setGoal(animation.iconAlpha, APPEARANCE.iconAlpha);
-        setGoal(animation.stateLayerAlpha, APPEARANCE.stateLayerAlpha);
+        setGoal(animation.discColor, toColor(APPEARANCE.circleColor));
+        setGoal(animation.invertedIconAlpha, APPEARANCE.invertedIconAlpha);
     }
 }
 
@@ -585,8 +563,10 @@ static SP<Render::ITexture> resolveIconTexture(eBarButton button, eBarIcon icon,
 }
 
 void CTitleBarDecoration::renderButtons(Render::CRenderContext& ctx, const CBox& barBox, float scale, float alpha) {
-    const auto LAYOUT       = computeLayout();
-    const bool IS_MAXIMIZED = isMaximized();
+    const auto& CONFIG       = g_pGlobalState->config;
+    const auto  LAYOUT       = computeLayout();
+    const bool  IS_MAXIMIZED = isMaximized();
+    const float FOCUS_ALPHA  = m_titleFocusAlpha->value();
 
     for (size_t i = 0; i < LAYOUT.buttons.size(); ++i) {
         const auto& DISC_BOX = LAYOUT.buttons[i].discBox;
@@ -594,8 +574,8 @@ void CTitleBarDecoration::renderButtons(Render::CRenderContext& ctx, const CBox&
             continue;
 
         const auto   BUTTON      = sc<eBarButton>(i);
+        const auto   ICON        = selectIcon(BUTTON, IS_MAXIMIZED);
         const auto&  ANIMATION   = m_buttonAnimations[i];
-        const auto   ICON_COLOR  = selectIconColor(BUTTON);
         const double DEVICE_SIZE = std::max(2.0, std::round(DISC_BOX.w * scale / 2.0) * 2.0);
         const double RADIUS      = DEVICE_SIZE / 2.0;
         const CBox   DISC = {std::round(barBox.x + (DISC_BOX.x + DISC_BOX.w / 2.0) * scale - RADIUS), std::round(barBox.y + (DISC_BOX.y + DISC_BOX.h / 2.0) * scale - RADIUS),
@@ -604,19 +584,24 @@ void CTitleBarDecoration::renderButtons(Render::CRenderContext& ctx, const CBox&
         CHyprColor   discColor = ANIMATION.discColor->value();
         discColor.a *= alpha;
 
-        g_pHyprOpenGL->renderRect(ctx, DISC, discColor, {.round = sc<int>(RADIUS), .roundingPower = 2.F});
+        if (discColor.a > 0)
+            g_pHyprOpenGL->renderRect(ctx, DISC, discColor, {.round = sc<int>(RADIUS), .roundingPower = 2.F});
 
-        const float STATE_LAYER_ALPHA = ANIMATION.stateLayerAlpha->value();
+        const auto renderIcon = [&](Config::INTEGER focusedColor, Config::INTEGER unfocusedColor, float iconAlpha) {
+            if (iconAlpha <= 0)
+                return;
 
-        if (STATE_LAYER_ALPHA > 0)
-            g_pHyprOpenGL->renderRect(ctx, DISC, toColor(ICON_COLOR).modifyA(STATE_LAYER_ALPHA * alpha), {.round = sc<int>(RADIUS), .roundingPower = 2.F});
+            if (FOCUS_ALPHA < 1)
+                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, unfocusedColor, sc<int>(DEVICE_SIZE)), DISC, {.a = iconAlpha * alpha});
 
-        const float ICON_ALPHA = ANIMATION.iconAlpha->value();
+            if (FOCUS_ALPHA > 0)
+                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, focusedColor, sc<int>(DEVICE_SIZE)), DISC, {.a = iconAlpha * FOCUS_ALPHA * alpha});
+        };
 
-        if (ICON_ALPHA <= 0)
-            continue;
+        const float INVERTED_ICON_ALPHA = ANIMATION.invertedIconAlpha->value();
 
-        g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, selectIcon(BUTTON, IS_MAXIMIZED), ICON_COLOR, sc<int>(DEVICE_SIZE)), DISC, {.a = ICON_ALPHA * alpha});
+        renderIcon(CONFIG.titleColor->value(), CONFIG.inactiveTitleColor->value(), 1 - INVERTED_ICON_ALPHA);
+        renderIcon(CONFIG.barColor->value(), CONFIG.inactiveBarColor->value(), INVERTED_ICON_ALPHA);
     }
 }
 
