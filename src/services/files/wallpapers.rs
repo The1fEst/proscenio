@@ -43,6 +43,7 @@ type FileListener = Box<dyn Fn(&Path)>;
 
 pub struct Wallpapers {
     directory: RefCell<PathBuf>,
+    has_navigated: Cell<bool>,
     history: RefCell<Vec<PathBuf>>,
     position: Cell<usize>,
     query: RefCell<String>,
@@ -58,13 +59,10 @@ pub struct Wallpapers {
 
 impl Wallpapers {
     pub fn new() -> Rc<Self> {
-        let folder = start_folder(
-            &pictures().join("Wallpapers"),
-            Path::new(&crate::core::config::current().wallpaper),
-        );
         Rc::new(Wallpapers {
-            directory: RefCell::new(folder.clone()),
-            history: RefCell::new(vec![folder]),
+            directory: RefCell::default(),
+            has_navigated: Cell::new(false),
+            history: RefCell::new(vec![PathBuf::new()]),
             position: Cell::new(0),
             query: RefCell::new(String::new()),
             progress: Cell::new(Progress::Idle),
@@ -79,7 +77,17 @@ impl Wallpapers {
     }
 
     pub fn directory(&self) -> PathBuf {
-        self.directory.borrow().clone()
+        let folder = resolve_folder(
+            &self.directory.borrow(),
+            self.has_navigated.get(),
+            &pictures().join("Wallpapers"),
+            Path::new(&crate::core::config::current().wallpaper),
+        );
+        if *self.directory.borrow() != folder {
+            self.directory.replace(folder.clone());
+            self.history.borrow_mut()[0] = folder.clone();
+        }
+        folder
     }
 
     pub fn progress(&self) -> Progress {
@@ -181,6 +189,8 @@ impl Wallpapers {
     }
 
     fn go(&self, folder: PathBuf, should_remember: bool) {
+        let directory = self.directory();
+        self.has_navigated.set(true);
         if should_remember {
             let position = self.position.get();
             let mut history = self.history.borrow_mut();
@@ -190,7 +200,7 @@ impl Wallpapers {
                 self.position.set(history.len() - 1);
             }
         }
-        if *self.directory.borrow() == folder {
+        if directory == folder {
             return;
         }
         self.directory.replace(folder);
@@ -372,6 +382,18 @@ fn is_thumbnail_file(path: &Path) -> bool {
         && path.is_file()
 }
 
+fn resolve_folder(
+    folder: &Path,
+    has_navigated: bool,
+    wallpapers: &Path,
+    wallpaper: &Path,
+) -> PathBuf {
+    if has_navigated || folder.is_dir() {
+        return folder.to_path_buf();
+    }
+    start_folder(wallpapers, wallpaper)
+}
+
 fn start_folder(wallpapers: &Path, current: &Path) -> PathBuf {
     if wallpapers.is_dir() {
         return wallpapers.to_path_buf();
@@ -440,6 +462,28 @@ mod tests {
         assert_eq!(start_folder(&wallpapers, Path::new("")), wallpapers);
         std::fs::create_dir_all(&wallpapers).unwrap();
         assert_eq!(start_folder(&wallpapers, &current), wallpapers);
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_missing_folder_is_chosen_again_until_the_user_navigates() {
+        let root = std::env::temp_dir().join(format!("proscenio-rechoose-{}", std::process::id()));
+        let wallpapers = root.join("Pictures/Wallpapers");
+        let share_folder = root.join("share/proscenio");
+        std::fs::create_dir_all(&share_folder).unwrap();
+        let current = share_folder.join("default_wallpaper.jpg");
+        std::fs::write(&current, b"").unwrap();
+
+        assert_eq!(
+            resolve_folder(&wallpapers, false, &wallpapers, &current),
+            share_folder
+        );
+        assert_eq!(
+            resolve_folder(&wallpapers, true, &wallpapers, &current),
+            wallpapers
+        );
+        assert_eq!(resolve_folder(&root, false, &wallpapers, &current), root);
 
         std::fs::remove_dir_all(&root).unwrap();
     }
