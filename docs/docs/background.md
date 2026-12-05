@@ -189,7 +189,7 @@ The window takes input only over a widget that can be dragged: one that is enabl
 
 ### The clock
 
-![The cookie clock with the date in a bubble](/img/screenshots/background-clock.webp)
+![The cookie clock with the hour over the minutes](/img/screenshots/background-clock.webp)
 
 Keys are under `background.widgets.clock`.
 
