@@ -6,8 +6,9 @@ use std::cell::{Cell, RefCell};
 use std::f64::consts::PI;
 use std::rc::Rc;
 
+use crate::core::listeners::Subscription;
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Fade, Tween};
-use crate::ui::theme::{SharedTheme, Theme, rounding};
+use crate::ui::theme::{self, SharedTheme, Theme, rounding};
 use crate::ui::widgets::display::text::{self, Family};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
@@ -70,6 +71,7 @@ pub struct Slider {
     canvas: gtk4::DrawingArea,
     state: Rc<State>,
     tooltip: Rc<Tooltip>,
+    _reload_subscription: Subscription,
 }
 
 pub struct Options {
@@ -172,11 +174,21 @@ impl Slider {
         let tooltip = Tooltip::new(&holder, theme, tooltip::Kind::Styled);
         tooltip.place_like_qt();
 
-        let slider = Rc::new(Slider {
+        let slider = Rc::new_cyclic(|weak: &std::rc::Weak<Slider>| Slider {
             area: holder.upcast(),
             canvas: canvas.clone(),
             state: state.clone(),
             tooltip,
+            _reload_subscription: theme::subscribe_reloads({
+                let weak = weak.clone();
+                move || {
+                    let Some(slider) = weak.upgrade() else {
+                        return;
+                    };
+                    slider.retarget_icons(slider.now(), false);
+                    slider.canvas.queue_draw();
+                }
+            }),
         });
 
         canvas.set_draw_func({
@@ -335,6 +347,24 @@ impl Slider {
             .unwrap_or_else(glib::monotonic_time)
     }
 
+    fn retarget_icons(&self, now: i64, should_animate: bool) {
+        let state = &self.state;
+        let at = state.value.get().target();
+        let theme = state.theme.borrow();
+        state.icon_fade.retarget(
+            icon_color(&theme, state.is_near_full.get()),
+            now,
+            should_animate,
+        );
+        if let Some((_, place)) = state.secondary {
+            state.secondary_fade.retarget(
+                icon_color(&theme, at >= place - 0.1),
+                now,
+                should_animate,
+            );
+        }
+    }
+
     fn refresh(&self) {
         let state = &self.state;
         let now = self.now();
@@ -360,19 +390,7 @@ impl Slider {
             }
             state.margin.set(margin);
         }
-        {
-            let theme = state.theme.borrow();
-            state
-                .icon_fade
-                .retarget(icon_color(&theme, is_near_full), now, should_animate);
-            if let Some((_, place)) = state.secondary {
-                state.secondary_fade.retarget(
-                    icon_color(&theme, at >= place - 0.1),
-                    now,
-                    should_animate,
-                );
-            }
-        }
+        self.retarget_icons(now, should_animate);
         self.canvas.queue_draw();
         if state.is_ticking.replace(true) {
             return;

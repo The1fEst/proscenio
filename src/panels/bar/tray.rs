@@ -13,7 +13,7 @@ use crate::platform::dbus;
 use crate::platform::system::appicon;
 use crate::services::overlay::statusnotifierwatcher::host_name;
 use crate::ui::anim;
-use crate::ui::theme::{SharedTheme, pixel_size};
+use crate::ui::theme::{self, SharedTheme, pixel_size};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::{display::text, overlay::popup, overlay::tooltip};
@@ -637,6 +637,10 @@ async fn entry(
         }
     };
 
+    let reload_subscription = theme::subscribe_reloads({
+        let redraw = redraw.clone();
+        move || redraw()
+    });
     let subscription = tray.session.subscribe_to_signal(
         Some(&item.service),
         Some(ITEM),
@@ -645,6 +649,7 @@ async fn entry(
         None,
         gio::DBusSignalFlags::NONE,
         move |signal| {
+            let _ = &reload_subscription;
             if matches!(signal.signal_name, "NewToolTip" | "NewTitle") {
                 refresh_tooltip();
             }
