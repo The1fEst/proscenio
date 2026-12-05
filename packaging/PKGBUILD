@@ -26,6 +26,7 @@ makedepends=(
 )
 provides=('proscenio')
 conflicts=('proscenio')
+options=('!debug')
 
 source=("proscenio::git+https://github.com/The1fEst/proscenio.git")
 sha256sums=('SKIP')
