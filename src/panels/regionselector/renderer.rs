@@ -100,14 +100,45 @@ impl Selection {
         let phase = self.phase.get();
         let is_breathing = phase == Phase::Post;
         if phase == Phase::Select {
-            for bounds in [
-                rect(0.0, 0.0, width, y.max(0.0)),
-                rect(0.0, y + region_height, width, height - y - region_height),
-                rect(0.0, y, x.max(0.0), region_height),
-                rect(x + region_width, y, width - x - region_width, region_height),
-            ] {
-                if bounds.width() > 0.0 && bounds.height() > 0.0 {
-                    snapshot.append_color(&colors.overlay, &bounds);
+            let hit = self
+                .target_bounds
+                .get()
+                .filter(|_| region_width <= 0.0 && region_height <= 0.0)
+                .filter(|_| self.mode.get().picks_region())
+                .and_then(|bounds| {
+                    find_target(
+                        bounds,
+                        [
+                            (self.config.region.target_layers, &self.layers),
+                            (self.config.region.target_windows, &self.windows),
+                        ],
+                    )
+                });
+            if let Some((target, above)) = hit {
+                let [target_x, target_y, target_width, target_height] = target.bounds;
+                let outline = gsk::RoundedRect::from_rect(
+                    rect(target_x, target_y, target_width, target_height),
+                    target.radius as f32,
+                );
+                snapshot.push_mask(gsk::MaskMode::InvertedAlpha);
+                for part in uncovered_parts(&target.bounds, above) {
+                    snapshot.push_rounded_clip(&outline);
+                    snapshot.append_color(&RGBA::BLACK, &part);
+                    snapshot.pop();
+                }
+                snapshot.pop();
+                snapshot.append_color(&colors.overlay, &rect(0.0, 0.0, width, height));
+                snapshot.pop();
+            } else {
+                for bounds in [
+                    rect(0.0, 0.0, width, y.max(0.0)),
+                    rect(0.0, y + region_height, width, height - y - region_height),
+                    rect(0.0, y, x.max(0.0), region_height),
+                    rect(x + region_width, y, width - x - region_width, region_height),
+                ] {
+                    if bounds.width() > 0.0 && bounds.height() > 0.0 {
+                        snapshot.append_color(&colors.overlay, &bounds);
+                    }
                 }
             }
             let text = format!("{} x {}", region_width.round(), region_height.round());
@@ -324,6 +355,16 @@ fn rect(x: f64, y: f64, width: f64, height: f64) -> graphene::Rect {
     graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
 }
 
+fn find_target(bounds: [f64; 4], groups: [(bool, &[Target]); 2]) -> Option<(&Target, &[Target])> {
+    groups
+        .into_iter()
+        .filter(|(is_enabled, _)| *is_enabled)
+        .find_map(|(_, targets)| {
+            let position = targets.iter().position(|target| target.bounds == bounds)?;
+            Some((&targets[position], &targets[..position]))
+        })
+}
+
 fn uncovered_parts(bounds: &[f64; 4], above: &[Target]) -> Vec<graphene::Rect> {
     let pixel_rect = |[x, y, width, height]: [f64; 4]| {
         let (left, top) = (x.floor() as i32, y.floor() as i32);
@@ -371,5 +412,26 @@ mod tests {
             7500.0
         );
         assert!(uncovered_parts(&window, &[above([-10.0, -10.0, 200.0, 200.0])]).is_empty());
+    }
+
+    #[test]
+    fn the_targeted_window_comes_with_the_windows_above_it() {
+        let target = |bounds: [f64; 4]| Target {
+            bounds,
+            label: String::new(),
+            radius: 0.0,
+        };
+        let windows = [target([0.0; 4]), target([1.0; 4]), target([2.0; 4])];
+        let layers = [target([3.0; 4])];
+        let (found, above) = find_target([1.0; 4], [(true, &windows), (true, &layers)]).unwrap();
+        assert_eq!((found.bounds, above.len()), ([1.0; 4], 1));
+        assert!(find_target([1.0; 4], [(false, &windows), (true, &layers)]).is_none());
+        assert_eq!(
+            find_target([3.0; 4], [(true, &windows), (true, &layers)])
+                .unwrap()
+                .1
+                .len(),
+            0
+        );
     }
 }
