@@ -10,9 +10,10 @@ use std::time::Duration;
 use super::ppm;
 use super::screenshot::{self, Crop};
 use super::stitch::{Axis, Frame, Outcome, Stitcher};
-use super::{Phase, RegionSelector, Selection};
+use super::{Phase, REGION_BORDER, REGION_RADIUS, RegionSelector, Selection};
 use crate::core::i18n::{tr, trf};
 use crate::core::process;
+use crate::platform::hyprland::hypr;
 use crate::services::media::scrollcapture::{Command, ScrollCapture};
 use crate::ui::theme::SharedTheme;
 use crate::ui::widgets::display::text;
@@ -46,7 +47,14 @@ pub(super) struct ScrollSession {
     stitcher: RefCell<Option<Stitcher>>,
     is_finishing: Cell<bool>,
     is_ended: Cell<bool>,
+    outline: Cell<Outline>,
     preview_width: Cell<f64>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Outline {
+    pub(super) width: f64,
+    pub(super) radius: f64,
 }
 
 struct Step {
@@ -93,12 +101,17 @@ impl ScrollSession {
             stitcher: RefCell::new(None),
             is_finishing: Cell::new(false),
             is_ended: Cell::new(false),
+            outline: Cell::new(Outline::default()),
             preview_width: Cell::new(0.0),
         }
     }
 
     pub(super) fn widget(&self) -> &gtk4::Box {
         &self.panel.widget
+    }
+
+    pub(super) fn outline(&self) -> Outline {
+        self.outline.get()
     }
 
     pub(super) fn end(&self) {
@@ -156,6 +169,7 @@ impl Selection {
         self.guide.widget.set_visible(false);
         self.controls.holder.set_visible(false);
         self.scroll_session.stitcher.replace(Some(Stitcher::new()));
+        self.scroll_session.outline.set(self.find_outline());
         self.scroll_session
             .capture
             .set_status(Some(&tr("Scroll the content")));
@@ -165,6 +179,19 @@ impl Selection {
             selector.close_others(&self.screen);
         }
         self.start_capture_when_cleared(arguments);
+    }
+
+    fn find_outline(&self) -> Outline {
+        let region = self.region.get();
+        let width = hypr::option_int("general:border_size")
+            .map_or(REGION_BORDER as f64, f64::from)
+            .max(1.0);
+        let radius = self
+            .windows
+            .iter()
+            .find(|window| window.bounds == region)
+            .map_or(REGION_RADIUS, |window| window.radius);
+        Outline { width, radius }
     }
 
     fn start_capture_when_cleared(self: &Rc<Self>, arguments: Vec<String>) {

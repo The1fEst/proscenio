@@ -2,7 +2,9 @@ use gtk4::gdk::{self, RGBA};
 use gtk4::graphene;
 use gtk4::gsk;
 use gtk4::prelude::*;
+use std::f64::consts::{FRAC_PI_2, PI};
 
+use super::scroll::Outline;
 use super::targets::Target;
 use super::{
     AIM_OPACITY, BREATH_HIGH, BREATH_LOW, BREATH_MILLIS, DASH, GAP, LABEL_MARGIN, OVERLAY_ALPHA,
@@ -34,6 +36,8 @@ impl Selection {
             window_border: bright_secondary,
             window_fill: transparentize(bright_secondary, 0.85),
             outline_variant: theme.m3.outline_variant,
+            scroll_dash: theme_colors.col_primary,
+            scroll_underlay: theme_colors.col_on_primary,
         }
     }
 
@@ -165,6 +169,10 @@ impl Selection {
                 snapshot.append_color(&aim_color, &rect(0.0, pointer_y, width, 1.0));
             }
         }
+        if phase == Phase::Scroll {
+            self.draw_scroll_outline(snapshot, colors);
+            return;
+        }
         let opacity = if is_breathing {
             breath((self.now() - self.breath_start.get()) as f64 / 1000.0)
         } else {
@@ -191,6 +199,65 @@ impl Selection {
             border_height - 1.0,
         );
         let _ = cr.stroke();
+    }
+
+    fn draw_scroll_outline(&self, snapshot: &gtk4::Snapshot, colors: &Colors) {
+        let Outline { width, radius } = self.scroll_session.outline();
+        let [x, y, region_width, region_height] = self.region.get();
+        let (left, top) = (x.round() - width, y.round() - width);
+        let (outer_width, outer_height) = (
+            region_width.round() + width * 2.0,
+            region_height.round() + width * 2.0,
+        );
+        let cr = snapshot.append_cairo(&rect(
+            left,
+            top,
+            outer_width.max(1.0),
+            outer_height.max(1.0),
+        ));
+        let half = width / 2.0;
+        let (path_width, path_height) = (outer_width - width, outer_height - width);
+        let corner = (radius + half).min(path_width / 2.0).min(path_height / 2.0);
+        let (path_left, path_top) = (left + half, top + half);
+        cr.new_sub_path();
+        cr.arc(
+            path_left + path_width - corner,
+            path_top + corner,
+            corner,
+            -FRAC_PI_2,
+            0.0,
+        );
+        cr.arc(
+            path_left + path_width - corner,
+            path_top + path_height - corner,
+            corner,
+            0.0,
+            FRAC_PI_2,
+        );
+        cr.arc(
+            path_left + corner,
+            path_top + path_height - corner,
+            corner,
+            FRAC_PI_2,
+            PI,
+        );
+        cr.arc(path_left + corner, path_top + corner, corner, PI, PI * 1.5);
+        cr.close_path();
+        cr.set_line_width(width);
+        for (color, dashes) in [
+            (colors.scroll_underlay, &[][..]),
+            (colors.scroll_dash, &[DASH, GAP][..]),
+        ] {
+            cr.set_source_rgba(
+                color.red() as f64,
+                color.green() as f64,
+                color.blue() as f64,
+                color.alpha() as f64,
+            );
+            cr.set_dash(dashes, 0.0);
+            let _ = cr.stroke_preserve();
+        }
+        cr.new_path();
     }
 
     fn draw_circle(&self, snapshot: &gtk4::Snapshot, colors: &Colors) {
@@ -333,6 +400,8 @@ struct Colors {
     window_border: RGBA,
     window_fill: RGBA,
     outline_variant: RGBA,
+    scroll_dash: RGBA,
+    scroll_underlay: RGBA,
 }
 
 fn breath(seconds: f64) -> f64 {

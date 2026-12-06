@@ -117,7 +117,10 @@ no such notification.
 The mode takes a region the way "As it is on screen" does, except that a clicked window is taken
 without padding, and a region smaller than 64 pixels on a side closes the selector. The selector
 then leaves the frozen picture: the dimming and the toolbar disappear, the other monitors' selectors
-close, and the region keeps its dashed outline over the live screen. Clicks and wheel notches go to
+close, and the region keeps an outline over the live screen: dashes in the theme's primary color over
+an underlay in its on-primary color, as wide as Hyprland's `general:border_size`, at least 1 pixel, hugging the region
+from outside. Its corners are the picked window's rounding, or those of a normal region. The
+outline lies outside the captured area, so it is not in the frames. Clicks and wheel notches go to
 the window under the pointer, and keys to the focused window, so scroll its content as usual. The
 mouse button of the selection decides the result, as in a normal screenshot: left copies, right
 opens `satty`.
