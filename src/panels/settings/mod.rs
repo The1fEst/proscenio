@@ -224,6 +224,7 @@ impl Settings {
         self.context.heading.set(Some(&header_title));
         content.append(&header);
         let stage = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        stage.add_css_class("settings-content");
         stage.set_vexpand(true);
         content.append(&stage);
         row.append(&content);
