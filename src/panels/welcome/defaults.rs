@@ -5,10 +5,8 @@ use crate::platform::system::appearance::{self, Parts};
 use crate::platform::system::defaultapps;
 use crate::theming::switchwallqueue;
 
-const APPS: [(&str, &str); 8] = [
+const APPS: [(&str, &str); 6] = [
     ("web", "brave-origin.desktop"),
-    ("mail", "org.mozilla.Thunderbird.desktop"),
-    ("calendar", "org.gnome.Calendar.desktop"),
     ("music", "vlc.desktop"),
     ("video", "vlc.desktop"),
     ("photos", "satty.desktop"),

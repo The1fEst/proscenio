@@ -40,8 +40,6 @@ layout moves so that it sits at 0,0.
 | Role | Desktop entry |
 |---|---|
 | Web | `brave-origin.desktop` |
-| Mail | `org.mozilla.Thunderbird.desktop` |
-| Calendar | `org.gnome.Calendar.desktop` |
 | Music, Video | `vlc.desktop` |
 | Photos | `satty.desktop` |
 | Text | `dev.zed.Zed.desktop` |
