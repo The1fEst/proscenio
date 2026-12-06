@@ -26,6 +26,7 @@ use crate::core::process;
 use crate::platform::hyprland::hypr;
 use crate::services::hyprland::cursorhider::CursorHider;
 use crate::services::media::recording::Recording;
+use crate::services::media::scrollcapture::ScrollCapture;
 use crate::ui::anim::{EXPRESSIVE_DEFAULT, EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::theme::{SharedTheme, rounding};
 use crate::ui::widgets::display::paint::Paint;
@@ -269,6 +270,7 @@ pub struct RegionSelector {
     app: gtk4::Application,
     theme: SharedTheme,
     recording: Recording,
+    scroll_capture: ScrollCapture,
     cursor_hider: CursorHider,
     mode: Cell<Mode>,
     recording_screen: RefCell<String>,
@@ -280,12 +282,14 @@ impl RegionSelector {
         app: &gtk4::Application,
         theme: &SharedTheme,
         recording: &Recording,
+        scroll_capture: &ScrollCapture,
         cursor_hider: &CursorHider,
     ) -> Rc<Self> {
         let selector = Rc::new(RegionSelector {
             app: app.clone(),
             theme: theme.clone(),
             recording: recording.clone(),
+            scroll_capture: scroll_capture.clone(),
             cursor_hider: cursor_hider.clone(),
             mode: Cell::new(Mode::Region),
             recording_screen: RefCell::new(String::new()),
@@ -306,6 +310,7 @@ impl RegionSelector {
                 }
             })
             .detach();
+        selector.follow_scroll_commands();
         selector
     }
 
@@ -569,7 +574,7 @@ impl RegionSelector {
         overlay.set_child(Some(&paint));
         overlay.add_overlay(&layer);
         overlay.add_overlay(&holder);
-        let scroll_session = ScrollSession::new(&self.theme);
+        let scroll_session = ScrollSession::new(&self.theme, &self.scroll_capture);
         overlay.add_overlay(scroll_session.widget());
 
         let window = gtk4::ApplicationWindow::builder()
@@ -804,7 +809,7 @@ fn close(selection: &Rc<Selection>) {
         let _ = std::fs::remove_file(&selection.path);
     }
     selection.screenshot_texture.replace(None);
-    selection.scroll_session.end();
+    selection.end_scroll();
     selection.window.destroy();
     crate::ui::unload::trim();
 }

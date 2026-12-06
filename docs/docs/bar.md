@@ -278,6 +278,15 @@ it stops the recording. Recordings start from the region selector or the Record 
 and stays, at 0:00, for as long as the Record button's `slurp` region is being picked. Clicking it
 before `wf-recorder` runs ends the pending `proscenio record` and its pick, and no recording starts.
 
+### Scrolling capture indicator
+
+While the region selector's [scrolling capture](region-selector.md#scrolling-capture) runs, a blue
+pill appears after the recording indicator on every bar, with the status line of the capture's panel:
+"Scroll the content", then the image's height in pixels, "Lost track of the scrolling" or "Height
+limit reached". Clicking it finishes the capture, as **Done** does. A round button with a close icon
+beside it cancels. The pill shows whether or not the capture's panel does. The vertical bar shows only
+the icon, above the tray; a click finishes and a right click cancels.
+
 ### Utility buttons
 
 A row of round buttons after the clock, shown on wide screens with Verbose on. Each one is switched on
@@ -564,7 +573,7 @@ Every key lives in `~/.config/proscenio/config.toml`. A dotted key is a TOML tab
 | `src/panels/bar/mod.rs` | the horizontal layout, the groups, the left and right regions, the corners |
 | `src/panels/bar/strip.rs` | the three-part layout that keeps the center groups centered |
 | `src/panels/bar/vertical.rs` | the vertical bar |
-| `src/panels/bar/*.rs` | one file per widget: `media`, `mixer`, `resources`, `clock`, `recording`, `utilbuttons`, `battery`, `weather`, `privacy`, `keyboard`, `mute`, `network`, `wireguard`, `bluetooth`, `workspaces`, `tray`, `traymenu` |
+| `src/panels/bar/*.rs` | one file per widget: `media`, `mixer`, `resources`, `clock`, `recording`, `scrollcapture`, `utilbuttons`, `battery`, `weather`, `privacy`, `keyboard`, `mute`, `network`, `wireguard`, `bluetooth`, `workspaces`, `tray`, `traymenu` |
 | `src/services/media/deviceusage.rs`, `cameras.rs`, `privacy.rs` | what the privacy indicator lists |
 | `src/panels/bar/privacydots.rs` | the dots over a fullscreen window |
 | `src/ui/widgets/overlay/popup.rs` | the hover popups |

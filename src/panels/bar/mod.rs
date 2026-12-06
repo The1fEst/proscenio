@@ -10,6 +10,7 @@ pub mod privacy;
 pub mod privacydots;
 pub mod recording;
 pub mod resources;
+pub mod scrollcapture;
 pub mod strip;
 pub mod tray;
 pub mod traymenu;
@@ -370,6 +371,13 @@ fn middle_section(
         &services.recording,
         theme,
         bar_theme,
+        scope,
+    ));
+    right.append(&crate::panels::bar::scrollcapture::build(
+        &services.scroll_capture,
+        theme,
+        bar_theme,
+        false,
         scope,
     ));
     if shortening_level == 0 && config.verbose {

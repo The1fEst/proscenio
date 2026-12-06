@@ -32,6 +32,7 @@ use crate::services::media::deviceusage::DeviceUsage;
 use crate::services::media::easyeffects::EasyEffects;
 use crate::services::media::mpris::Mpris;
 use crate::services::media::recording::Recording;
+use crate::services::media::scrollcapture::ScrollCapture;
 use crate::services::network::bluez::Bluez;
 use crate::services::network::bluezagent::BluezAgent;
 use crate::services::network::bluezplayer::BluezPlayer;
@@ -81,6 +82,7 @@ pub struct Services {
     pub mpris: Mpris,
     pub xkb: Xkb,
     pub recording: Recording,
+    pub scroll_capture: ScrollCapture,
     pub states: States,
     pub wallpapers: std::rc::Rc<Wallpapers>,
     pub polkit: std::rc::Rc<Polkit>,
@@ -123,6 +125,7 @@ impl Services {
             _workspace_group_writer: WorkspaceGroupWriter::new(&events),
             _hyprlock_clock_writer: HyprlockClockWriter::start(),
             recording: Recording::new(),
+            scroll_capture: ScrollCapture::new(),
             prompter: Prompter::new(session.clone(), &states),
             states,
             wallpapers: Wallpapers::new(),

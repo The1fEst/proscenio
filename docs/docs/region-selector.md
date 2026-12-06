@@ -123,7 +123,11 @@ A panel sits 16 pixels from the region, on the side with more room. It shows the
 image, up to 200 by 420 pixels, and a line of status: "Scroll the content" until the content has
 moved, then the image's height in pixels, "Lost track of the scrolling" or "Height limit reached".
 **Done** finishes and **Cancel** discards. When the room beside the region is under 190 pixels, the
-panel is not shown, and the keys are the only way to finish.
+panel is not shown.
+
+For the whole capture, every [bar](bar.md#scrolling-capture-indicator) shows a pill with the same
+status line. Clicking it finishes, and its close button cancels. The selector's surface takes no
+clicks outside the panel, so the bar receives them.
 
 | Key | Does |
 |---|---|

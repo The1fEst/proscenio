@@ -9,9 +9,10 @@ use std::time::Duration;
 use super::ppm;
 use super::screenshot::{self, Crop};
 use super::stitch::{Frame, Outcome, Stitcher};
-use super::{Phase, Selection};
+use super::{Phase, RegionSelector, Selection};
 use crate::core::i18n::{tr, trf};
 use crate::core::process;
+use crate::services::media::scrollcapture::{Command, ScrollCapture};
 use crate::ui::theme::SharedTheme;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::RippleButton;
@@ -40,8 +41,10 @@ struct Panel {
 
 pub(super) struct ScrollSession {
     panel: Panel,
+    capture: ScrollCapture,
     stitcher: RefCell<Option<Stitcher>>,
     is_finishing: Cell<bool>,
+    is_ended: Cell<bool>,
     preview_width: Cell<f64>,
 }
 
@@ -51,7 +54,7 @@ struct Step {
 }
 
 impl ScrollSession {
-    pub(super) fn new(theme: &SharedTheme) -> Self {
+    pub(super) fn new(theme: &SharedTheme, capture: &ScrollCapture) -> Self {
         let picture = gtk4::Picture::new();
         picture.set_content_fit(gtk4::ContentFit::Fill);
         picture.set_can_shrink(true);
@@ -85,8 +88,10 @@ impl ScrollSession {
                 done_button,
                 cancel_button,
             },
+            capture: capture.clone(),
             stitcher: RefCell::new(None),
             is_finishing: Cell::new(false),
+            is_ended: Cell::new(false),
             preview_width: Cell::new(0.0),
         }
     }
@@ -96,6 +101,7 @@ impl ScrollSession {
     }
 
     pub(super) fn end(&self) {
+        self.is_ended.set(true);
         self.stitcher.take();
     }
 }
@@ -128,6 +134,13 @@ impl Selection {
         });
     }
 
+    pub(super) fn end_scroll(&self) {
+        if self.phase.get() == Phase::Scroll {
+            self.scroll_session.capture.set_status(None);
+        }
+        self.scroll_session.end();
+    }
+
     pub(super) fn begin_scroll(self: &Rc<Self>) {
         let [x, y, width, height] = self.region.get();
         if width < MIN_REGION || height < MIN_REGION {
@@ -141,6 +154,9 @@ impl Selection {
         self.guide.widget.set_visible(false);
         self.controls.holder.set_visible(false);
         self.scroll_session.stitcher.replace(Some(Stitcher::new()));
+        self.scroll_session
+            .capture
+            .set_status(Some(&tr("Scroll the content")));
         self.layout_panel();
         self.paint.queue_draw();
         if let Some(selector) = self.selector.upgrade() {
@@ -218,6 +234,9 @@ impl Selection {
     }
 
     fn apply_step(self: &Rc<Self>, stitcher: Stitcher, step: Step) -> Option<Duration> {
+        if self.scroll_session.is_ended.get() {
+            return None;
+        }
         if let Some(preview) = step.preview {
             self.show_preview(preview);
         }
@@ -248,6 +267,7 @@ impl Selection {
             tr("Scroll the content")
         };
         self.scroll_session.panel.status.set_text(&message);
+        self.scroll_session.capture.set_status(Some(&message));
         self.layout_panel();
     }
 
@@ -353,6 +373,7 @@ impl Selection {
             self.dismiss();
             return;
         };
+        self.scroll_session.capture.set_status(None);
         self.scroll_session.panel.widget.set_visible(false);
         self.set_input_rectangle(None);
         let crop = Crop {
@@ -392,6 +413,35 @@ impl Selection {
                 selection.dismiss();
             }
         });
+    }
+}
+
+impl RegionSelector {
+    pub(super) fn follow_scroll_commands(self: &Rc<Self>) {
+        let weak_selector = Rc::downgrade(self);
+        self.scroll_capture
+            .subscribe_commands(move |command| {
+                let Some(selector) = weak_selector.upgrade() else {
+                    return;
+                };
+                let scrolling: Vec<Rc<Selection>> = selector
+                    .selections
+                    .borrow()
+                    .iter()
+                    .filter(|selection| {
+                        selection.phase.get() == Phase::Scroll
+                            && !selection.scroll_session.is_finishing.get()
+                    })
+                    .cloned()
+                    .collect();
+                for selection in scrolling {
+                    match command {
+                        Command::Finish => selection.finish_scroll(),
+                        Command::Cancel => selection.dismiss(),
+                    }
+                }
+            })
+            .detach();
     }
 }
 

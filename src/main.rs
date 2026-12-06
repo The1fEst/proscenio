@@ -154,6 +154,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         app,
         &theme,
         &services.recording,
+        &services.scroll_capture,
         &services.cursor_hider,
     );
     let wallpaper_selector =

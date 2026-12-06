@@ -325,6 +325,13 @@ fn bottom_section(
     let area = gtk4::Box::new(gtk4::Orientation::Vertical, BOTTOM_SPACING);
     area.set_valign(gtk4::Align::End);
 
+    area.append(&super::scrollcapture::build(
+        &services.scroll_capture,
+        theme,
+        bar_theme,
+        true,
+        scope,
+    ));
     if let Some(bus) = &services.session_bus {
         area.append(&tray::build(
             bus, config, theme, bar_theme, scope, None, true, false,
