@@ -138,6 +138,9 @@ impl Stitcher {
                 self.miss_count = 0;
                 return Outcome::Standstill;
             }
+            if !self.has_moved {
+                return self.start(frame);
+            }
             return self.reject();
         };
         self.place(&frame, hashes, shift, footer_rows)
@@ -417,10 +420,27 @@ mod tests {
         let other = generate_rows(70_000, 200);
         let mut stitcher = Stitcher::new();
         stitcher.push(capture(&page, 0));
+        stitcher.push(capture(&page, 20));
         assert_eq!(stitcher.push(capture(&other, 0)), Outcome::Mismatch);
-        assert_eq!(stitcher.rows(), FRAME_HEIGHT);
-        assert_eq!(stitcher.push(capture(&page, 40)), Outcome::Growth(40));
+        assert_eq!(stitcher.rows(), 120);
+        assert_eq!(stitcher.push(capture(&page, 40)), Outcome::Growth(20));
         assert_eq!(stitcher.rows(), 140);
+    }
+
+    #[test]
+    fn a_frame_that_matches_nothing_before_any_growth_becomes_the_new_start() {
+        let page = generate_rows(1, 200);
+        let other = generate_rows(70_000, 200);
+        let mut stitcher = Stitcher::new();
+        stitcher.push(capture(&page, 0));
+        for seed in 0..MAX_MISSES as u64 * 2 {
+            let unrelated = generate_rows(80_000 + seed * 1_000, FRAME_HEIGHT);
+            assert_eq!(stitcher.push(build_frame(&unrelated)), Outcome::Start);
+        }
+        assert!(!stitcher.has_lost_track());
+        stitcher.push(capture(&other, 0));
+        assert_eq!(stitcher.push(capture(&other, 40)), Outcome::Growth(40));
+        assert!(read_canvas(stitcher) == other[..140]);
     }
 
     #[test]
@@ -429,6 +449,7 @@ mod tests {
         let other = generate_rows(70_000, 200);
         let mut stitcher = Stitcher::new();
         stitcher.push(capture(&page, 0));
+        stitcher.push(capture(&page, 10));
         for _ in 0..MAX_MISSES - 1 {
             stitcher.push(capture(&other, 0));
         }

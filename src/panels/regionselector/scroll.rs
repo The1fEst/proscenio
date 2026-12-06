@@ -146,7 +146,35 @@ impl Selection {
         if let Some(selector) = self.selector.upgrade() {
             selector.close_others(&self.screen);
         }
-        self.start_capture(arguments);
+        self.start_capture_when_cleared(arguments);
+    }
+
+    fn start_capture_when_cleared(self: &Rc<Self>, arguments: Vec<String>) {
+        let Some(clock) = self.window.frame_clock() else {
+            self.start_capture(arguments);
+            return;
+        };
+        let has_painted = Rc::new(Cell::new(false));
+        let handler = Cell::new(Some(clock.connect_after_paint({
+            let has_painted = has_painted.clone();
+            move |_| has_painted.set(true)
+        })));
+        let arguments = RefCell::new(Some(arguments));
+        let weak_selection = Rc::downgrade(self);
+        self.window.add_tick_callback(move |_, clock| {
+            if !has_painted.get() {
+                return glib::ControlFlow::Continue;
+            }
+            if let Some(handler) = handler.take() {
+                clock.disconnect(handler);
+            }
+            if let (Some(selection), Some(arguments)) = (weak_selection.upgrade(), arguments.take())
+                && selection.phase.get() == Phase::Scroll
+            {
+                selection.start_capture(arguments);
+            }
+            glib::ControlFlow::Break
+        });
     }
 
     fn start_capture(self: &Rc<Self>, arguments: Vec<String>) {
