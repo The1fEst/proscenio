@@ -9,6 +9,7 @@ const MIN_FRAME_SIDE: usize = 32;
 const MIN_MATCHED_LINES: usize = 6;
 const MIN_MATCH_PERCENT: usize = 60;
 const MAX_REPEATS: usize = 4;
+const MAX_SHIFT_CANDIDATES: usize = 8;
 const MARGIN_PERCENT: usize = 8;
 const MIN_NOISE_LINES: usize = 4;
 const NOISE_DIVISOR: usize = 16;
@@ -490,22 +491,22 @@ fn hash_lines(frame: &Frame, axis: Axis) -> Vec<u64> {
 
 fn hash_rows(frame: &Frame) -> Vec<u64> {
     let margin = frame.width * MARGIN_PERCENT / 100;
-    let (start_byte, end_byte) = (margin * CHANNELS, (frame.width - margin) * CHANNELS);
+    let end_byte = (frame.width - margin) * CHANNELS;
     let row_bytes = frame.width * CHANNELS;
     frame
         .pixels
         .chunks_exact(row_bytes)
-        .map(|row| hash_line(&row[start_byte..end_byte]))
+        .map(|row| hash_line(&row[..end_byte]))
         .collect()
 }
 
 fn hash_columns(frame: &Frame) -> Vec<u64> {
     let margin = frame.height * MARGIN_PERCENT / 100;
-    let mut column = Vec::with_capacity((frame.height - margin * 2) * CHANNELS);
+    let mut column = Vec::with_capacity((frame.height - margin) * CHANNELS);
     (0..frame.width)
         .map(|x| {
             column.clear();
-            for y in margin..frame.height - margin {
+            for y in 0..frame.height - margin {
                 let start = (y * frame.width + x) * CHANNELS;
                 column.extend_from_slice(&frame.pixels[start..start + CHANNELS]);
             }
@@ -541,23 +542,32 @@ fn find_shift(hashes: &[u64], changed_lines: &[usize], previous: &Lines) -> Opti
             *votes.entry(position as isize - index as isize).or_default() += 1;
         }
     }
-    let (shift, _) = votes
+    let mut shift_votes: Vec<(isize, usize)> = votes.into_iter().collect();
+    shift_votes
+        .sort_by_key(|&(shift, count)| Reverse((count, Reverse(shift.unsigned_abs()), shift)));
+    shift_votes
         .into_iter()
-        .max_by_key(|&(shift, count)| (count, Reverse(shift.unsigned_abs()), shift))?;
-    let (mut matched_count, mut compared_count) = (0, 0);
-    for &index in changed_lines {
-        let Some(&previous_hash) = usize::try_from(index as isize + shift)
-            .ok()
-            .and_then(|position| previous.hashes.get(position))
-        else {
-            continue;
-        };
-        compared_count += 1;
-        matched_count += usize::from(previous_hash == hashes[index]);
-    }
-    (matched_count >= MIN_MATCHED_LINES
-        && matched_count * 100 >= compared_count * MIN_MATCH_PERCENT)
-        .then_some((shift, matched_count))
+        .take(MAX_SHIFT_CANDIDATES)
+        .filter_map(|(shift, _)| {
+            let (mut matched_count, mut compared_count) = (0, 0);
+            for &index in changed_lines {
+                let Some(&previous_hash) = usize::try_from(index as isize + shift)
+                    .ok()
+                    .and_then(|position| previous.hashes.get(position))
+                else {
+                    continue;
+                };
+                compared_count += 1;
+                matched_count += usize::from(previous_hash == hashes[index]);
+            }
+            (matched_count >= MIN_MATCHED_LINES
+                && matched_count * 100 >= compared_count * MIN_MATCH_PERCENT)
+                .then(|| (matched_count * 100 / compared_count, matched_count, shift))
+        })
+        .max_by_key(|&(percent, matched_count, shift)| {
+            (percent, matched_count, Reverse(shift.unsigned_abs()))
+        })
+        .map(|(_, matched_count, shift)| (shift, matched_count))
 }
 
 #[cfg(test)]
@@ -698,6 +708,36 @@ mod tests {
             ]
         );
         assert!(read_canvas(stitcher) == page);
+    }
+
+    #[test]
+    fn lines_that_differ_only_at_their_start_are_matched() {
+        let page: Vec<Vec<u8>> = generate_rows(1, 300)
+            .into_iter()
+            .map(|mut line| {
+                line[2 * CHANNELS..].fill(0);
+                line
+            })
+            .collect();
+        let mut vertical_stitcher = Stitcher::new();
+        let outcomes = push_all(&mut vertical_stitcher, &[0, 30, 60], |offset| {
+            capture(&page, offset)
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        assert!(read_canvas(vertical_stitcher) == page[..160]);
+
+        let mut horizontal_stitcher = Stitcher::new();
+        let outcomes = push_all(&mut horizontal_stitcher, &[0, 30, 60], |offset| {
+            capture_columns(&page, offset)
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        assert!(read_columns(horizontal_stitcher) == page[..160]);
     }
 
     #[test]
@@ -948,6 +988,27 @@ mod tests {
         assert_eq!(stitcher.axis(), Axis::Horizontal);
         assert_eq!(stitcher.size(), (180, WIDTH));
         assert!(read_columns(stitcher) == page[70..250]);
+    }
+
+    #[test]
+    fn a_repeating_table_scrolls_by_the_shift_that_matches_every_line() {
+        let page: Vec<Vec<u8>> = (0..300u64)
+            .map(|x| {
+                let (cell, offset) = (x / 4, x % 4);
+                let label = match offset {
+                    2 => cell / 10,
+                    3 => cell % 10,
+                    _ => 0,
+                };
+                generate_row(1 + offset * 1_000 + label)
+            })
+            .collect();
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &[0, 60], |offset| {
+            capture_columns(&page, offset)
+        });
+        assert_eq!(outcomes, [Outcome::Start, Outcome::Growth(60)]);
+        assert!(read_columns(stitcher) == page[..160]);
     }
 
     #[test]
