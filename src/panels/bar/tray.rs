@@ -10,7 +10,7 @@ use crate::core::scope::Scope;
 use crate::core::watch;
 use crate::panels::bar::traymenu;
 use crate::platform::dbus;
-use crate::platform::system::appicon;
+use crate::platform::system::{appearance, appicon};
 use crate::services::overlay::statusnotifierwatcher::host_name;
 use crate::ui::anim;
 use crate::ui::theme::{self, SharedTheme, pixel_size};
@@ -36,6 +36,7 @@ struct Tray {
     only_id: Option<&'static str>,
     is_vertical: bool,
     is_collapsed: bool,
+    dark_icons: Option<gtk4::IconTheme>,
     contents: RefCell<Contents>,
     is_populating: Cell<bool>,
     needs_refresh: Cell<bool>,
@@ -155,6 +156,7 @@ pub fn build(
         only_id,
         is_vertical,
         is_collapsed,
+        dark_icons: create_dark_icons(config, only_id),
         contents: RefCell::new(Contents::default()),
         is_populating: Cell::new(false),
         needs_refresh: Cell::new(false),
@@ -202,6 +204,17 @@ pub fn build(
     });
 
     row.upcast()
+}
+
+fn create_dark_icons(config: &Config, only_id: Option<&str>) -> Option<gtk4::IconTheme> {
+    if config.show_background || only_id.is_some() {
+        return None;
+    }
+    let current = gtk4::Settings::default()?.gtk_icon_theme_name()?;
+    let dark = appearance::to_dark_icon_theme(&current, &appearance::installed_icon_themes());
+    let icons = gtk4::IconTheme::new();
+    icons.set_theme_name(Some(&dark));
+    Some(icons)
 }
 
 fn register_host(session: &gio::DBusConnection) {
@@ -318,7 +331,8 @@ async fn populate(tray: &Rc<Tray>) {
 
     let mut built = Vec::new();
     for item in &diff.added {
-        let (widget, subscription) = entry(tray, item, &tray.bar_theme).await;
+        let (widget, subscription) =
+            entry(tray, item, &tray.bar_theme, tray.dark_icons.clone()).await;
         if !tray.is_current(generation) {
             return;
         }
@@ -427,7 +441,7 @@ fn overflow(tray: &Rc<Tray>, items: Vec<Item>) -> OverflowSlot {
                 let (Some(tray), Some(grid)) = (tray.upgrade(), grid.upgrade()) else {
                     return;
                 };
-                let (child, subscription) = entry(&tray, item, &tray.theme).await;
+                let (child, subscription) = entry(&tray, item, &tray.theme, None).await;
                 let Some(subscriptions) = subscriptions.upgrade() else {
                     return;
                 };
@@ -505,6 +519,7 @@ async fn entry(
     tray: &Rc<Tray>,
     item: &Item,
     tint_theme: &SharedTheme,
+    icons: Option<gtk4::IconTheme>,
 ) -> (gtk4::Widget, gio::SignalSubscription) {
     let tooltip_text = tooltip(tray, item).await;
     let image = gtk4::Image::new();
@@ -575,6 +590,7 @@ async fn entry(
         let weak_image = image.downgrade();
         let weak_tray = Rc::downgrade(tray);
         let tint_theme = tint_theme.clone();
+        let icons = icons.clone();
         let service = item.service.clone();
         let path = item.path.clone();
         let icon_generation = Rc::new(Cell::new(0u64));
@@ -586,6 +602,16 @@ async fn entry(
                 return;
             }
             let scale = image.scale_factor();
+            let colors = icons.as_ref().map(|_| {
+                let theme = tint_theme.borrow();
+                let colors = &theme.colors;
+                appicon::IconColors {
+                    text: colors.col_on_layer0,
+                    background: colors.col_layer0,
+                    highlight: colors.col_primary,
+                    highlighted_text: colors.col_on_primary,
+                }
+            });
             let session = tray.session.clone();
             let request_generation = icon_generation.get() + 1;
             icon_generation.set(request_generation);
@@ -593,10 +619,19 @@ async fn entry(
             let weak_image = weak_image.clone();
             let weak_tray = weak_tray.clone();
             let tint_theme = tint_theme.clone();
+            let icons = icons.clone();
             let service = service.clone();
             let path = path.clone();
             glib::spawn_future_local(async move {
-                let paintable = icon_for(&session, &service, &path, scale).await;
+                let paintable = icon_for(
+                    &session,
+                    &service,
+                    &path,
+                    icons.as_ref(),
+                    colors.as_ref(),
+                    scale,
+                )
+                .await;
                 if let (Some(image), Some(tray)) = (weak_image.upgrade(), weak_tray.upgrade())
                     && image.is_realized()
                     && icon_generation.get() == request_generation
@@ -714,6 +749,8 @@ async fn icon_for(
     session: &gio::DBusConnection,
     service: &str,
     path: &str,
+    dark_icons: Option<&gtk4::IconTheme>,
+    colors: Option<&appicon::IconColors>,
     scale: i32,
 ) -> Option<gdk::Paintable> {
     let status = dbus::string_property(session, service, path, ITEM, "Status")
@@ -751,13 +788,26 @@ async fn icon_for(
         .await
         .unwrap_or_default();
     if !name.is_empty() {
-        let display = gdk::Display::default()?;
-        return Some(appicon::load_icon(
-            &gtk4::IconTheme::for_display(&display),
+        let display_icons = gtk4::IconTheme::for_display(&gdk::Display::default()?);
+        let icons = dark_icons.map_or(display_icons.clone(), |dark| {
+            let search_path = display_icons.search_path();
+            if dark.search_path() != search_path {
+                dark.set_search_path(
+                    &search_path
+                        .iter()
+                        .map(|path| path.as_path())
+                        .collect::<Vec<_>>(),
+                );
+            }
+            dark.clone()
+        });
+        return Some(appicon::load_icon_with_colors(
+            &icons,
             &name,
             "image-missing",
             SIZE,
             scale,
+            colors,
         ));
     }
 

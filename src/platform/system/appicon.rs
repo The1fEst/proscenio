@@ -103,6 +103,24 @@ pub fn load_icon(
     size: i32,
     scale: i32,
 ) -> gdk::Paintable {
+    load_icon_with_colors(theme, name, fallback, size, scale, None)
+}
+
+pub struct IconColors {
+    pub text: RGBA,
+    pub background: RGBA,
+    pub highlight: RGBA,
+    pub highlighted_text: RGBA,
+}
+
+pub fn load_icon_with_colors(
+    theme: &gtk4::IconTheme,
+    name: &str,
+    fallback: &str,
+    size: i32,
+    scale: i32,
+    colors: Option<&IconColors>,
+) -> gdk::Paintable {
     let icon = if name.starts_with('/') && std::path::Path::new(name).is_file() {
         gtk4::IconPaintable::for_file(&gio::File::for_path(name), size, scale)
     } else {
@@ -116,10 +134,14 @@ pub fn load_icon(
             gtk4::IconLookupFlags::PRELOAD,
         )
     };
-    recolor(&icon, size * scale).unwrap_or_else(|| icon.upcast())
+    recolor(&icon, size * scale, colors).unwrap_or_else(|| icon.upcast())
 }
 
-fn recolor(icon: &gtk4::IconPaintable, size: i32) -> Option<gdk::Paintable> {
+fn recolor(
+    icon: &gtk4::IconPaintable,
+    size: i32,
+    colors: Option<&IconColors>,
+) -> Option<gdk::Paintable> {
     let path = icon.file()?.path()?;
     if path.extension()? != "svg" {
         return None;
@@ -128,7 +150,12 @@ fn recolor(icon: &gtk4::IconPaintable, size: i32) -> Option<gdk::Paintable> {
     let marker = source.find("id=\"current-color-scheme\"")?;
     let open = marker + source[marker..].find('>')? + 1;
     let close = open + source[open..].find("</style>")?;
-    let svg = format!("{}{}{}", &source[..open], color_scheme(), &source[close..]);
+    let svg = format!(
+        "{}{}{}",
+        &source[..open],
+        color_scheme(colors),
+        &source[close..]
+    );
     let stream =
         gtk4::gio::MemoryInputStream::from_bytes(&gtk4::glib::Bytes::from_owned(svg.into_bytes()));
     let pixbuf = gtk4::gdk_pixbuf::Pixbuf::from_stream_at_scale(
@@ -143,32 +170,77 @@ fn recolor(icon: &gtk4::IconPaintable, size: i32) -> Option<gdk::Paintable> {
     Some(gdk::Texture::for_pixbuf(&pixbuf).upcast())
 }
 
-fn color_scheme() -> String {
+fn color_scheme(colors: Option<&IconColors>) -> String {
     let pick = |group: &str, key: &str, default: &str| {
         crate::ui::widgets::display::text::kdeglobals(group, key)
             .map(|value| kde_color(&value))
             .unwrap_or_else(|| default.to_owned())
     };
-    let text = pick("Colors:Window", "ForegroundNormal", "#232629");
-    let background = pick("Colors:Window", "BackgroundNormal", "#eff0f1");
-    let highlight = pick("Colors:Selection", "BackgroundNormal", "#3daee9");
-    let highlighted_text = pick("Colors:Selection", "ForegroundNormal", "#fcfcfc");
-    let positive = pick("Colors:Window", "ForegroundPositive", "#27ae60");
-    let neutral = pick("Colors:Window", "ForegroundNeutral", "#f67400");
-    let negative = pick("Colors:Window", "ForegroundNegative", "#da4453");
-    let active = pick("Colors:Window", "ForegroundActive", "#3daee9");
+    let mut scheme = Scheme {
+        text: pick("Colors:Window", "ForegroundNormal", "#232629"),
+        background: pick("Colors:Window", "BackgroundNormal", "#eff0f1"),
+        highlight: pick("Colors:Selection", "BackgroundNormal", "#3daee9"),
+        highlighted_text: pick("Colors:Selection", "ForegroundNormal", "#fcfcfc"),
+        positive: pick("Colors:Window", "ForegroundPositive", "#27ae60"),
+        neutral: pick("Colors:Window", "ForegroundNeutral", "#f67400"),
+        negative: pick("Colors:Window", "ForegroundNegative", "#da4453"),
+        active: pick("Colors:Window", "ForegroundActive", "#3daee9"),
+    };
+    if let Some(colors) = colors {
+        scheme.text = to_hex(colors.text);
+        scheme.background = to_hex(colors.background);
+        scheme.highlight = to_hex(colors.highlight);
+        scheme.highlighted_text = to_hex(colors.highlighted_text);
+    }
+    scheme.to_stylesheet()
+}
+
+struct Scheme {
+    text: String,
+    background: String,
+    highlight: String,
+    highlighted_text: String,
+    positive: String,
+    neutral: String,
+    negative: String,
+    active: String,
+}
+
+impl Scheme {
+    fn to_stylesheet(&self) -> String {
+        let Scheme {
+            text,
+            background,
+            highlight,
+            highlighted_text,
+            positive,
+            neutral,
+            negative,
+            active,
+        } = self;
+        format!(
+            ".ColorScheme-Text {{ color:{text}; }}\
+             .ColorScheme-Background {{ color:{background}; }}\
+             .ColorScheme-Highlight {{ color:{highlight}; }}\
+             .ColorScheme-HighlightedText {{ color:{highlighted_text}; }}\
+             .ColorScheme-PositiveText {{ color:{positive}; }}\
+             .ColorScheme-NeutralText {{ color:{neutral}; }}\
+             .ColorScheme-NegativeText {{ color:{negative}; }}\
+             .ColorScheme-ActiveText {{ color:{active}; }}\
+             .ColorScheme-Complement {{ color:{background}; }}\
+             .ColorScheme-Contrast {{ color:{background}; }}\
+             .ColorScheme-Accent {{ color:{highlight}; }}"
+        )
+    }
+}
+
+fn to_hex(color: RGBA) -> String {
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     format!(
-        ".ColorScheme-Text {{ color:{text}; }}\
-         .ColorScheme-Background {{ color:{background}; }}\
-         .ColorScheme-Highlight {{ color:{highlight}; }}\
-         .ColorScheme-HighlightedText {{ color:{highlighted_text}; }}\
-         .ColorScheme-PositiveText {{ color:{positive}; }}\
-         .ColorScheme-NeutralText {{ color:{neutral}; }}\
-         .ColorScheme-NegativeText {{ color:{negative}; }}\
-         .ColorScheme-ActiveText {{ color:{active}; }}\
-         .ColorScheme-Complement {{ color:{background}; }}\
-         .ColorScheme-Contrast {{ color:{background}; }}\
-         .ColorScheme-Accent {{ color:{highlight}; }}"
+        "#{:02x}{:02x}{:02x}",
+        channel(color.red()),
+        channel(color.green()),
+        channel(color.blue())
     )
 }
 
@@ -438,4 +510,29 @@ fn substitute(class: &str) -> Option<String> {
         return Some("system-lock-screen".to_owned());
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icon_colors_replace_the_kdeglobals_scheme() {
+        let colors = IconColors {
+            text: RGBA::new(1.0, 1.0, 1.0, 1.0),
+            background: RGBA::new(0.0, 0.0, 0.0, 1.0),
+            highlight: RGBA::new(1.0, 0.0, 0.0, 1.0),
+            highlighted_text: RGBA::new(0.0, 0.0, 1.0, 1.0),
+        };
+        let stylesheet = color_scheme(Some(&colors));
+        for rule in [
+            ".ColorScheme-Text { color:#ffffff; }",
+            ".ColorScheme-Background { color:#000000; }",
+            ".ColorScheme-Highlight { color:#ff0000; }",
+            ".ColorScheme-HighlightedText { color:#0000ff; }",
+            ".ColorScheme-Complement { color:#000000; }",
+        ] {
+            assert!(stylesheet.contains(rule), "{rule} missing in {stylesheet}");
+        }
+    }
 }

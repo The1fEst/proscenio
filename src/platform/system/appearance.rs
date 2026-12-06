@@ -315,6 +315,14 @@ pub fn follow_mode(is_dark: bool) {
     }
 }
 
+pub fn to_dark_icon_theme(theme: &str, installed_themes: &[String]) -> String {
+    icon_variant(theme, true, installed_themes).unwrap_or_else(|| theme.to_owned())
+}
+
+pub fn installed_icon_themes() -> Vec<String> {
+    themes(Kind::Icon)
+}
+
 fn icon_variant(theme: &str, is_dark: bool, installed_themes: &[String]) -> Option<String> {
     let base = ["-dark", "-light"]
         .iter()
@@ -747,6 +755,18 @@ mod tests {
             icon_variant("Papirus-Light", true, &themes_with_light).as_deref(),
             Some("Papirus-Dark")
         );
+    }
+
+    #[test]
+    fn the_dark_icon_theme_is_the_dark_variant_or_the_theme_itself() {
+        let installed_themes: Vec<String> = ["Adwaita", "Papirus", "Papirus-Dark", "Papirus-Light"]
+            .map(str::to_owned)
+            .into();
+        let dark = |theme: &str| to_dark_icon_theme(theme, &installed_themes);
+        assert_eq!(dark("Papirus"), "Papirus-Dark");
+        assert_eq!(dark("Papirus-Light"), "Papirus-Dark");
+        assert_eq!(dark("Papirus-Dark"), "Papirus-Dark");
+        assert_eq!(dark("Adwaita"), "Adwaita");
     }
 
     #[test]

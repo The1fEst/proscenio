@@ -108,6 +108,10 @@ or the overflow popup, and taken from the item's properties in this order:
 Any signal the item emits, such as `NewIcon` or `NewStatus`, redraws its icon, and so does a change
 of the scale factor. Icons in the overflow popup load when it first opens.
 
+On a bar without a background (`bar.showBackground` off) the icons in the bar come from the dark
+variant of the icon theme, such as Papirus-Dark for Papirus, in light mode too; the overflow popup
+and a bar with a background use the icon theme as it is.
+
 With **Tint icons** (`tray.monochromeIcons`, off by default) each icon is desaturated by 80 % and then
 washed 10 % toward the bar's text color, so the tray reads as one muted row. Turn it off to show the
 icons in their own colors.
