@@ -1,6 +1,7 @@
 mod commits;
 pub mod dotfiles;
 mod dotfilesupdate;
+pub mod features;
 pub mod flatpak;
 pub mod manager;
 mod output;
@@ -36,6 +37,7 @@ pub enum Job {
     System,
     Shell,
     Dotfiles,
+    Install,
 }
 
 #[derive(Clone)]
@@ -52,6 +54,7 @@ pub struct Updates {
     pub dotfiles_status: Rc<Cell<dotfiles::Status>>,
     pub dotfiles_commits: Rc<RefCell<Vec<Commit>>>,
     pub job: Rc<Cell<Option<Job>>>,
+    pub last_job: Rc<Cell<Option<Job>>>,
     pub is_installing: Rc<Cell<bool>>,
     pub review: Rc<RefCell<Option<Review>>>,
     pub notice: Rc<Cell<Option<Notice>>>,
@@ -59,6 +62,7 @@ pub struct Updates {
     start_time_micros: Rc<Cell<i64>>,
     start_count: Rc<Cell<u32>>,
     pub last_job_succeeded: Rc<Cell<Option<bool>>>,
+    pub is_system_outdated: Rc<Cell<bool>>,
     pub log: Rc<RefCell<String>>,
     pub progress: Rc<RefCell<Option<UpdateProgress>>>,
     listeners: Rc<Listeners>,
@@ -87,6 +91,7 @@ impl Updates {
             dotfiles_status: Rc::default(),
             dotfiles_commits: Rc::default(),
             job: Rc::default(),
+            last_job: Rc::default(),
             is_installing: Rc::default(),
             review: Rc::default(),
             notice: Rc::default(),
@@ -94,6 +99,7 @@ impl Updates {
             start_time_micros: Rc::default(),
             start_count: Rc::default(),
             last_job_succeeded: Rc::default(),
+            is_system_outdated: Rc::default(),
             log: Rc::default(),
             progress: Rc::default(),
             listeners: Rc::default(),
@@ -173,7 +179,7 @@ impl Updates {
 
     pub fn check(&self, job: Job) {
         match job {
-            Job::System => self.refresh_packages(),
+            Job::System | Job::Install => self.refresh_packages(),
             Job::Shell => self.refresh_shell(),
             Job::Dotfiles => self.refresh_dotfiles(),
         }
@@ -189,25 +195,32 @@ impl Updates {
     }
 
     pub fn start(&self, job: Job) {
-        if self.job.get().is_some() {
+        if self.job.get().is_some() || job == Job::Install {
             return;
         }
+        self.begin(job);
+        match job {
+            Job::System => self.review_system(),
+            Job::Shell => self.review_shell(),
+            Job::Dotfiles => self.review_dotfiles(),
+            Job::Install => {}
+        }
+        self.listeners.notify();
+        self.output_listeners.notify();
+    }
+
+    fn begin(&self, job: Job) {
         self.log.borrow_mut().clear();
         self.progress.replace(None);
         self.last_job_succeeded.set(None);
+        self.is_system_outdated.set(false);
         self.notice.set(None);
         self.review.take();
         self.is_installing.set(false);
         self.start_time_micros.set(glib::monotonic_time());
         self.start_count.set(self.start_count.get().wrapping_add(1));
         self.job.set(Some(job));
-        match job {
-            Job::System => self.review_system(),
-            Job::Shell => self.review_shell(),
-            Job::Dotfiles => self.review_dotfiles(),
-        }
-        self.listeners.notify();
-        self.output_listeners.notify();
+        self.last_job.set(Some(job));
     }
 
     fn push_log(&self, line: &str) {
@@ -231,6 +244,7 @@ fn is_start_allowed(
             Job::System => has_package_manager,
             Job::Shell => true,
             Job::Dotfiles => are_dotfiles_ready,
+            Job::Install => true,
         }
 }
 
@@ -256,6 +270,10 @@ mod tests {
             (Job::Dotfiles, Some(Job::System), true, true, false),
             (Job::Dotfiles, Some(Job::Shell), true, true, false),
             (Job::Dotfiles, Some(Job::Dotfiles), true, true, false),
+            (Job::Install, None, false, false, true),
+            (Job::Install, Some(Job::System), true, true, false),
+            (Job::Install, Some(Job::Install), true, true, false),
+            (Job::System, Some(Job::Install), true, true, false),
         ];
         for (index, (job, running_job, has_package_manager, are_dotfiles_ready, expected)) in
             cases.into_iter().enumerate()

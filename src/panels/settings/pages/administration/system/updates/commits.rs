@@ -34,7 +34,7 @@ pub fn build(context: &Context, job: Job) -> Rc<Page> {
                     empty_label.set_text(&updates.dotfiles_status.get().summary());
                     updates.dotfiles_commits.borrow()
                 }
-                Job::System | Job::Shell => updates.commits.borrow(),
+                Job::System | Job::Shell | Job::Install => updates.commits.borrow(),
             };
             fill(&commit_section, &commits, |commit| {
                 commit_row(&theme, commit)

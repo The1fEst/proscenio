@@ -46,7 +46,7 @@ pub fn build(
 
     let list = gtk4::Box::new(gtk4::Orientation::Vertical, LIST_SPACING);
     match job {
-        Job::System => fill_packages(&list, theme, &review),
+        Job::System | Job::Install => fill_packages(&list, theme, &review),
         Job::Shell => fill_commits(&list, theme, &updates.commits.borrow()),
         Job::Dotfiles => fill_commits(&list, theme, &updates.dotfiles_commits.borrow()),
     }
@@ -83,7 +83,7 @@ pub fn build(
     });
     buttons.append(&cancel_button);
     let update_text = match job {
-        Job::System => trn(
+        Job::System | Job::Install => trn(
             "Update %1 package",
             "Update %1 packages",
             review.count() as u64,

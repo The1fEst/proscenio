@@ -32,6 +32,12 @@ pub(super) fn aur_upgrade<'a>(manager: &'a str, packages: &[&'a str]) -> Vec<&'a
     command
 }
 
+pub(super) fn build_aur_install<'a>(manager: &'a str, packages: &[&'a str]) -> Vec<&'a str> {
+    let mut command = replace_sudo(unattended_command(manager, "-Sa", &["--needed"]));
+    command.extend_from_slice(packages);
+    command
+}
+
 pub(super) fn build_dependency_install<'a>(
     manager: &'a str,
     packages: &[&'a str],
@@ -108,6 +114,18 @@ mod tests {
             assert_eq!(command[command.len() - 2..], ["zen-browser-bin", "foo-git"]);
         }
         assert!(!aur_upgrade("paru", &["pkexec"]).ends_with(&[HELPER]));
+    }
+
+    #[test]
+    fn an_aur_install_skips_installed_packages_and_runs_like_an_aur_upgrade() {
+        for manager in ["paru", "yay"] {
+            let mut expected = aur_upgrade(manager, &[]);
+            expected.extend(["--needed", "mpvpaper", "mayido"]);
+            assert_eq!(
+                build_aur_install(manager, &["mpvpaper", "mayido"]),
+                expected
+            );
+        }
     }
 
     #[test]

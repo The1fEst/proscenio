@@ -214,7 +214,7 @@ impl Updates {
         self.start_time_micros.set(glib::monotonic_time());
         let is_started = match job {
             Job::Dotfiles => self.start_dotfiles_update(),
-            Job::System | Job::Shell => self.start_session(job, review, None),
+            Job::System | Job::Shell | Job::Install => self.start_session(job, review, None),
         };
         if !is_started {
             self.push_log("Could not start the update");

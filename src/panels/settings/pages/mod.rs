@@ -309,6 +309,8 @@ pub const PAGES: &[Entry] = &[
             "account",
             "services",
             "advanced",
+            "optional",
+            "install",
         ],
     },
 ];
@@ -323,7 +325,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 47] = [
+pub const SUBPAGES: [Subpage; 48] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -472,6 +474,11 @@ pub const SUBPAGES: [Subpage; 47] = [
     Subpage {
         id: "updates",
         title: "Updates",
+        parent: "system",
+    },
+    Subpage {
+        id: "features",
+        title: "Optional features",
         parent: "system",
     },
     Subpage {
@@ -661,6 +668,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "windowrules" => software::apps::windowrules::build(context),
         "shortcuts" => input::keyboard::shortcuts::build(context),
         "updates" => administration::system::updates::build(context),
+        "features" => administration::system::features::build(context),
         "updatepackages" => administration::system::updates::updatepackages::build(context),
         "shellcommits" => administration::system::updates::commits::build(context, Job::Shell),
         "dotfilescommits" => {

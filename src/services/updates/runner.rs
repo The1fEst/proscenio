@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use super::dotfilesupdate::PackageBuild;
 use super::flatpak::build_update_commands;
-use super::manager::{aur_query, aur_upgrade, package_manager};
+use super::manager::{aur_query, aur_upgrade, build_aur_install, package_manager};
 use super::output::{
     decode_events, elapsed_text, exit_code, spawn_with_merged_output, stage_text, visible_text,
     watch_output,
@@ -146,7 +146,8 @@ impl Updates {
         let Some(manager) = package_manager() else {
             return false;
         };
-        let mut command = process::own_scope(None, &["pkexec", HELPER, "session"]);
+        let mode = choose_session_mode(job);
+        let mut command = process::own_scope(None, &["pkexec", HELPER, mode]);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let Ok(mut child) = command.spawn() else {
             return false;
@@ -154,7 +155,7 @@ impl Updates {
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return false;
         };
-        self.push_log(&format!("$ pkexec {HELPER} session"));
+        self.push_log(&format!("$ pkexec {HELPER} {mode}"));
         let session = Rc::new(Session {
             stdin: RefCell::new(Some(stdin)),
             job,
@@ -201,11 +202,47 @@ impl Updates {
         true
     }
 
-    fn handle_session_event(&self, session: &Rc<Session>, event: Event) {
+    pub(super) fn show_event(&self, event: &Event, package_index: &Cell<u32>) {
         if let Some(progress) = self.progress.borrow_mut().as_mut() {
-            progress.handle_event(&event);
+            progress.handle_event(event);
         }
         self.output_listeners.notify();
+        match event {
+            Event::Stage(stage) => self.push_log(stage_text(*stage)),
+            Event::Transaction {
+                package_count,
+                download_bytes,
+            } => self.push_log(&format!(
+                "Packages ({package_count}), {} to download",
+                glib::format_size(*download_bytes)
+            )),
+            Event::Package {
+                index, count, name, ..
+            } => {
+                if package_index.replace(*index) != *index {
+                    self.push_log(&format!("({index}/{count}) {name}"));
+                }
+            }
+            Event::Hook { index, count, name } => {
+                self.push_log(&format!("({index}/{count}) {name}"));
+            }
+            Event::Line(line) => self.push_log(&visible_text(line)),
+            Event::Done {
+                is_ok: false,
+                message,
+            } => {
+                let lines: Vec<String> = message.lines().map(visible_text).collect();
+                self.push_log(&lines.join("\n"));
+            }
+            Event::Ready { .. }
+            | Event::Done { .. }
+            | Event::Download { .. }
+            | Event::Planned(_) => {}
+        }
+    }
+
+    fn handle_session_event(&self, session: &Rc<Session>, event: Event) {
+        self.show_event(&event, &session.package_index);
         match event {
             Event::Ready {
                 version,
@@ -226,32 +263,17 @@ impl Updates {
                     Job::System => self.install_plan(session),
                     Job::Shell => self.start_build(session),
                     Job::Dotfiles => self.start_package_build(session),
+                    Job::Install => {
+                        session
+                            .aur_names
+                            .replace(session.review.aur_packages.clone());
+                        self.start_aur(session);
+                    }
                 }
             }
-            Event::Stage(stage) => self.push_log(stage_text(stage)),
-            Event::Transaction {
-                package_count,
-                download_bytes,
-            } => self.push_log(&format!(
-                "Packages ({package_count}), {} to download",
-                glib::format_size(download_bytes)
-            )),
-            Event::Package {
-                index, count, name, ..
-            } => {
-                if session.package_index.replace(index) != index {
-                    self.push_log(&format!("({index}/{count}) {name}"));
-                }
-            }
-            Event::Hook { index, count, name } => {
-                self.push_log(&format!("({index}/{count}) {name}"));
-            }
-            Event::Line(line) => self.push_log(&visible_text(&line)),
-            Event::Done { is_ok, message } => {
+            Event::Done { is_ok, .. } => {
                 session.package_index.set(0);
                 if !is_ok {
-                    let lines: Vec<String> = message.lines().map(visible_text).collect();
-                    self.push_log(&lines.join("\n"));
                     session.is_ok.set(false);
                 }
                 if session.is_forwarding.get() {
@@ -263,7 +285,13 @@ impl Updates {
                     session.close();
                 }
             }
-            Event::Download { .. } | Event::Planned(_) => {}
+            Event::Stage(_)
+            | Event::Transaction { .. }
+            | Event::Package { .. }
+            | Event::Hook { .. }
+            | Event::Line(_)
+            | Event::Download { .. }
+            | Event::Planned(_) => {}
         }
     }
 
@@ -298,7 +326,11 @@ impl Updates {
         }
         let names = session.aur_names.borrow().clone();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let line = aur_upgrade(session.manager, &names);
+        let line = if session.job == Job::Install {
+            build_aur_install(session.manager, &names)
+        } else {
+            aur_upgrade(session.manager, &names)
+        };
         let updates = self.clone();
         self.run_forwarded(
             session,
@@ -418,6 +450,38 @@ impl Updates {
         if child_pid.is_none() {
             self.push_log("Could not start Flatpak");
             self.end(FAILED_STATUS);
+        }
+    }
+}
+
+fn choose_session_mode(job: Job) -> &'static str {
+    match job {
+        Job::System | Job::Shell | Job::Dotfiles => "session",
+        Job::Install => "install-session",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_session_mode_has_a_polkit_action_of_its_own() {
+        let policy = include_str!("../../../packaging/dev.fEst.Proscenio.policy");
+        for (job, mode) in [
+            (Job::System, "session"),
+            (Job::Shell, "session"),
+            (Job::Dotfiles, "session"),
+            (Job::Install, "install-session"),
+        ] {
+            assert_eq!(choose_session_mode(job), mode);
+            assert_eq!(
+                policy
+                    .matches(&format!("exec.argv1\">{mode}</annotate>"))
+                    .count(),
+                1,
+                "{mode}"
+            );
         }
     }
 }

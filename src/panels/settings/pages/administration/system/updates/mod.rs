@@ -62,39 +62,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     let outcome_label = text::styled("");
     outcome_label.set_xalign(0.0);
     output_section.append(&outcome_label);
-    let progress_bar = ProgressBar::new();
-    progress_bar.set_hexpand(true);
-    {
-        let theme = context.theme.borrow();
-        progress_bar.set_colors(Colors {
-            highlight: theme.colors.col_primary,
-            track: theme.m3.secondary_container,
-        });
-    }
-    output_section.append(&progress_bar);
-    let step_label = text::styled_sized("", pixel_size::SMALLER);
-    text::set_color(&step_label, "colSubtext");
-    step_label.set_xalign(0.0);
-    step_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-    output_section.append(&step_label);
-    let revealer = gtk4::Revealer::new();
-    let (log_button, _) = page.icon_button("terminal", false, &tr("Log"), {
-        let revealer = revealer.clone();
-        move || revealer.set_reveal_child(!revealer.reveals_child())
-    });
-    output_section.append(&log_button);
-    let log_view = gtk4::TextView::new();
-    log_view.set_editable(false);
-    log_view.set_cursor_visible(false);
-    log_view.set_wrap_mode(gtk4::WrapMode::WordChar);
-    log_view.add_css_class("settings-log");
-    let scroller = gtk4::ScrolledWindow::new();
-    scroller.set_hscrollbar_policy(gtk4::PolicyType::Never);
-    scroller.set_size_request(-1, LOG_HEIGHT);
-    scroller.set_child(Some(&log_view));
-    stick_to_bottom(&scroller);
-    revealer.set_child(Some(&scroller));
-    output_section.append(&revealer);
+    add_progress(&page, &output_section, &updates);
 
     let show_state = {
         let updates = updates.clone();
@@ -142,6 +110,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             loading_indicator.set_loading(job.is_some());
             let notice = updates.notice.get();
             outcome_label.set_text(&match (job, updates.last_job_succeeded.get(), notice) {
+                (Some(Job::Install), _, _) => tr("Installing…"),
                 (Some(_), _, _) if updates.is_installing.get() => tr("Updating…"),
                 (Some(_), _, _) => tr("Checking for updates…"),
                 (None, Some(true), _) => tr("Done"),
@@ -161,7 +130,45 @@ pub fn build(context: &Context) -> Rc<Page> {
     page.keep(updates.subscribe(show_state.clone()));
     page.watch("/updates", show_state);
 
-    let append_log = follow_log(&updates, &log_view);
+    page
+}
+
+pub fn add_progress(page: &Rc<Page>, section: &gtk4::Box, updates: &Updates) {
+    let progress_bar = ProgressBar::new();
+    progress_bar.set_hexpand(true);
+    {
+        let theme = page.theme.borrow();
+        progress_bar.set_colors(Colors {
+            highlight: theme.colors.col_primary,
+            track: theme.m3.secondary_container,
+        });
+    }
+    section.append(&progress_bar);
+    let step_label = text::styled_sized("", pixel_size::SMALLER);
+    text::set_color(&step_label, "colSubtext");
+    step_label.set_xalign(0.0);
+    step_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    section.append(&step_label);
+    let revealer = gtk4::Revealer::new();
+    let (log_button, _) = page.icon_button("terminal", false, &tr("Log"), {
+        let revealer = revealer.clone();
+        move || revealer.set_reveal_child(!revealer.reveals_child())
+    });
+    section.append(&log_button);
+    let log_view = gtk4::TextView::new();
+    log_view.set_editable(false);
+    log_view.set_cursor_visible(false);
+    log_view.set_wrap_mode(gtk4::WrapMode::WordChar);
+    log_view.add_css_class("settings-log");
+    let scroller = gtk4::ScrolledWindow::new();
+    scroller.set_hscrollbar_policy(gtk4::PolicyType::Never);
+    scroller.set_size_request(-1, LOG_HEIGHT);
+    scroller.set_child(Some(&log_view));
+    stick_to_bottom(&scroller);
+    revealer.set_child(Some(&scroller));
+    section.append(&revealer);
+
+    let append_log = follow_log(updates, &log_view);
     let show_output = {
         let updates = updates.clone();
         move || {
@@ -176,13 +183,15 @@ pub fn build(context: &Context) -> Rc<Page> {
             let is_running = updates.job.get().is_some();
             progress_bar.set_wavy(is_running);
             progress_bar.set_wave_moving(is_running);
+            let is_install_starting =
+                updates.job.get() == Some(Job::Install) && *progress.step() == Step::Checking;
+            step_label.set_visible(is_running && !is_install_starting);
             step_label.set_text(&step_text(progress.step()));
         }
     };
     show_output();
     page.keep(updates.subscribe_output(show_output.clone()));
     page.keep(updates.subscribe(show_output));
-    page
 }
 
 fn step_text(step: &Step) -> String {
@@ -284,7 +293,7 @@ fn build_update_button(page: &Page, updates: &Updates, job: Job) -> RippleButton
     update_button
 }
 
-fn append_to_header(section: &gtk4::Box, buttons: &[&RippleButton]) {
+pub fn append_to_header(section: &gtk4::Box, buttons: &[&RippleButton]) {
     if let Some(header) = section.prev_sibling().and_downcast::<gtk4::Box>() {
         let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);

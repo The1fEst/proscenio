@@ -3,6 +3,7 @@ pub mod advanced;
 pub mod autostart;
 pub mod calendars;
 pub mod datetime;
+pub mod features;
 pub mod region;
 pub mod services;
 pub mod updates;
@@ -67,6 +68,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Updates"),
         &tr("Install package and shell updates"),
         context.subpage_opener("updates"),
+    );
+    page.link_row(
+        &main_section,
+        "extension",
+        &tr("Optional features"),
+        &tr("Install the programs that single features need"),
+        context.subpage_opener("features"),
     );
     page.link_row(
         &main_section,

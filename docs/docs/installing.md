@@ -59,9 +59,9 @@ five minutes, so several changes in a row ask once. Without it, or with the bina
 `pkexec` asks every time. Four more actions name `/usr/lib/proscenio/proscenio-packages` and tell
 its modes apart by the first argument, and all ask every time: `dev.fEst.Proscenio.packages` for
 `session`, which a system update runs as root; `dev.fEst.Proscenio.install` for `install`, which
-installs the packages of optional features from the repositories; `dev.fEst.Proscenio.install-session`
-for `install-session`, the same root session as `session`, which installs their AUR packages; and
-`dev.fEst.Proscenio.hyprpm` for `hyprpm`, which
+installs the packages of [optional features](settings-system.md#optional-features) from the
+repositories; `dev.fEst.Proscenio.install-session` for `install-session`, the same root session as
+`session`, which installs their AUR packages; and `dev.fEst.Proscenio.hyprpm` for `hyprpm`, which
 [installs, updates and rebuilds the title bars](title-bars.md#the-root-session).
 
 :::note
@@ -204,6 +204,10 @@ Optional; without it the feature does not appear.
 
 proscenio runs these when a feature needs them. A missing one disables only that feature, and the
 settings page it belongs to names it along with the package it comes in.
+[System › Optional features](settings-system.md#optional-features) lists these features and the
+services above with their packages, and installs the missing ones. It leaves out `libpulse`,
+`accountsservice` and `matugen`, which the package depends on; `mayido`, which neither the
+repositories nor the AUR carry; and `paru` and `yay`.
 
 | Program | Arch package | Without it |
 |---|---|---|
@@ -234,7 +238,7 @@ settings page it belongs to names it along with the package it comes in.
 | `warp-cli` | cloudflare-warp-bin (AUR) | the Cloudflare WARP toggle stays unavailable |
 | `wg` | wireguard-tools | a WireGuard connection gets no key |
 | `wpctl` | wireplumber | the microphone button does nothing |
-| `mayido` | mayido | the on-screen keyboard types nothing |
+| `mayido` | none in the repositories or the AUR | the on-screen keyboard types nothing |
 
 ## Renderer
 

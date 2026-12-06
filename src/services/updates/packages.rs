@@ -165,7 +165,7 @@ fn parse_plan(stdout: &[u8]) -> Option<(Vec<Change>, Vec<String>)> {
 }
 
 fn is_package_check_allowed(running_job: Option<Job>) -> bool {
-    running_job != Some(Job::System)
+    !matches!(running_job, Some(Job::System | Job::Install))
 }
 
 fn contradicts_notice(notice: Notice, count: i32, has_check_failed: bool) -> bool {
@@ -425,10 +425,11 @@ mod tests {
     }
 
     #[test]
-    fn no_package_check_starts_while_a_system_update_runs() {
+    fn no_package_check_starts_while_a_system_update_or_an_installation_runs() {
         assert!(is_package_check_allowed(None));
         assert!(is_package_check_allowed(Some(Job::Shell)));
         assert!(!is_package_check_allowed(Some(Job::System)));
+        assert!(!is_package_check_allowed(Some(Job::Install)));
     }
 
     #[test]

@@ -141,7 +141,8 @@ position` prints and stores in `~/.config/mayido/prompt.json`.
 
 The page is link rows to its subpages: **Region & Language**, **Date & Time**, **Calendars**,
 **Users**, whose second line is the account's name from AccountsService, **Autostart**,
-**Updates** and **About**, then, under **The shell itself**, **Services** and **Advanced**.
+**Updates**, **Optional features** and **About**, then, under **The shell itself**, **Services** and
+**Advanced**.
 
 ### Region & Language
 
@@ -535,8 +536,37 @@ tenth, the work eight tenths and the hooks the last tenth.
 **Log** opens the output under the bar. It scrolls along with the output unless scrolled up, opens
 with the command that runs and ends with how long the update took and, when it failed, its exit
 code. Of a line a progress meter redraws with carriage returns, only the last drawing is kept, and
-terminal colors are dropped. The log lasts until the next update or until the shell restarts. When
-an update ends, the shell checks again.
+terminal colors are dropped. The log lasts until the next update or
+[installation](#optional-features), or until the shell restarts. When an update ends, the shell
+checks again.
+
+### Optional features
+
+The page lists the features that need a program or service proscenio does not depend on, under
+**Network**, **Power**, **Sound**, **Screenshots & Recording**, **Desktop** and **Apps**; the list is
+`protocol/src/catalog.rs`. Each row says what the feature gives and, under it, its packages and
+their state: **Installed** when each of them is installed or provided by an installed package, as
+`pacman -T` tells; nothing more when the missing ones are in the repositories, as `pacman -Slq`
+lists them; **AUR** when one is not; and **Needs paru or yay** when one is not and neither AUR
+helper is installed. Clicking anywhere on a row checks it. Installed rows show a checked box that
+cannot be changed, rows that need an AUR helper cannot be checked, and no row can while an
+installation runs. When `pacman` cannot tell, the
+section says **Could not check the packages** and no row can be checked.
+
+**Install**, beside the title, installs the missing packages of the checked rows. Those in the
+repositories go first, through `pkexec /usr/lib/proscenio/proscenio-packages install` and their
+names. The helper takes only package names of that list, and installs them explicitly with their
+dependencies from the package databases as they are, without refreshing them, running the libalpm
+hooks as an update does. It refuses when a package is in `IgnorePkg` or `IgnoreGroup`. When an
+installed package is older than the databases, or a download fails, as it does when the databases
+are out of date, it exits with status 3, and the section says **The system may be out of date. Update it
+first, then install again.** above an **Updates** row that opens [Updates](#updates). The AUR packages
+follow through `paru -Sa` or `yay -Sa`, the way an update installs them, in a root session of
+`proscenio-packages install-session`, which asks for authentication on its own.
+
+While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,
+with the progress bar, the step and the **Log** of [Updates](#updates); the Updates page shows them
+too. When an installation or an update ends, the page checks the packages again.
 
 ### About
 
