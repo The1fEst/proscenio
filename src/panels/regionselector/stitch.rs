@@ -76,10 +76,11 @@ struct Lines {
     segment_count: usize,
     hashes: Vec<u64>,
     positions: HashMap<u64, Vec<usize>>,
+    static_mask: Vec<bool>,
 }
 
 impl Lines {
-    fn new(hashes: Vec<u64>, segment_count: usize) -> Self {
+    fn new(hashes: Vec<u64>, segment_count: usize, static_mask: Vec<bool>) -> Self {
         let mut positions: HashMap<u64, Vec<usize>> = HashMap::new();
         for (index, hash) in hashes.iter().enumerate() {
             positions
@@ -91,6 +92,7 @@ impl Lines {
             segment_count,
             hashes,
             positions,
+            static_mask,
         }
     }
 }
@@ -457,9 +459,12 @@ impl Stitcher {
         self.content.clear();
         self.has_moved = false;
         self.previous = Axis::BOTH.map(|axis| {
+            let hashes = hash_lines(&frame, axis);
+            let static_mask = vec![true; hashes.len()];
             Some(Lines::new(
-                hash_lines(&frame, axis),
+                hashes,
                 count_segments(axis, frame.width, frame.height),
+                static_mask,
             ))
         });
         self.previous_frame = Some(frame.clone());
@@ -504,19 +509,8 @@ impl Stitcher {
             return self.reject();
         };
         let segment_count = previous.segment_count;
-        let unchanged_lines = candidate
-            .hashes
-            .chunks_exact(segment_count)
-            .zip(previous.hashes.chunks_exact(segment_count))
-            .map(|(line, previous_line)| line == previous_line);
-        let leading_count = unchanged_lines
-            .clone()
-            .take_while(|&is_unchanged| is_unchanged)
-            .count();
-        let footer_count = unchanged_lines
-            .rev()
-            .take_while(|&is_unchanged| is_unchanged)
-            .count();
+        let (leading_count, footer_count) = count_unchanged_edges(&candidate.hashes, previous);
+        let static_mask = compute_static_mask(&candidate.hashes, previous);
         let content_end = candidate.hashes.len() / segment_count - footer_count;
         if !self.has_moved {
             self.lock(axis, leading_count, content_end);
@@ -560,7 +554,8 @@ impl Stitcher {
             self.grown_side = Side::Start;
         }
         self.anchor = new_top;
-        self.previous[axis.index()] = Some(Lines::new(candidate.hashes, segment_count));
+        self.previous[axis.index()] =
+            Some(Lines::new(candidate.hashes, segment_count, static_mask));
         self.previous_frame = Some(frame);
         self.miss_count = 0;
         match (self.is_full(), append_count + prepend_count) {
@@ -763,12 +758,41 @@ fn hash_segment(segment: &[u8], seed: u64) -> u64 {
     hash
 }
 
+fn count_unchanged_edges(hashes: &[u64], previous: &Lines) -> (usize, usize) {
+    let unchanged_lines = hashes
+        .chunks_exact(previous.segment_count)
+        .zip(previous.hashes.chunks_exact(previous.segment_count))
+        .map(|(line, previous_line)| line == previous_line);
+    let leading_count = unchanged_lines
+        .clone()
+        .take_while(|&is_unchanged| is_unchanged)
+        .count();
+    let trailing_count = unchanged_lines
+        .rev()
+        .take_while(|&is_unchanged| is_unchanged)
+        .count();
+    (leading_count, trailing_count)
+}
+
+fn compute_static_mask(hashes: &[u64], previous: &Lines) -> Vec<bool> {
+    previous
+        .static_mask
+        .iter()
+        .zip(hashes.iter().zip(&previous.hashes))
+        .map(|(&is_static, (hash, previous_hash))| is_static && hash == previous_hash)
+        .collect()
+}
+
 fn find_shift(
     hashes: &[u64],
     changed_segments: &[usize],
     previous: &Lines,
 ) -> Option<(isize, usize)> {
     let segment_count = previous.segment_count;
+    let (leading_count, trailing_count) = count_unchanged_edges(hashes, previous);
+    let static_mask = compute_static_mask(hashes, previous);
+    let line_count = hashes.len() / segment_count;
+    let content_lines = leading_count..line_count - trailing_count;
     let mut votes: HashMap<isize, usize> = HashMap::new();
     for &index in changed_segments {
         let Some(positions) = previous.positions.get(&hashes[index]) else {
@@ -786,7 +810,7 @@ fn find_shift(
     let mut shift_votes: Vec<(isize, usize)> = votes.into_iter().collect();
     shift_votes
         .sort_by_key(|&(shift, count)| Reverse((count, Reverse(shift.unsigned_abs()), shift)));
-    shift_votes
+    let accepted_shifts: Vec<(isize, usize)> = shift_votes
         .into_iter()
         .take(MAX_SHIFT_CANDIDATES)
         .filter_map(|(shift, _)| {
@@ -794,17 +818,14 @@ fn find_shift(
             let (mut matched_line_count, mut last_matched_line) = (0, None);
             for &index in changed_segments {
                 let line = index / segment_count;
-                let Some(&previous_hash) =
-                    usize::try_from(line as isize + shift)
-                        .ok()
-                        .and_then(|position| {
-                            previous
-                                .hashes
-                                .get(position * segment_count + index % segment_count)
-                        })
+                let Some(partner) = line
+                    .checked_add_signed(shift)
+                    .filter(|&partner| partner < line_count)
                 else {
                     continue;
                 };
+                let previous_hash =
+                    previous.hashes[partner * segment_count + index % segment_count];
                 compared_count += 1;
                 if previous_hash == hashes[index] {
                     matched_count += 1;
@@ -814,12 +835,60 @@ fn find_shift(
             }
             (matched_line_count >= MIN_MATCHED_LINES
                 && matched_count * 100 >= compared_count * MIN_MATCH_PERCENT)
-                .then(|| (matched_count * 100 / compared_count, matched_count, shift))
+                .then_some((shift, matched_count))
         })
-        .max_by_key(|&(percent, matched_count, shift)| {
-            (percent, matched_count, Reverse(shift.unsigned_abs()))
+        .collect();
+    let line_match_counts: Vec<Vec<Option<usize>>> = accepted_shifts
+        .iter()
+        .map(|&(shift, _)| {
+            content_lines
+                .clone()
+                .map(|line| {
+                    let partner = line
+                        .checked_add_signed(shift)
+                        .filter(|partner| content_lines.contains(partner))?;
+                    Some(
+                        (0..segment_count)
+                            .filter(|&segment| {
+                                let index = line * segment_count + segment;
+                                !static_mask[index]
+                                    && hashes[index]
+                                        == previous.hashes[partner * segment_count + segment]
+                            })
+                            .count(),
+                    )
+                })
+                .collect()
         })
-        .map(|(_, matched_count, shift)| (shift, matched_count))
+        .collect();
+    let count_losses = |index: usize| {
+        line_match_counts
+            .iter()
+            .filter(|rival_counts| {
+                let (own_total, rival_total) = line_match_counts[index]
+                    .iter()
+                    .zip(*rival_counts)
+                    .filter_map(|(&own_count, &rival_count)| own_count.zip(rival_count))
+                    .fold(
+                        (0, 0),
+                        |(own_total, rival_total), (own_count, rival_count)| {
+                            (own_total + own_count, rival_total + rival_count)
+                        },
+                    );
+                rival_total > own_total
+            })
+            .count()
+    };
+    (0..accepted_shifts.len())
+        .max_by_key(|&index| {
+            let (shift, matched_count) = accepted_shifts[index];
+            (
+                Reverse(count_losses(index)),
+                matched_count,
+                Reverse(shift.unsigned_abs()),
+            )
+        })
+        .map(|index| accepted_shifts[index])
 }
 
 #[cfg(test)]
@@ -1541,5 +1610,80 @@ mod tests {
         frame.pixels.truncate(160 * 190 * CHANNELS);
         frame.height = 190;
         assert_frames_equal(frame, crop(&grid, 0, 0, 160, 190));
+    }
+
+    fn generate_labeled_grid() -> Vec<Vec<u8>> {
+        let grid = generate_grid(30);
+        (0..300)
+            .map(|y| {
+                let mut row = grid[y % 30].clone();
+                if (10..14).contains(&(y % 30)) {
+                    row[64 * CHANNELS..72 * CHANNELS]
+                        .copy_from_slice(&generate_row(50_000 + y as u64)[..8 * CHANNELS]);
+                }
+                row
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_grid_whose_rows_differ_only_in_a_label_is_not_repeated() {
+        let page = generate_labeled_grid();
+        let footer: Vec<Vec<u8>> = (0..8)
+            .map(|y| generate_grid(70).swap_remove(60 + y))
+            .collect();
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &[0, 20, 40], |offset| {
+            let rows = [&page[offset..offset + 92], &footer[..]].concat();
+            crop(&rows, 0, 0, 160, 100)
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(20), Outcome::Growth(20)]
+        );
+        assert_frames_equal(stitcher.into_frame().unwrap(), crop(&page, 0, 0, 160, 132));
+    }
+
+    #[test]
+    fn a_tooltip_at_one_edge_does_not_make_a_grid_repeat() {
+        let page = generate_labeled_grid();
+        let tooltip: Vec<Vec<u8>> = (0..10)
+            .map(|y| generate_grid(80).swap_remove(70 + y))
+            .collect();
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &[0, 20], |offset| {
+            let mut rows = page[offset..offset + 100].to_vec();
+            if offset > 0 {
+                rows.splice(..10, tooltip.iter().cloned());
+            }
+            crop(&rows, 0, 0, 160, 100)
+        });
+        assert_eq!(outcomes, [Outcome::Start, Outcome::Growth(20)]);
+        assert_frames_equal(stitcher.into_frame().unwrap(), crop(&page, 0, 0, 160, 120));
+    }
+
+    #[test]
+    fn a_static_panel_with_repeating_rows_does_not_make_a_grid_repeat() {
+        let page = generate_labeled_grid();
+        let build_panel_frame = |offset: usize| {
+            let mut frame = crop(&page, 0, offset, 160, 100);
+            for y in 0..100 {
+                let seed = 70_000 + y as u64 % 25;
+                let panel_row = [generate_row(seed), generate_row(seed + 1_000)].concat();
+                frame.pixels[y * 160 * CHANNELS..][..64 * CHANNELS]
+                    .copy_from_slice(&panel_row[..64 * CHANNELS]);
+            }
+            frame
+        };
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &[0, 20], build_panel_frame);
+        assert_eq!(outcomes, [Outcome::Start, Outcome::Growth(20)]);
+        let first_frame = build_panel_frame(0);
+        let expected_frame = build_expected_frame(160, 120, |x, y| match (x < 64, y < 100) {
+            (_, true) => first_frame.pixels[(y * 160 + x) * CHANNELS..][..CHANNELS].to_vec(),
+            (true, false) => read_pixel(&page, 64, 100).to_vec(),
+            (false, false) => read_pixel(&page, x, y).to_vec(),
+        });
+        assert_frames_equal(stitcher.into_frame().unwrap(), expected_frame);
     }
 }

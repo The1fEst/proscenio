@@ -152,8 +152,13 @@ cancel it. **Done**, **Cancel**, the bar's pill, the `scrollFinish` and `scrollC
    the previous capture vote for the distance the content moved. The distance is accepted when the
    pieces that agree lie on at least 6 lines and make up at least 60 % of the changed pieces, so a
    panel or sidebar that stays in place over part of a line leaves the rest of the line free to
-   match. The first accepted movement fixes the axis for the capture, vertical or horizontal; a
-   later movement on the other axis matches nothing.
+   match. One accepted distance beats another when more pieces agree under it on the lines that
+   both distances compare. A piece that is the same in both captures and was the same in every
+   accepted capture since the first one, such as part of a panel, does not count, and a line at the
+   edges that did not change between the two captures, such as a window border, is not compared.
+   The distance that the fewest others beat wins; a tie goes to the one with more agreeing changed
+   pieces, then to the shorter distance. The first accepted movement fixes the axis for the
+   capture, vertical or horizontal; a later movement on the other axis matches nothing.
 3. Content scrolled down or to the right is appended, and content scrolled up or to the left is
    prepended. Lines that are already captured are not added again, so scrolling back adds nothing
    and never repeats lines. A header or a left strip that stays in place is kept once, at the start
