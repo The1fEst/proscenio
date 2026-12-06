@@ -121,7 +121,8 @@ decides the result, as in a normal screenshot: left copies, right opens `satty`.
 
 A panel sits 16 pixels from the region, on the side with more room. It shows the end of the stitched
 image, up to 200 by 420 pixels, and a line of status: "Scroll the content" until the content has
-moved, then the image's height in pixels, "Lost track of the scrolling" or "Height limit reached".
+moved, then the image's height in pixels (width × height when it grows sideways), "Lost track of the
+scrolling" or "Height limit reached" ("Width limit reached" sideways).
 **Done** finishes and **Cancel** discards. When the room beside the region is under 190 pixels, the
 panel is not shown.
 
@@ -142,22 +143,28 @@ region, and Space does nothing.
 1. Every 120 ms, and again right away after a capture in which the content moved, `grim` takes the
    region as it is on screen, at the monitor's scale, without the pointer and without the outline.
    The countdown option does not apply.
-2. Each capture is compared with the previous accepted one. Every row is hashed, leaving out the
-   outer 8 % of the width on each side so that scrollbars do not count. The rows that differ from
-   the previous capture vote for the distance the content moved. The distance is accepted when at
-   least 6 rows agree and at least 60 % of the changed rows do.
-3. Only the rows beyond what is already captured are appended. A header that stays in place is
-   kept once, at the top of the image; a footer that stays in place is left out. Scrolling back up
-   adds nothing and never repeats rows.
-4. A capture with no changed rows, or with changes in at most one sixteenth of the rows and no
+2. Each capture is compared with the previous accepted one. Every row and every column is hashed,
+   leaving out the outer 8 % of the width (for rows) or of the height (for columns) on each side
+   so that scrollbars do not count. The lines that differ from the previous capture vote for the
+   distance the content moved. The distance is accepted when at least 6 lines agree and at least
+   60 % of the changed lines do. The first accepted movement fixes the axis for the capture,
+   vertical or horizontal; a later movement on the other axis matches nothing.
+3. Content scrolled down or to the right is appended, and content scrolled up or to the left is
+   prepended. Lines that are already captured are not added again, so scrolling back adds nothing
+   and never repeats lines. A header or a left strip that stays in place is kept once, at the start
+   of the image; a footer or a right strip that stays in place is left out.
+4. A capture with no changed lines, or with changes in at most one sixteenth of the lines and no
    distance that explains them, adds nothing.
-5. After 8 captures in a row that match nothing, or in which `grim` fails, the capture stops and the
-   panel says so. **Done** still takes what was stitched.
+5. Until the content has moved, a capture that matches nothing replaces the first capture. After
+   that, 8 captures in a row that match nothing, or in which `grim` fails, stop the capture, and
+   the panel says so. **Done** still takes what was stitched.
 
-The stitched image is at most 16,384 pixels tall and 128 MiB, and the stitcher holds that image and
-one capture. Hashing, matching and the preview run on a worker thread. When the limit is reached
-the capture stops. On finishing, the image goes through the same copy, save and annotate path as
-any other screenshot, and the same [notification](#the-notification) follows.
+The stitched image is at most 16,384 pixels along the scrolling axis and 128 MiB, and the stitcher
+holds that image and one capture. Hashing, matching and the preview run on a worker thread. When
+the limit is reached the capture stops. The preview shows the end that grew last, the top after
+scrolling up or left and the bottom after scrolling down or right, scaled to fit its box. On
+finishing, the image goes through the same copy, save and annotate path as any other screenshot,
+and the same [notification](#the-notification) follows.
 
 Limits:
 

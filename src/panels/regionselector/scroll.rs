@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use super::ppm;
 use super::screenshot::{self, Crop};
-use super::stitch::{Frame, Outcome, Stitcher};
+use super::stitch::{Axis, Frame, Outcome, Stitcher};
 use super::{Phase, RegionSelector, Selection};
 use crate::core::i18n::{tr, trf};
 use crate::core::process;
@@ -260,9 +260,16 @@ impl Selection {
         let message = if stitcher.has_lost_track() {
             tr("Lost track of the scrolling")
         } else if stitcher.is_full() {
-            tr("Height limit reached")
+            match stitcher.axis() {
+                Axis::Vertical => tr("Height limit reached"),
+                Axis::Horizontal => tr("Width limit reached"),
+            }
         } else if stitcher.has_moved() {
-            trf("%1 px", &[&stitcher.rows().to_string()])
+            let (width, height) = stitcher.size();
+            match stitcher.axis() {
+                Axis::Vertical => trf("%1 px", &[&height.to_string()]),
+                Axis::Horizontal => trf("%1 × %2 px", &[&width.to_string(), &height.to_string()]),
+            }
         } else {
             tr("Scroll the content")
         };
