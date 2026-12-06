@@ -146,28 +146,43 @@ cancel it. **Done**, **Cancel**, the bar's pill, the `scrollFinish` and `scrollC
 1. Every 120 ms, and again right away after a capture in which the content moved, `grim` takes the
    region as it is on screen, at the monitor's scale, without the pointer and without the outline.
    The countdown option does not apply.
-2. Each capture is compared with the previous accepted one. Every row and every column is hashed,
-   leaving out the outer 8 % of the width (for rows) or of the height (for columns) on each side
-   so that scrollbars do not count. The lines that differ from the previous capture vote for the
-   distance the content moved. The distance is accepted when at least 6 lines agree and at least
-   60 % of the changed lines do. The first accepted movement fixes the axis for the capture,
-   vertical or horizontal; a later movement on the other axis matches nothing.
+2. Each capture is compared with the previous accepted one. Every row and every column is cut into
+   pieces of 64 pixels, leaving out the last 8 % of the width (for rows) or of the height (for
+   columns) so that scrollbars do not count, and each piece is hashed. The pieces that differ from
+   the previous capture vote for the distance the content moved. The distance is accepted when the
+   pieces that agree lie on at least 6 lines and make up at least 60 % of the changed pieces, so a
+   panel or sidebar that stays in place over part of a line leaves the rest of the line free to
+   match. The first accepted movement fixes the axis for the capture, vertical or horizontal; a
+   later movement on the other axis matches nothing.
 3. Content scrolled down or to the right is appended, and content scrolled up or to the left is
    prepended. Lines that are already captured are not added again, so scrolling back adds nothing
    and never repeats lines. A header or a left strip that stays in place is kept once, at the start
    of the image; a footer or a right strip that stays in place is left out.
-4. A capture with no changed lines, or with changes in at most one sixteenth of the lines and no
+4. Other parts that stay in place while the content moves under them, such as a sidebar, a floating
+   panel or a scrollbar, appear once, where the first capture shows them. Each pixel position of the
+   region counts how often it shows the same value as the moved content at another position in the
+   previous capture; a position that disagrees more often than it agrees covers the content. Outside
+   the first capture, a pixel taken from a covered position, or from a position that never changes
+   while its later position does, is replaced by the same content seen from an uncovered position
+   in a later capture. A pixel that a later capture shows with the same value at an uncovered,
+   changing position is kept for good. A pixel no capture shows uncovered takes the value of the
+   next line toward the first capture; on the first line beyond the first capture, it takes the
+   nearest uncovered pixel of its own line, and a line with no uncovered pixel keeps what its
+   capture showed.
+5. A capture with no changed lines, or with changes in at most one sixteenth of the lines and no
    distance that explains them, adds nothing.
-5. Until the content has moved, a capture that matches nothing replaces the first capture. After
+6. Until the content has moved, a capture that matches nothing replaces the first capture. After
    that, 8 captures in a row that match nothing, or in which `grim` fails, stop the capture, and
    the panel says so. **Done** still takes what was stitched.
 
 The stitched image is at most 16,384 pixels along the scrolling axis and 128 MiB, and the stitcher
-holds that image and one capture. Hashing, matching and the preview run on a worker thread. When
-the limit is reached the capture stops. The preview shows the end that grew last, the top after
-scrolling up or left and the bottom after scrolling down or right, scaled to fit its box. On
-finishing, the image goes through the same copy, save and annotate path as any other screenshot,
-and the same [notification](#the-notification) follows.
+holds that image, one capture (two until the content first moves), 5 bytes per pixel of the region
+and 1 bit per pixel of the image for telling content from the parts that stay in place. Hashing,
+matching and the preview run on a worker thread. When the limit is reached the capture stops. The
+preview shows the end that grew last, the top after scrolling up or left and the bottom after
+scrolling down or right, scaled to fit its box; pixels that no capture showed uncovered are filled
+only in the finished image. On finishing, the image goes through the same copy, save and annotate
+path as any other screenshot, and the same [notification](#the-notification) follows.
 
 Limits:
 
@@ -177,6 +192,9 @@ Limits:
 - The content must scroll in whole pixels without blending; a smooth scroll that is captured
   mid-glide is fine, an animation that rescales or fades the content is not.
 - Content made of identical rows, such as a long blank page, cannot say how far it moved.
+- A part that stays in place passes for content when it has the same color as the content under
+  it, when it lets the content show through evenly, or when it is one solid color along the
+  scrolling axis, as a blank page margin is; such a part may continue beyond the first capture.
 
 ## Options
 

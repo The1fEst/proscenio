@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 
 pub const MAX_LINES: usize = 16_384;
 pub const MAX_BYTES: usize = 128 * 1024 * 1024;
@@ -11,10 +12,12 @@ const MIN_MATCH_PERCENT: usize = 60;
 const MAX_REPEATS: usize = 4;
 const MAX_SHIFT_CANDIDATES: usize = 8;
 const MARGIN_PERCENT: usize = 8;
+const SEGMENT_PIXELS: usize = 64;
 const MIN_NOISE_LINES: usize = 4;
 const NOISE_DIVISOR: usize = 16;
 const PREVIEW_SAMPLES: usize = 3;
 
+#[derive(Clone)]
 pub struct Frame {
     pub width: usize,
     pub height: usize,
@@ -54,6 +57,13 @@ impl Axis {
     fn cross_extent(self, width: usize, height: usize) -> usize {
         self.extent(height, width)
     }
+
+    fn pixel_index(self, width: usize, along: usize, across: usize) -> usize {
+        match self {
+            Axis::Vertical => along * width + across,
+            Axis::Horizontal => across * width + along,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,17 +73,25 @@ enum Side {
 }
 
 struct Lines {
+    segment_count: usize,
     hashes: Vec<u64>,
     positions: HashMap<u64, Vec<usize>>,
 }
 
 impl Lines {
-    fn new(hashes: Vec<u64>) -> Self {
+    fn new(hashes: Vec<u64>, segment_count: usize) -> Self {
         let mut positions: HashMap<u64, Vec<usize>> = HashMap::new();
         for (index, hash) in hashes.iter().enumerate() {
-            positions.entry(*hash).or_default().push(index);
+            positions
+                .entry(*hash)
+                .or_default()
+                .push(index / segment_count);
         }
-        Lines { hashes, positions }
+        Lines {
+            segment_count,
+            hashes,
+            positions,
+        }
     }
 }
 
@@ -81,6 +99,184 @@ struct Candidate {
     axis: Axis,
     hashes: Vec<u64>,
     changed: Vec<usize>,
+}
+
+#[derive(Default)]
+struct CoverDetector {
+    static_mask: Vec<bool>,
+    match_counts: Vec<u16>,
+    mismatch_counts: Vec<u16>,
+}
+
+impl CoverDetector {
+    fn new(pixel_count: usize) -> Self {
+        CoverDetector {
+            static_mask: vec![true; pixel_count],
+            match_counts: vec![0; pixel_count],
+            mismatch_counts: vec![0; pixel_count],
+        }
+    }
+
+    fn observe(
+        &mut self,
+        frame: &Frame,
+        previous_frame: &Frame,
+        axis: Axis,
+        lines: Range<usize>,
+        shift: isize,
+    ) {
+        let (pixels, _) = frame.pixels.as_chunks::<CHANNELS>();
+        let (previous_pixels, _) = previous_frame.pixels.as_chunks::<CHANNELS>();
+        for ((is_static, pixel), previous_pixel) in
+            self.static_mask.iter_mut().zip(pixels).zip(previous_pixels)
+        {
+            *is_static &= pixel == previous_pixel;
+        }
+        let cross = axis.cross_extent(frame.width, frame.height);
+        for frame_line in lines.clone() {
+            let Some(partner_line) = frame_line
+                .checked_add_signed(shift)
+                .filter(|partner_line| lines.contains(partner_line))
+            else {
+                continue;
+            };
+            for across in 0..cross {
+                let pixel = axis.pixel_index(frame.width, frame_line, across);
+                let partner = axis.pixel_index(frame.width, partner_line, across);
+                let is_match = pixels[pixel] == previous_pixels[partner];
+                let counts = if is_match {
+                    &mut self.match_counts
+                } else {
+                    &mut self.mismatch_counts
+                };
+                let is_one_sided =
+                    !is_match && self.static_mask[pixel] != self.static_mask[partner];
+                for target in [pixel, partner] {
+                    if !is_one_sided || self.static_mask[target] {
+                        counts[target] = counts[target].saturating_add(1);
+                    }
+                }
+            }
+        }
+    }
+
+    fn is_covered(&self, pixel: usize) -> bool {
+        self.mismatch_counts[pixel] > self.match_counts[pixel]
+    }
+
+    fn can_replace(&self, pixel: usize, source: usize) -> bool {
+        !self.is_covered(pixel)
+            && (self.is_covered(source) || self.static_mask[source] && !self.static_mask[pixel])
+    }
+}
+
+struct CanvasLine {
+    pixels: Vec<u8>,
+    source_line: usize,
+    unconfirmed_mask: Vec<u64>,
+    is_fixed: bool,
+}
+
+impl CanvasLine {
+    fn new(frame: &Frame, axis: Axis, frame_line: usize, is_fixed: bool) -> Self {
+        let cross = axis.cross_extent(frame.width, frame.height);
+        let fill_word = if is_fixed { 0 } else { u64::MAX };
+        CanvasLine {
+            pixels: take_lines(frame, axis, frame_line, frame_line + 1),
+            source_line: frame_line,
+            unconfirmed_mask: vec![fill_word; cross.div_ceil(64)],
+            is_fixed,
+        }
+    }
+
+    fn merge(&mut self, frame: &Frame, axis: Axis, frame_line: usize, detector: &CoverDetector) {
+        if self.unconfirmed_mask.iter().all(|&word| word == 0) {
+            return;
+        }
+        for across in 0..self.pixels.len() / CHANNELS {
+            let (word, bit) = (across / 64, 1 << (across % 64));
+            if self.unconfirmed_mask[word] & bit == 0 {
+                continue;
+            }
+            let pixel = axis.pixel_index(frame.width, frame_line, across);
+            let source = axis.pixel_index(frame.width, self.source_line, across);
+            let stored_pixel = &mut self.pixels[across * CHANNELS..][..CHANNELS];
+            let current_pixel = &frame.pixels[pixel * CHANNELS..][..CHANNELS];
+            let is_confirmed = stored_pixel == current_pixel
+                && !detector.is_covered(pixel)
+                && !detector.static_mask[pixel];
+            if detector.can_replace(pixel, source) {
+                stored_pixel.copy_from_slice(current_pixel);
+            } else if !is_confirmed {
+                continue;
+            }
+            self.unconfirmed_mask[word] &= !bit;
+        }
+    }
+
+    fn fill_unseen(
+        &mut self,
+        axis: Axis,
+        width: usize,
+        detector: &CoverDetector,
+        neighbor: Option<&CanvasLine>,
+    ) {
+        let count = self.pixels.len() / CHANNELS;
+        let unseen_mask: Vec<bool> = (0..count)
+            .map(|across| {
+                self.unconfirmed_mask[across / 64] & 1 << (across % 64) != 0
+                    && detector.is_covered(axis.pixel_index(width, self.source_line, across))
+            })
+            .collect();
+        if !unseen_mask.contains(&true) {
+            return;
+        }
+        if let Some(neighbor) = neighbor.filter(|neighbor| !neighbor.is_fixed) {
+            for (across, _) in unseen_mask
+                .iter()
+                .enumerate()
+                .filter(|(_, is_unseen)| **is_unseen)
+            {
+                self.pixels[across * CHANNELS..][..CHANNELS]
+                    .copy_from_slice(&neighbor.pixels[across * CHANNELS..][..CHANNELS]);
+            }
+            return;
+        }
+        if !unseen_mask.contains(&false) {
+            return;
+        }
+        let mut fill_sources: Vec<Option<usize>> = vec![None; count];
+        let mut seen_index = None;
+        for across in 0..count {
+            if !unseen_mask[across] {
+                seen_index = Some(across);
+            }
+            fill_sources[across] = seen_index;
+        }
+        let mut seen_index = None;
+        for across in (0..count).rev() {
+            if !unseen_mask[across] {
+                seen_index = Some(across);
+                continue;
+            }
+            fill_sources[across] = match (fill_sources[across], seen_index) {
+                (Some(lower_index), Some(upper_index))
+                    if upper_index - across < across - lower_index =>
+                {
+                    Some(upper_index)
+                }
+                (lower_index, upper_index) => lower_index.or(upper_index),
+            };
+        }
+        for (across, fill_source) in fill_sources.into_iter().enumerate() {
+            if let Some(fill_source) = fill_source.filter(|_| unseen_mask[across]) {
+                self.pixels.copy_within(
+                    fill_source * CHANNELS..(fill_source + 1) * CHANNELS,
+                    across * CHANNELS,
+                );
+            }
+        }
+    }
 }
 
 pub struct Stitcher {
@@ -91,10 +287,11 @@ pub struct Stitcher {
     line_limit: usize,
     axis: Option<Axis>,
     first_frame: Option<Frame>,
+    previous_frame: Option<Frame>,
+    cover_detector: CoverDetector,
     header: Vec<u8>,
     header_count: usize,
-    content: VecDeque<Vec<u8>>,
-    content_count: usize,
+    content: VecDeque<CanvasLine>,
     origin: isize,
     anchor: isize,
     previous: [Option<Lines>; 2],
@@ -117,10 +314,11 @@ impl Stitcher {
             line_limit: 0,
             axis: None,
             first_frame: None,
+            previous_frame: None,
+            cover_detector: CoverDetector::default(),
             header: Vec::new(),
             header_count: 0,
             content: VecDeque::new(),
-            content_count: 0,
             origin: 0,
             anchor: 0,
             previous: [None, None],
@@ -166,7 +364,7 @@ impl Stitcher {
                     .len()
                     .checked_div(self.line_bytes())
                     .unwrap_or(0)
-                    + self.content_count
+                    + self.content.len()
             }
         }
     }
@@ -228,8 +426,13 @@ impl Stitcher {
             .max();
         let Some((_, _, index, shift)) = best else {
             let is_noise = candidates.iter().any(|candidate| {
-                let extent = candidate.hashes.len();
-                candidate.changed.len() <= MIN_NOISE_LINES.max(extent / NOISE_DIVISOR)
+                let segment_count = count_segments(candidate.axis, self.width, self.height);
+                let extent = candidate.hashes.len() / segment_count;
+                let changed_line_count = candidate
+                    .changed
+                    .chunk_by(|first, second| first / segment_count == second / segment_count)
+                    .count();
+                changed_line_count <= MIN_NOISE_LINES.max(extent / NOISE_DIVISOR)
             });
             if is_noise {
                 self.miss_count = 0;
@@ -241,7 +444,7 @@ impl Stitcher {
             return self.reject();
         };
         let candidate = candidates.swap_remove(index);
-        self.place(&frame, candidate, shift)
+        self.place(frame, candidate, shift)
     }
 
     fn start(&mut self, mut frame: Frame) -> Outcome {
@@ -252,9 +455,14 @@ impl Stitcher {
         self.header.clear();
         self.header_count = 0;
         self.content.clear();
-        self.content_count = 0;
         self.has_moved = false;
-        self.previous = Axis::BOTH.map(|axis| Some(Lines::new(hash_lines(&frame, axis))));
+        self.previous = Axis::BOTH.map(|axis| {
+            Some(Lines::new(
+                hash_lines(&frame, axis),
+                count_segments(axis, frame.width, frame.height),
+            ))
+        });
+        self.previous_frame = Some(frame.clone());
         let count = frame.height.min(self.line_limit);
         frame.pixels.truncate(count * frame.width * CHANNELS);
         frame.height = count;
@@ -279,71 +487,81 @@ impl Stitcher {
         self.axis = Some(axis);
         self.line_limit = self.limit_for(axis);
         self.previous[1 - axis.index()] = None;
+        self.cover_detector = CoverDetector::new(self.width * self.height);
         self.header = take_lines(&first_frame, axis, 0, header_count);
         self.header_count = header_count;
-        self.content
-            .push_back(take_lines(&first_frame, axis, header_count, content_end));
-        self.content_count = content_end - header_count;
+        self.content = (header_count..content_end)
+            .map(|line| CanvasLine::new(&first_frame, axis, line, true))
+            .collect();
         self.origin = header_count as isize;
         self.anchor = 0;
         self.has_moved = true;
     }
 
-    fn place(&mut self, frame: &Frame, candidate: Candidate, shift: isize) -> Outcome {
+    fn place(&mut self, frame: Frame, candidate: Candidate, shift: isize) -> Outcome {
         let axis = candidate.axis;
         let Some(previous) = &self.previous[axis.index()] else {
             return self.reject();
         };
-        let leading_count = candidate
+        let segment_count = previous.segment_count;
+        let unchanged_lines = candidate
             .hashes
-            .iter()
-            .zip(&previous.hashes)
-            .take_while(|(hash, previous_hash)| hash == previous_hash)
+            .chunks_exact(segment_count)
+            .zip(previous.hashes.chunks_exact(segment_count))
+            .map(|(line, previous_line)| line == previous_line);
+        let leading_count = unchanged_lines
+            .clone()
+            .take_while(|&is_unchanged| is_unchanged)
             .count();
-        let footer_count = candidate
-            .hashes
-            .iter()
-            .zip(&previous.hashes)
+        let footer_count = unchanged_lines
             .rev()
-            .take_while(|(hash, previous_hash)| hash == previous_hash)
+            .take_while(|&is_unchanged| is_unchanged)
             .count();
-        let content_end = candidate.hashes.len() - footer_count;
+        let content_end = candidate.hashes.len() / segment_count - footer_count;
         if !self.has_moved {
             self.lock(axis, leading_count, content_end);
         }
         let header_count = self.header_count;
         let new_top = self.anchor + shift;
-        let end = self.origin + self.content_count as isize;
+        let end = self.origin + self.content.len() as isize;
         let lower = header_count.min(content_end);
         let clamp = |position: isize| position.clamp(lower as isize, content_end as isize) as usize;
+        if let Some(previous_frame) = &self.previous_frame {
+            self.cover_detector
+                .observe(&frame, previous_frame, axis, lower..content_end, shift);
+        }
         let append_from = clamp(end - new_top);
         let prepend_to = clamp(self.origin - new_top);
+        for frame_line in lower..content_end {
+            let Some(line) = usize::try_from(new_top + frame_line as isize - self.origin)
+                .ok()
+                .and_then(|index| self.content.get_mut(index))
+            else {
+                continue;
+            };
+            line.merge(&frame, axis, frame_line, &self.cover_detector);
+        }
         let room = self.line_limit.saturating_sub(self.line_count());
         let append_count = (content_end - append_from).min(room);
         let prepend_count = (prepend_to - lower).min(room - append_count);
+        for frame_line in append_from..append_from + append_count {
+            let line = CanvasLine::new(&frame, axis, frame_line, false);
+            self.content.push_back(line);
+        }
         if append_count > 0 {
-            self.content.push_back(take_lines(
-                frame,
-                axis,
-                append_from,
-                append_from + append_count,
-            ));
-            self.content_count += append_count;
             self.grown_side = Side::End;
         }
+        for frame_line in (prepend_to - prepend_count..prepend_to).rev() {
+            let line = CanvasLine::new(&frame, axis, frame_line, false);
+            self.content.push_front(line);
+        }
         if prepend_count > 0 {
-            self.content.push_front(take_lines(
-                frame,
-                axis,
-                prepend_to - prepend_count,
-                prepend_to,
-            ));
-            self.content_count += prepend_count;
             self.origin -= prepend_count as isize;
             self.grown_side = Side::Start;
         }
         self.anchor = new_top;
-        self.previous[axis.index()] = Some(Lines::new(candidate.hashes));
+        self.previous[axis.index()] = Some(Lines::new(candidate.hashes, segment_count));
+        self.previous_frame = Some(frame);
         self.miss_count = 0;
         match (self.is_full(), append_count + prepend_count) {
             (true, _) => Outcome::Limit,
@@ -359,14 +577,9 @@ impl Stitcher {
         if let Some(frame) = &self.first_frame {
             return frame.pixels.chunks_exact(frame.width * CHANNELS).collect();
         }
-        let line_bytes = self.line_bytes();
         self.header
-            .chunks_exact(line_bytes)
-            .chain(
-                self.content
-                    .iter()
-                    .flat_map(|piece| piece.chunks_exact(line_bytes)),
-            )
+            .chunks_exact(self.line_bytes())
+            .chain(self.content.iter().map(|line| line.pixels.as_slice()))
             .collect()
     }
 
@@ -425,7 +638,7 @@ impl Stitcher {
         })
     }
 
-    pub fn into_frame(self) -> Option<Frame> {
+    pub fn into_frame(mut self) -> Option<Frame> {
         if let Some(frame) = self.first_frame {
             return (frame.height > 0).then_some(frame);
         }
@@ -435,9 +648,19 @@ impl Stitcher {
             return None;
         }
         let (axis, width, height) = (self.axis(), self.width, self.height);
+        let lines = self.content.make_contiguous();
+        let fixed_start = lines.iter().position(|line| line.is_fixed).unwrap_or(0);
+        for index in (0..fixed_start).rev() {
+            let (head, tail) = lines.split_at_mut(index + 1);
+            head[index].fill_unseen(axis, width, &self.cover_detector, tail.first());
+        }
+        for index in fixed_start..lines.len() {
+            let (head, tail) = lines.split_at_mut(index);
+            tail[0].fill_unseen(axis, width, &self.cover_detector, head.last());
+        }
         let mut lines = self.header;
-        for piece in self.content {
-            lines.extend_from_slice(&piece);
+        for line in self.content {
+            lines.extend_from_slice(&line.pixels);
         }
         Some(match axis {
             Axis::Vertical => Frame {
@@ -482,6 +705,11 @@ fn take_lines(frame: &Frame, axis: Axis, first: usize, last: usize) -> Vec<u8> {
     }
 }
 
+fn count_segments(axis: Axis, width: usize, height: usize) -> usize {
+    let cross = axis.cross_extent(width, height);
+    (cross - cross * MARGIN_PERCENT / 100).div_ceil(SEGMENT_PIXELS)
+}
+
 fn hash_lines(frame: &Frame, axis: Axis) -> Vec<u64> {
     match axis {
         Axis::Vertical => hash_rows(frame),
@@ -496,7 +724,7 @@ fn hash_rows(frame: &Frame) -> Vec<u64> {
     frame
         .pixels
         .chunks_exact(row_bytes)
-        .map(|row| hash_line(&row[..end_byte]))
+        .flat_map(|row| hash_segments(&row[..end_byte]))
         .collect()
 }
 
@@ -504,21 +732,27 @@ fn hash_columns(frame: &Frame) -> Vec<u64> {
     let margin = frame.height * MARGIN_PERCENT / 100;
     let mut column = Vec::with_capacity((frame.height - margin) * CHANNELS);
     (0..frame.width)
-        .map(|x| {
+        .flat_map(|x| {
             column.clear();
             for y in 0..frame.height - margin {
                 let start = (y * frame.width + x) * CHANNELS;
                 column.extend_from_slice(&frame.pixels[start..start + CHANNELS]);
             }
-            hash_line(&column)
+            hash_segments(&column).collect::<Vec<u64>>()
         })
         .collect()
 }
 
-fn hash_line(line: &[u8]) -> u64 {
+fn hash_segments(line: &[u8]) -> impl Iterator<Item = u64> {
+    line.chunks(SEGMENT_PIXELS * CHANNELS)
+        .enumerate()
+        .map(|(index, segment)| hash_segment(segment, index as u64))
+}
+
+fn hash_segment(segment: &[u8], seed: u64) -> u64 {
     const MULTIPLIER: u64 = 0x517c_c1b7_2722_0a95;
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    let (words, remainder) = line.as_chunks::<8>();
+    let mut hash = (0xcbf2_9ce4_8422_2325u64 ^ seed).wrapping_mul(MULTIPLIER);
+    let (words, remainder) = segment.as_chunks::<8>();
     for word in words {
         let value = u64::from_le_bytes(*word);
         hash = (hash.rotate_left(5) ^ value).wrapping_mul(MULTIPLIER);
@@ -529,9 +763,14 @@ fn hash_line(line: &[u8]) -> u64 {
     hash
 }
 
-fn find_shift(hashes: &[u64], changed_lines: &[usize], previous: &Lines) -> Option<(isize, usize)> {
+fn find_shift(
+    hashes: &[u64],
+    changed_segments: &[usize],
+    previous: &Lines,
+) -> Option<(isize, usize)> {
+    let segment_count = previous.segment_count;
     let mut votes: HashMap<isize, usize> = HashMap::new();
-    for &index in changed_lines {
+    for &index in changed_segments {
         let Some(positions) = previous.positions.get(&hashes[index]) else {
             continue;
         };
@@ -539,7 +778,9 @@ fn find_shift(hashes: &[u64], changed_lines: &[usize], previous: &Lines) -> Opti
             continue;
         }
         for &position in positions {
-            *votes.entry(position as isize - index as isize).or_default() += 1;
+            *votes
+                .entry(position as isize - (index / segment_count) as isize)
+                .or_default() += 1;
         }
     }
     let mut shift_votes: Vec<(isize, usize)> = votes.into_iter().collect();
@@ -550,17 +791,28 @@ fn find_shift(hashes: &[u64], changed_lines: &[usize], previous: &Lines) -> Opti
         .take(MAX_SHIFT_CANDIDATES)
         .filter_map(|(shift, _)| {
             let (mut matched_count, mut compared_count) = (0, 0);
-            for &index in changed_lines {
-                let Some(&previous_hash) = usize::try_from(index as isize + shift)
-                    .ok()
-                    .and_then(|position| previous.hashes.get(position))
+            let (mut matched_line_count, mut last_matched_line) = (0, None);
+            for &index in changed_segments {
+                let line = index / segment_count;
+                let Some(&previous_hash) =
+                    usize::try_from(line as isize + shift)
+                        .ok()
+                        .and_then(|position| {
+                            previous
+                                .hashes
+                                .get(position * segment_count + index % segment_count)
+                        })
                 else {
                     continue;
                 };
                 compared_count += 1;
-                matched_count += usize::from(previous_hash == hashes[index]);
+                if previous_hash == hashes[index] {
+                    matched_count += 1;
+                    matched_line_count += usize::from(last_matched_line != Some(line));
+                    last_matched_line = Some(line);
+                }
             }
-            (matched_count >= MIN_MATCHED_LINES
+            (matched_line_count >= MIN_MATCHED_LINES
                 && matched_count * 100 >= compared_count * MIN_MATCH_PERCENT)
                 .then(|| (matched_count * 100 / compared_count, matched_count, shift))
         })
@@ -775,6 +1027,26 @@ mod tests {
         );
         assert_eq!(stitcher.size().1, FRAME_HEIGHT);
         assert!(!stitcher.has_moved());
+    }
+
+    #[test]
+    fn a_highlight_that_moves_on_a_still_wide_page_adds_nothing() {
+        let highlight = generate_grid(1).remove(0);
+        let build_highlighted_frame = |top: usize| {
+            let mut rows = vec![vec![0; highlight.len()]; FRAME_HEIGHT];
+            rows[top..top + 2].fill(highlight.clone());
+            Frame {
+                width: highlight.len() / CHANNELS,
+                height: FRAME_HEIGHT,
+                pixels: rows.concat(),
+            }
+        };
+        let mut stitcher = Stitcher::new();
+        stitcher.push(build_highlighted_frame(40));
+        assert_eq!(
+            stitcher.push(build_highlighted_frame(60)),
+            Outcome::Standstill
+        );
     }
 
     #[test]
@@ -1106,5 +1378,168 @@ mod tests {
         wide.push(capture_columns(&columns, 40));
         let preview = wide.build_preview(50, 20).unwrap();
         assert_eq!((preview.width, preview.height), (50, 20));
+    }
+
+    fn read_pixel(grid: &[Vec<u8>], x: usize, y: usize) -> &[u8] {
+        &grid[y][x * CHANNELS..][..CHANNELS]
+    }
+
+    fn generate_static_pixel(x: usize, y: usize) -> Vec<u8> {
+        generate_row(90_000 + y as u64)[(x % WIDTH) * CHANNELS..][..CHANNELS].to_vec()
+    }
+
+    fn cover(mut frame: Frame, [left, top, width, height]: [usize; 4]) -> Frame {
+        for y in top..top + height {
+            for x in left..left + width {
+                frame.pixels[(y * frame.width + x) * CHANNELS..][..CHANNELS]
+                    .copy_from_slice(&generate_static_pixel(x, y));
+            }
+        }
+        frame
+    }
+
+    fn build_expected_frame(
+        width: usize,
+        height: usize,
+        pixel: impl Fn(usize, usize) -> Vec<u8>,
+    ) -> Frame {
+        Frame {
+            width,
+            height,
+            pixels: (0..height)
+                .flat_map(|y| (0..width).flat_map(|x| pixel(x, y)).collect::<Vec<u8>>())
+                .collect(),
+        }
+    }
+
+    fn assert_frames_equal(frame: Frame, expected_frame: Frame) {
+        assert_eq!(
+            (frame.width, frame.height),
+            (expected_frame.width, expected_frame.height)
+        );
+        assert!(frame.pixels == expected_frame.pixels);
+    }
+
+    #[test]
+    fn a_full_length_static_strip_appears_only_in_the_first_frame() {
+        let grid = generate_grid(300);
+        let mut vertical = Stitcher::new();
+        let outcomes = push_all(&mut vertical, &[0, 30, 60], |offset| {
+            cover(crop(&grid, 0, offset, 160, 100), [0, 0, 12, 100])
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        let expected_frame = build_expected_frame(160, 160, |x, y| match (x < 12, y < 100) {
+            (true, true) => generate_static_pixel(x, y),
+            (true, false) => read_pixel(&grid, 12, 100).to_vec(),
+            (false, _) => read_pixel(&grid, x, y).to_vec(),
+        });
+        assert_frames_equal(vertical.into_frame().unwrap(), expected_frame);
+
+        let mut horizontal = Stitcher::new();
+        let outcomes = push_all(&mut horizontal, &[0, 30, 60], |offset| {
+            cover(crop(&grid, offset, 0, 100, 200), [0, 0, 100, 10])
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        let expected_frame = build_expected_frame(160, 200, |x, y| match (x < 100, y < 10) {
+            (true, true) => generate_static_pixel(x, y),
+            (false, true) => read_pixel(&grid, 100, 10).to_vec(),
+            (_, false) => read_pixel(&grid, x, y).to_vec(),
+        });
+        assert_frames_equal(horizontal.into_frame().unwrap(), expected_frame);
+    }
+
+    #[test]
+    fn a_floating_box_stays_where_the_first_frame_shows_it() {
+        let grid = generate_grid(300);
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &[0, 30, 60], |offset| {
+            cover(crop(&grid, 0, offset, 160, 100), [20, 10, 40, 40])
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        let expected_frame = build_expected_frame(160, 160, |x, y| {
+            if (20..60).contains(&x) && (10..50).contains(&y) {
+                generate_static_pixel(x, y)
+            } else {
+                read_pixel(&grid, x, y).to_vec()
+            }
+        });
+        assert_frames_equal(stitcher.into_frame().unwrap(), expected_frame);
+    }
+
+    #[test]
+    fn content_under_a_floating_box_comes_from_the_frames_that_see_it() {
+        let grid = generate_grid(300);
+        let mut vertical = Stitcher::new();
+        let outcomes = push_all(&mut vertical, &[100, 70, 40], |offset| {
+            cover(crop(&grid, 0, offset, 160, 100), [20, 10, 40, 40])
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        let expected_frame = build_expected_frame(160, 160, |x, y| {
+            let canvas_y = y + 40;
+            let is_box_column = (20..60).contains(&x);
+            match canvas_y {
+                110..150 if is_box_column => generate_static_pixel(x, canvas_y - 100),
+                80..90 if is_box_column => read_pixel(&grid, x, 90).to_vec(),
+                50..70 if is_box_column => read_pixel(&grid, x, 70).to_vec(),
+                _ => read_pixel(&grid, x, canvas_y).to_vec(),
+            }
+        });
+        assert_frames_equal(vertical.into_frame().unwrap(), expected_frame);
+
+        let mut horizontal = Stitcher::new();
+        let outcomes = push_all(&mut horizontal, &[60, 30, 0], |offset| {
+            cover(crop(&grid, offset, 0, 100, 200), [10, 20, 40, 40])
+        });
+        assert_eq!(
+            outcomes,
+            [Outcome::Start, Outcome::Growth(30), Outcome::Growth(30)]
+        );
+        let expected_frame = build_expected_frame(160, 200, |x, y| {
+            let is_box_row = (20..60).contains(&y);
+            match x {
+                70..110 if is_box_row => generate_static_pixel(x - 60, y),
+                40..50 if is_box_row => read_pixel(&grid, 50, y).to_vec(),
+                10..30 if is_box_row => read_pixel(&grid, 30, y).to_vec(),
+                _ => read_pixel(&grid, x, y).to_vec(),
+            }
+        });
+        assert_frames_equal(horizontal.into_frame().unwrap(), expected_frame);
+    }
+
+    #[test]
+    fn a_box_that_appears_late_keeps_the_content_captured_before_it() {
+        let grid = generate_grid(400);
+        let offsets: Vec<usize> = (0..=300).step_by(10).collect();
+        let mut stitcher = Stitcher::new();
+        let outcomes = push_all(&mut stitcher, &offsets, |offset| {
+            let frame = crop(&grid, 0, offset, 160, 100);
+            if offset < 100 {
+                frame
+            } else {
+                cover(frame, [20, 80, 40, 20])
+            }
+        });
+        assert!(
+            outcomes[1..]
+                .iter()
+                .all(|outcome| *outcome == Outcome::Growth(10))
+        );
+        let mut frame = stitcher.into_frame().unwrap();
+        assert_eq!((frame.width, frame.height), (160, 400));
+        frame.pixels.truncate(160 * 190 * CHANNELS);
+        frame.height = 190;
+        assert_frames_equal(frame, crop(&grid, 0, 0, 160, 190));
     }
 }
