@@ -56,9 +56,12 @@ its program. The settings that change the system run that binary as root through
 firewall rules, the power button and lid actions, the battery charge limit and the system language.
 With the policy installed, an active session authenticates once and the authorization is kept for
 five minutes, so several changes in a row ask once. Without it, or with the binary somewhere else,
-`pkexec` asks every time. Two more actions name `/usr/lib/proscenio/proscenio-packages` and tell
-its modes apart by the first argument, and both ask every time: `dev.fEst.Proscenio.packages` for
-`session`, which a system update runs as root, and `dev.fEst.Proscenio.hyprpm` for `hyprpm`, which
+`pkexec` asks every time. Four more actions name `/usr/lib/proscenio/proscenio-packages` and tell
+its modes apart by the first argument, and all ask every time: `dev.fEst.Proscenio.packages` for
+`session`, which a system update runs as root; `dev.fEst.Proscenio.install` for `install`, which
+installs the packages of optional features from the repositories; `dev.fEst.Proscenio.install-session`
+for `install-session`, the same root session as `session`, which installs their AUR packages; and
+`dev.fEst.Proscenio.hyprpm` for `hyprpm`, which
 [installs, updates and rebuilds the title bars](title-bars.md#the-root-session).
 
 :::note

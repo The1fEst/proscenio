@@ -3,6 +3,7 @@ use alpm::{
     PrepareError, TransFlag,
 };
 use alpm_sys::{alpm_fileconflict_t, alpm_fileconflicttype_t};
+use proscenio_protocol::catalog;
 use proscenio_protocol::{Change, Event, Stage};
 use std::ffi::{CStr, c_char};
 use std::fmt::Display;
@@ -265,6 +266,94 @@ pub fn install(files: &[&str], flags: TransFlag) -> Result<(), String> {
     })
 }
 
+pub enum InstallError {
+    OutdatedSystem(String),
+    Other(String),
+}
+
+pub fn install_from_repositories(names: &[&str]) -> Result<(), InstallError> {
+    let mut alpm = open_alpm(None).map_err(InstallError::Other)?;
+    watch(&alpm);
+    emit(&Event::Stage(Stage::Prepare));
+    let mut is_system_outdated = false;
+    run_transaction(&mut alpm, TransFlag::NONE, |alpm| {
+        let local_packages = alpm.localdb().pkgs();
+        let mut packages = Vec::new();
+        for name in names {
+            if local_packages.find_satisfier(*name).is_some() {
+                continue;
+            }
+            let package = alpm
+                .syncdbs()
+                .iter()
+                .find_map(|db| db.pkg(*name).ok())
+                .ok_or_else(|| format!("target not found: {name}"))?;
+            if package.should_ignore() {
+                return Err(format!("{name} is in IgnorePkg or IgnoreGroup"));
+            }
+            packages.push(package);
+        }
+        if packages.is_empty() {
+            emit(&Event::Transaction {
+                package_count: 0,
+                download_bytes: 0,
+            });
+            return Ok(());
+        }
+        let outdated_names: Vec<String> = local_packages
+            .iter()
+            .filter(|package| {
+                !package.should_ignore() && package.sync_new_version(alpm.syncdbs()).is_some()
+            })
+            .map(|package| package.name().to_owned())
+            .collect();
+        if !outdated_names.is_empty() {
+            is_system_outdated = true;
+            return Err(describe_lines(
+                "these installed packages are older than the package databases, update the system first",
+                outdated_names.len(),
+                outdated_names.into_iter(),
+            ));
+        }
+        for package in packages {
+            alpm.trans_add_pkg(package)
+                .map_err(|error| format!("{}: {}", package.name(), error.error))?;
+        }
+        commit(alpm, None)?.map_err(|error| {
+            let description = describe_commit_error(alpm, &error);
+            if matches!(error.error(), Error::PkgNotFound | Error::Retrieve) {
+                is_system_outdated = true;
+                format!("{description}\nthe package databases may be out of date, update the system first")
+            } else {
+                description
+            }
+        })
+    })
+    .map_err(|message| {
+        if is_system_outdated {
+            InstallError::OutdatedSystem(message)
+        } else {
+            InstallError::Other(message)
+        }
+    })
+}
+
+pub fn parse_install_names(args: &[String]) -> Result<Vec<&str>, String> {
+    if args.is_empty() {
+        return Err("no package to install".to_owned());
+    }
+    let mut names: Vec<&str> = Vec::new();
+    for name in args {
+        if !catalog::is_listed(name) {
+            return Err(format!("{name:?} is not an optional package of proscenio"));
+        }
+        if !names.contains(&name.as_str()) {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
 pub fn parse_native_install(args: &[String]) -> Option<(Vec<&str>, TransFlag)> {
     let mut is_upgrade = false;
     let mut flags = TransFlag::NONE;
@@ -329,6 +418,37 @@ mod tests {
         assert_eq!(
             parse_native_install(&strings(&["-D", "--asexplicit", "a"])),
             None
+        );
+    }
+
+    #[test]
+    fn only_optional_packages_of_the_catalog_are_installed_from_the_repositories() {
+        assert_eq!(
+            parse_install_names(&strings(&["cava", "ddcutil", "cava"])),
+            Ok(vec!["cava", "ddcutil"])
+        );
+        assert_eq!(
+            parse_install_names(&strings(&["mpvpaper", "ffmpeg"])),
+            Ok(vec!["mpvpaper", "ffmpeg"])
+        );
+        for args in [
+            &[][..],
+            &["linux"][..],
+            &["cava", "--overwrite", "*"][..],
+            &["--asdeps", "cava"][..],
+            &["/tmp/cava.pkg.tar.zst"][..],
+            &["cava\nerror"][..],
+            &["Cava"][..],
+            &[""][..],
+            &["accountsservice"][..],
+            &["matugen"][..],
+            &["mayido"][..],
+        ] {
+            assert!(parse_install_names(&strings(args)).is_err(), "{args:?}");
+        }
+        assert_eq!(
+            parse_install_names(&strings(&["a\u{1b}[1m"])),
+            Err("\"a\\u{1b}[1m\" is not an optional package of proscenio".to_owned())
         );
     }
 

@@ -21,9 +21,11 @@ use export::export;
 use forwarding::{forward, is_pacman, is_run0};
 use handle::{USER_AGENT_VARIABLE, describe_user_agent};
 use hyprpm::run_hyprpm_session;
+use output::finish;
 use plan::plan;
-use proscenio_protocol::ERROR_PREFIX;
+use proscenio_protocol::{ERROR_PREFIX, OUTDATED_SYSTEM_STATUS};
 use session::run_session;
+use transaction::{InstallError, install_from_repositories, parse_install_names};
 
 fn main() {
     if std::env::var_os(USER_AGENT_VARIABLE).is_none_or(|user_agent| user_agent.is_empty()) {
@@ -37,18 +39,34 @@ fn main() {
     let exit_code = match args.first().map(String::as_str) {
         Some("check") if args.len() == 2 => report(check(&args[1])),
         Some("plan") if args.len() == 2 => report(plan(&args[1])),
-        Some("session") if args.len() == 1 => report(run_session()),
+        Some("session" | "install-session") if args.len() == 1 => report(run_session()),
         Some("hyprpm") if args.len() == 1 => report(run_hyprpm_session()),
         Some("export") if args.len() == 2 => report(export(&args[1])),
+        Some("install") => finish_install(
+            parse_install_names(&args[1..])
+                .map_err(InstallError::Other)
+                .and_then(|names| install_from_repositories(&names)),
+        ),
         Some(program) if is_pacman(program) => forward(&args[1..]),
         _ => {
             eprintln!(
-                "usage: proscenio-packages check DBPATH | plan DBPATH | session | hyprpm | export PATH | pacman ARGUMENT…"
+                "usage: proscenio-packages check DBPATH | plan DBPATH | session | install-session | hyprpm | export PATH | install PACKAGE… | pacman ARGUMENT…"
             );
             2
         }
     };
     std::process::exit(exit_code);
+}
+
+fn finish_install(result: Result<(), InstallError>) -> i32 {
+    match result {
+        Ok(()) => finish(Ok(())),
+        Err(InstallError::Other(message)) => finish(Err(message)),
+        Err(InstallError::OutdatedSystem(message)) => {
+            finish(Err(message));
+            OUTDATED_SYSTEM_STATUS
+        }
+    }
 }
 
 fn report(result: Result<(), String>) -> i32 {

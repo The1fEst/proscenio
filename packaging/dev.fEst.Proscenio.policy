@@ -28,6 +28,56 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/proscenio/proscenio-packages</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">session</annotate>
   </action>
+  <action id="dev.fEst.Proscenio.install">
+    <description>Install optional packages from proscenio</description>
+    <message>Authentication is required to install packages</message>
+    <message xml:lang="de">Zum Installieren von Paketen ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="es">Se requiere autenticación para instalar paquetes</message>
+    <message xml:lang="fr">Une authentification est requise pour installer des paquets</message>
+    <message xml:lang="he">נדרש אימות כדי להתקין חבילות</message>
+    <message xml:lang="id">Autentikasi diperlukan untuk memasang paket</message>
+    <message xml:lang="it">È richiesta l'autenticazione per installare i pacchetti</message>
+    <message xml:lang="ja">パッケージをインストールするには認証が必要です</message>
+    <message xml:lang="pt_BR">É necessária autenticação para instalar pacotes</message>
+    <message xml:lang="ru">Для установки пакетов требуется аутентификация</message>
+    <message xml:lang="tr">Paketleri kurmak için kimlik doğrulama gerekiyor</message>
+    <message xml:lang="uk">Для встановлення пакетів потрібна автентифікація</message>
+    <message xml:lang="vi">Cần xác thực để cài đặt gói</message>
+    <message xml:lang="zh_CN">安装软件包需要身份验证</message>
+    <icon_name>system-software-install</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/proscenio/proscenio-packages</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install</annotate>
+  </action>
+  <action id="dev.fEst.Proscenio.install-session">
+    <description>Install AUR packages from proscenio</description>
+    <message>Authentication is required to install packages</message>
+    <message xml:lang="de">Zum Installieren von Paketen ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="es">Se requiere autenticación para instalar paquetes</message>
+    <message xml:lang="fr">Une authentification est requise pour installer des paquets</message>
+    <message xml:lang="he">נדרש אימות כדי להתקין חבילות</message>
+    <message xml:lang="id">Autentikasi diperlukan untuk memasang paket</message>
+    <message xml:lang="it">È richiesta l'autenticazione per installare i pacchetti</message>
+    <message xml:lang="ja">パッケージをインストールするには認証が必要です</message>
+    <message xml:lang="pt_BR">É necessária autenticação para instalar pacotes</message>
+    <message xml:lang="ru">Для установки пакетов требуется аутентификация</message>
+    <message xml:lang="tr">Paketleri kurmak için kimlik doğrulama gerekiyor</message>
+    <message xml:lang="uk">Для встановлення пакетів потрібна автентифікація</message>
+    <message xml:lang="vi">Cần xác thực để cài đặt gói</message>
+    <message xml:lang="zh_CN">安装软件包需要身份验证</message>
+    <icon_name>system-software-install</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/proscenio/proscenio-packages</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-session</annotate>
+  </action>
   <action id="dev.fEst.Proscenio.hyprpm">
     <description>Install or update the proscenio Hyprland plugin</description>
     <message>Authentication is required to install or update the Hyprland plugin</message>
