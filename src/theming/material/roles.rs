@@ -410,14 +410,14 @@ impl Role {
                 if is_monochrome {
                     pick(30.0, 85.0)
                 } else if scheme.is_fidelity() {
-                    initial
-                } else {
                     find_desired_chroma_by_tone(
                         scheme.secondary.hue,
                         scheme.secondary.chroma,
                         initial,
                         !is_dark,
                     )
+                } else {
+                    initial
                 }
             }
             OnSecondaryContainer => {
@@ -663,6 +663,29 @@ mod tests {
         assert_eq!(tones("scheme-tonal-spot", false), [90.0, 30.0]);
         assert_eq!(tones("scheme-monochrome", true), [60.0, 0.0]);
         assert_eq!(tones("scheme-monochrome", false), [49.0, 100.0]);
+    }
+
+    #[test]
+    fn secondary_containers_follow_material_color_utilities() {
+        let source = Hct::new(Rgb::from_u32(0x6750a4));
+        let containers = [
+            ("scheme-tonal-spot", true),
+            ("scheme-tonal-spot", false),
+            ("scheme-fidelity", true),
+            ("scheme-fidelity", false),
+            ("scheme-content", true),
+            ("scheme-content", false),
+        ]
+        .map(|(name, is_dark_mode)| {
+            let rgb = Scheme::new(name, source, is_dark_mode).rgb(Role::SecondaryContainer);
+            format!("#{:02x}{:02x}{:02x}", rgb.red, rgb.green, rgb.blue)
+        });
+        assert_eq!(
+            containers,
+            [
+                "#4a4458", "#e8def8", "#4d4465", "#e1d4fd", "#4d4465", "#e1d4fd"
+            ]
+        );
     }
 
     #[test]

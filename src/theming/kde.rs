@@ -532,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn schemes_match_kde_material_you_colors_for_one_seed() {
+    fn schemes_match_the_reference_colors_for_one_seed() {
         let [light_text, dark_text] = schemes(Rgb::from_u32(0x4c3d50), "scheme-tonal-spot");
         let expected_blocks = [
             (
@@ -545,7 +545,7 @@ mod tests {
             ),
             (
                 &dark_text,
-                "[WM]\nactiveBackground=#ff363137\nactiveBlend=252,252,252\nactiveForeground=#e9e0e7\ninactiveBackground=#ff534457\ninactiveBlend=161,169,177\ninactiveForeground=#f1dcf3\n",
+                "[WM]\nactiveBackground=#ff363137\nactiveBlend=252,252,252\nactiveForeground=#e9e0e7\ninactiveBackground=#ff514254\ninactiveBlend=161,169,177\ninactiveForeground=#f1dcf3\n",
             ),
             (
                 &dark_text,
