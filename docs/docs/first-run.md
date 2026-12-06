@@ -44,7 +44,7 @@ layout moves so that it sits at 0,0.
 | Calendar | `org.gnome.Calendar.desktop` |
 | Music, Video | `vlc.desktop` |
 | Photos | `satty.desktop` |
-| Text | `com.microsoft.VSCode.desktop` |
+| Text | `dev.zed.Zed.desktop` |
 | Files | `org.kde.dolphin.desktop` |
 
 **Fonts, themes and the cursor**, written the way the [Appearance](settings-appearance.md) pages

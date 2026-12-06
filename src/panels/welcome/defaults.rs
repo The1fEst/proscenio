@@ -12,7 +12,7 @@ const APPS: [(&str, &str); 8] = [
     ("music", "vlc.desktop"),
     ("video", "vlc.desktop"),
     ("photos", "satty.desktop"),
-    ("text", "com.microsoft.VSCode.desktop"),
+    ("text", "dev.zed.Zed.desktop"),
     ("files", "org.kde.dolphin.desktop"),
 ];
 
