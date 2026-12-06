@@ -6,4 +6,5 @@ pub mod quantize;
 pub mod sone;
 pub mod switchwall;
 pub mod switchwallqueue;
+pub mod templates;
 pub mod themefile;

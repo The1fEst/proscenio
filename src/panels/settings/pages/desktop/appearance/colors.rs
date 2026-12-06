@@ -2,8 +2,8 @@ use gtk4::prelude::*;
 use serde_json::Value;
 use std::rc::Rc;
 
+use crate::core::config;
 use crate::core::i18n::tr;
-use crate::core::{config, tools};
 use crate::panels::settings::content::{Choice, Context, Page, Style};
 use crate::theming::{colors, sone, switchwall, switchwallqueue};
 
@@ -22,11 +22,6 @@ pub fn build(context: &Context) -> Rc<Page> {
 
     let generation_section = page.section("colors", &tr("Color generation"));
     let themed_section = page.subsection(&generation_section, &tr("What gets themed"), "");
-    page.tools_notice(
-        &themed_section,
-        &[&tools::MATUGEN],
-        &tr("apps themed through matugen templates keep their colors"),
-    );
     page.config_switch(
         &themed_section,
         "hardware",

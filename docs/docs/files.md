@@ -88,8 +88,9 @@ The files in `generated/`:
 
 | File | Contents |
 |---|---|
-| `colors.json` | The shell's palette, written by a matugen template |
+| `colors.json` | The shell's palette |
 | `color.txt` | The source color of the palette |
+| `wallpaper/path.txt` | The image the palette came from |
 | `scheme.txt` | The scheme type of the last color run, such as `scheme-tonal-spot` |
 | `material_colors.scss` | The palette as SCSS variables, with the terminal colors and `$darkmode` |
 | `terminal/kitty-theme.conf` | A kitty color theme |
@@ -144,11 +145,14 @@ wallpaper files when it runs.
 | `~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh` | Reads the launcher's emoji list, the lines after `### DATA ###` |
 | `~/.config/hypr/hypridle.conf` | Writes the idle timeouts |
 | `~/.config/hypr/settings/hyprlock.conf` | Writes `$clock_text` as `$TIME12` or `$TIME` from `time.format`, at start and whenever it changes, for `hyprlock.conf` to source |
+| `~/.config/hypr/hyprland/colors.lua`, `~/.config/hypr/hyprlock/colors.conf`, `~/.config/hypr/hyprtoolkit.conf` | Writes the palette's colors for Hyprland, hyprlock and hyprtoolkit; see [Colors](colors.md#app-color-files) |
 | `~/.config/hypr/custom/scripts/__restore_video_wallpaper.sh` | Writes a script that replays a video wallpaper |
 | `~/.config/hypr/custom/scripts/mpvpaper_thumbnails/` | Stores the first frame of each video wallpaper |
 | `~/.config/kdeglobals` | Writes Qt colors, fonts, the icon theme and the widget style; the shell takes its own icon theme from `[Icons]` `Theme` and follows it |
 | `~/.local/share/color-schemes/MaterialYou{Light,Dark}.colors` | Writes the two Qt color schemes |
 | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | Writes the GTK theme, icon theme, cursor and font |
+| `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css` | Writes the palette's colors as GTK named colors |
+| `~/.config/fuzzel/fuzzel_theme.ini` | Writes fuzzel's colors |
 | `~/.icons/default/index.theme` | Writes the cursor theme as `Inherits` |
 | `~/.config/autostart/*.desktop` | Adds, removes, enables and disables autostart entries, and starts the enabled ones once per session |
 | `~/.config/mimeapps.list` | Writes the default apps |
@@ -168,5 +172,5 @@ The settings that change the system run `proscenio` as root through `pkexec` and
 | `/sys/class/power_supply/BAT*/charge_control_end_threshold`, `/etc/tmpfiles.d/proscenio-charge-limit.conf` | `power-settings charge-limit` |
 | `/etc/locale.gen`, and the system locale through `localectl` | `set-system-locale` |
 
-Everything else the shell shows, such as icons, the default wallpaper, the terminal templates and the
-`cava` config, is built into the binary.
+Everything else the shell shows, such as icons, the default wallpaper, the terminal and app color
+templates and the `cava` config, is built into the binary.

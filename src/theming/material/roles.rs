@@ -134,6 +134,19 @@ pub const ROLES: [(&str, Role); 54] = [
     ("onTertiaryFixedVariant", Role::OnTertiaryFixedVariant),
 ];
 
+pub fn to_snake_case(name: &str) -> String {
+    let mut snake_name = String::with_capacity(name.len() + 4);
+    for character in name.chars() {
+        if character.is_ascii_uppercase() {
+            snake_name.push('_');
+            snake_name.push(character.to_ascii_lowercase());
+        } else {
+            snake_name.push(character);
+        }
+    }
+    snake_name
+}
+
 fn highest_surface(scheme: &Scheme) -> Role {
     if scheme.is_dark {
         Role::SurfaceBright
@@ -627,6 +640,17 @@ impl Role {
 mod tests {
     use super::*;
     use material_colors::color::Rgb;
+
+    #[test]
+    fn role_names_become_palette_keys() {
+        for (role_name, key) in [
+            ("background", "background"),
+            ("onSurfaceVariant", "on_surface_variant"),
+            ("primaryFixedDim", "primary_fixed_dim"),
+        ] {
+            assert_eq!(to_snake_case(role_name), key);
+        }
+    }
 
     #[test]
     fn tertiary_containers_follow_material_color_utilities() {

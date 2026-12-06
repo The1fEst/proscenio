@@ -15,6 +15,13 @@ pub const KITTY_THEME: &str = text_asset!("terminal/kitty-theme.conf");
 pub const TERMINAL_SEQUENCES: &str = text_asset!("terminal/sequences.txt");
 pub const TERMINAL_SCHEME: &str = text_asset!("terminal/scheme-base.json");
 pub const LOGO: &str = text_asset!("icons/proscenio.svg");
+pub const PALETTE_TEMPLATE: &str = text_asset!("templates/colors.json");
+pub const HYPRLAND_TEMPLATE: &str = text_asset!("templates/hyprland/colors.lua");
+pub const HYPRLOCK_TEMPLATE: &str = text_asset!("templates/hyprland/hyprlock-colors.conf");
+pub const HYPRTOOLKIT_TEMPLATE: &str = text_asset!("templates/hyprland/hyprtoolkit.conf");
+pub const GTK3_TEMPLATE: &str = text_asset!("templates/gtk-3.0/gtk.css");
+pub const GTK4_TEMPLATE: &str = text_asset!("templates/gtk-4.0/gtk.css");
+pub const FUZZEL_TEMPLATE: &str = text_asset!("templates/fuzzel/fuzzel_theme.ini");
 
 const ICONS: [(&str, &[u8]); 13] = [
     ("arch-symbolic", asset!("icons/arch-symbolic.svg")),

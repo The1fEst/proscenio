@@ -1,7 +1,7 @@
 ---
 title: Colors from the wallpaper
 sidebar_label: Colors from the wallpaper
-description: How proscenio switchwall sets the wallpaper, picks a color scheme, runs matugen and writes the palette, the terminal colors, the GTK and Qt color schemes and the colors Hyprland's borders take.
+description: How proscenio switchwall sets the wallpaper, picks a color scheme and writes the palette, the app color files, the terminal colors, the Qt color schemes and the colors Hyprland's borders take.
 ---
 
 # Colors from the wallpaper
@@ -105,11 +105,10 @@ decoded with `djpeg` and 16-bit PNG images with `magick`; other formats go throu
    its installed variant for the mode (see [Appearance](settings-appearance.md)).
 3. If `appearance.wallpaperTheming.enableAppsAndShell` is `false`, the run stops here.
 4. **The palette** is computed. When it is byte-identical to the `material_colors.scss` already on
-   disk, the run prints `Colors unchanged, skipping matugen and app reloads` and stops here: no
-   matugen, no terminal, Qt or editor update, so nothing reloads. Running it again to apply edited
-   matugen templates or a turned-on `enableQtApps` or `enableTerminal` therefore does nothing until
-   the palette changes.
-5. **matugen**, with the user's own config and templates, run at nice level 15.
+   disk and `colors.json` exists, the run prints `Colors unchanged, skipping app reloads` and stops here: no app color files,
+   no terminal, Qt or editor update, so nothing reloads. Running it again to apply a turned-on
+   `enableQtApps` or `enableTerminal` therefore does nothing until the palette changes.
+5. **The app color files**, listed under [App color files](#app-color-files) below.
 6. **The palette**, written to `material_colors.scss`.
 7. **The rest, side by side**: the terminal colors, the Qt color scheme and the code editors' color.
    The command returns once all three are done.
@@ -135,81 +134,50 @@ hl.on("hyprland.start", function()
 end)
 ```
 
-## matugen
+## App color files
 
-proscenio calls `matugen` with the image (or the video's first frame) or the accent color, the mode
-and the scheme:
+Each run writes these files from the source color, the mode and the scheme, through templates built
+into the shell. A color is `#rrggbb` in lowercase, or its six hex digits alone where the format
+appends an alpha:
 
-```bash
-matugen --source-color-index 0 image PATH --mode dark --type scheme-tonal-spot
-matugen --source-color-index 0 color hex '#8CAAEE' --mode dark --type scheme-tonal-spot
-```
-
-It passes no config, so matugen reads its own (`~/.config/matugen/config.toml` unless matugen is told
-otherwise) and renders every template listed there. proscenio ships no templates. Three outputs
-matter to proscenio itself:
-
-| Output | What reads it |
+| File | Contents |
 |---|---|
-| `~/.local/state/proscenio/generated/colors.json` | The shell's own colors |
-| `~/.local/state/proscenio/generated/color.txt` | The Qt color scheme and the code editors, when the colors come from an accent color |
-| A Lua file the Hyprland config loads, defining `border_colors` | The window border settings, described under Hyprland border colors below |
+| `~/.local/state/proscenio/generated/colors.json` | The shell's own palette, described below |
+| `~/.local/state/proscenio/generated/color.txt` | The source color |
+| `~/.local/state/proscenio/generated/wallpaper/path.txt` | The image the colors came from, the first frame for a video; empty when they came from an accent color |
+| `~/.config/hypr/hyprland/colors.lua` | `border_colors` (see [Hyprland border colors](#hyprland-border-colors)), the focused and other windows' border colors, `misc.background_color` from the dark scheme's `surface`, and the border of pinned windows |
+| `~/.config/hypr/hyprlock/colors.conf` | hyprlock variables: `$text_color`, `$entry_background_color`, `$entry_border_color`, `$entry_color`, three fonts, and `$background_image`, the same path as `path.txt` |
+| `~/.config/hypr/hyprtoolkit.conf` | The colors, rounding and fonts of hyprtoolkit apps |
+| `~/.config/gtk-3.0/gtk.css` | `@define-color` accent, destructive, success, surface and popup colors for GTK 3 apps, in the run's mode |
+| `~/.config/gtk-4.0/gtk.css` | The same for GTK 4, a light and a dark set under `prefers-color-scheme` |
+| `~/.config/fuzzel/fuzzel_theme.ini` | fuzzel's `[colors]` section |
 
-:::warning[The shell's own colors]
+Missing folders are created, and each file is replaced whole, so an edit lasts until the next color
+change. The colors are the same Material scheme the Qt color schemes and the terminal palette start
+from. Hyprland, hyprlock and fuzzel use their files only when their own configs load them: Hyprland's
+config through `require` or `dofile`, `source=~/.config/hypr/hyprlock/colors.conf` in hyprlock's, and
+`include=~/.config/fuzzel/fuzzel_theme.ini` in fuzzel's.
 
-The shell draws with the palette in `colors.json`. Without a matugen template that writes that file,
-the shell keeps its built-in dark gray palette whatever the wallpaper. The one exception is the bar
-without a background in light mode, which draws in a dark palette the shell computes from the
-accent color or `color.txt` and `scheme.txt`, under the conditions
-[Design system](design.md#the-palette) lists.
+The shell draws with the palette in `colors.json` and recolors as soon as the file changes. Before
+the first run with `appearance.wallpaperTheming.enableAppsAndShell` on, there is no such file, and the
+shell keeps its built-in dark gray palette. The one exception is the bar without a background in
+light mode, which draws in a dark palette the shell computes from the accent color or `color.txt` and
+`scheme.txt`, under the conditions [Design system](design.md#the-palette) lists.
 
-:::
-
-A matugen config with the first two templates:
-
-```toml
-[templates.proscenio]
-input_path = '~/.config/matugen/templates/proscenio/colors.json'
-output_path = '~/.local/state/proscenio/generated/colors.json'
-
-[templates.proscenio-source]
-input_path = '~/.config/matugen/templates/proscenio/color.txt'
-output_path = '~/.local/state/proscenio/generated/color.txt'
-```
-
-`color.txt` holds the source color and nothing else:
-
-```text
-{{colors.source_color.default.hex}}
-```
-
-`colors.json` is one object of Material 3 roles in matugen's snake_case names, each a `#rrggbb` color:
-
-```json
-{
-  "background": "{{colors.background.default.hex}}",
-  "on_background": "{{colors.on_background.default.hex}}",
-  "surface_container_low": "{{colors.surface_container_low.default.hex}}",
-  "primary": "{{colors.primary.default.hex}}",
-  "primary_container": "{{colors.primary_container.default.hex}}",
-  "on_primary_container": "{{colors.on_primary_container.default.hex}}"
-}
-```
-
-The shell reads these keys: `background`, `on_background`, `surface`, `surface_dim`, `surface_bright`,
-`surface_container_lowest`, `surface_container_low`, `surface_container`, `surface_container_high`,
-`surface_container_highest`, `on_surface`, `surface_variant`, `on_surface_variant`, `inverse_surface`,
-`inverse_on_surface`, `outline`, `outline_variant`, `shadow`, `scrim`, `surface_tint`, `primary`,
-`on_primary`, `primary_container`, `on_primary_container`, `inverse_primary`, `secondary`,
-`on_secondary`, `secondary_container`, `on_secondary_container`, `tertiary`, `on_tertiary`,
-`tertiary_container`, `on_tertiary_container`, `error`, `on_error`, `error_container`,
-`on_error_container`, `primary_fixed`, `primary_fixed_dim`, `on_primary_fixed`,
-`on_primary_fixed_variant`, `secondary_fixed`, `secondary_fixed_dim`, `on_secondary_fixed`,
-`on_secondary_fixed_variant`, `tertiary_fixed`, `tertiary_fixed_dim`, `on_tertiary_fixed`,
-`on_tertiary_fixed_variant`, `success`, `on_success`, `success_container` and
-`on_success_container`. A missing key keeps its built-in color; matugen has no success roles, so
-those four stay as built in unless the template writes them. The shell watches the file and
-recolors as soon as it changes, and it looks dark or light by the lightness of `background`.
+`colors.json` is one object of 49 Material 3 roles in snake_case, each a `#rrggbb` color:
+`background`, `on_background`, `surface`, `surface_dim`, `surface_bright`, `surface_container_lowest`,
+`surface_container_low`, `surface_container`, `surface_container_high`, `surface_container_highest`,
+`on_surface`, `surface_variant`, `on_surface_variant`, `inverse_surface`, `inverse_on_surface`,
+`outline`, `outline_variant`, `shadow`, `scrim`, `surface_tint`, `primary`, `on_primary`,
+`primary_container`, `on_primary_container`, `inverse_primary`, `secondary`, `on_secondary`,
+`secondary_container`, `on_secondary_container`, `tertiary`, `on_tertiary`, `tertiary_container`,
+`on_tertiary_container`, `error`, `on_error`, `error_container`, `on_error_container`,
+`primary_fixed`, `primary_fixed_dim`, `on_primary_fixed`, `on_primary_fixed_variant`,
+`secondary_fixed`, `secondary_fixed_dim`, `on_secondary_fixed`, `on_secondary_fixed_variant`,
+`tertiary_fixed`, `tertiary_fixed_dim`, `on_tertiary_fixed` and `on_tertiary_fixed_variant`.
+The shell also reads `success`, `on_success`, `success_container` and `on_success_container`, which
+the file does not hold, so they keep their built-in colors; so does any other role missing from it.
+The shell looks dark or light by the lightness of `background`.
 
 ## The generated files
 
@@ -217,15 +185,15 @@ Everything lands in `~/.local/state/proscenio/generated/`:
 
 | File | Written by | Contents |
 |---|---|---|
-| `colors.json` | a matugen template | The shell's palette |
-| `color.txt` | proscenio, for a wallpaper; a matugen template, for an accent color | The source color as `#RRGGBB` |
+| `colors.json` | proscenio | The shell's palette |
+| `color.txt` | proscenio | The source color as `#rrggbb` |
+| `wallpaper/path.txt` | proscenio | The image the colors came from |
 | `scheme.txt` | proscenio | The scheme type of the run, such as `scheme-tonal-spot`, with `auto` already resolved |
 | `material_colors.scss` | proscenio | `$darkmode`, `$transparent`, the 54 Material roles in camelCase (`$primary`, `$surfaceContainerLow`, …), `$success`, `$onSuccess`, `$successContainer`, `$onSuccessContainer`, and the terminal colors `$term0` to `$term15` |
 | `terminal/kitty-theme.conf` | proscenio | A kitty color theme |
 | `terminal/sequences.txt` | proscenio | Escape sequences that recolor a running terminal |
 
-proscenio computes the palette in `material_colors.scss` itself, from the same image or accent color
-and the same scheme matugen gets, so this file does not depend on matugen. The dark mode quick toggle
+`material_colors.scss` comes from the same source color and scheme as `colors.json`. The dark mode quick toggle
 and `theme toggleLightDark` read `$darkmode` from it to know which way to switch.
 
 ## Terminal colors
@@ -252,7 +220,8 @@ stays the real mode, so the dark mode toggle still switches both ways.
 
 ## GTK and Qt
 
-GTK apps follow the mode through `color-scheme` and `gtk-theme`, set in step 2 above.
+GTK apps follow the mode through `color-scheme` and `gtk-theme`, set in step 2 above, and take
+their colors from the two `gtk.css` files under [App color files](#app-color-files).
 
 For Qt, with `appearance.wallpaperTheming.enableQtApps` on, the default, proscenio builds two color
 schemes from the source color in `color.txt` and the scheme type:
@@ -325,8 +294,9 @@ if border_colors and border_colors.primary then hl.config({ general = { col = { 
 ```
 
 `border_colors` is a global Lua table the rest of the Hyprland config defines before it loads the
-settings files, typically in a file a matugen template writes. Its values are six hex digits with no
-`#`, since the line appends the opacity. These are the keys the settings offer:
+settings files, by loading the `colors.lua` proscenio writes (see [App color files](#app-color-files)).
+Its values are six hex digits with no `#`, since the line appends the opacity. These are the keys the
+settings offer:
 
 | Key | Offered as |
 |---|---|
@@ -337,20 +307,8 @@ settings files, typically in a file a matugen template writes. Its values are si
 | `secondary` | Secondary |
 | `tertiary` | Tertiary |
 
-A matugen template for it:
-
-```lua
-border_colors = {
-    inactive        = "{{colors.surface_container_low.default.hex_stripped}}",
-    outline         = "{{colors.outline.default.hex_stripped}}",
-    outline_variant = "{{colors.outline_variant.default.hex_stripped}}",
-    primary         = "{{colors.primary.default.hex_stripped}}",
-    secondary       = "{{colors.secondary.default.hex_stripped}}",
-    tertiary        = "{{colors.tertiary.default.hex_stripped}}",
-}
-```
-
-Which role `inactive` stands for is the template's choice. The guard on each line
+`inactive` is the palette's `surface_container_low`, and the other keys are the roles of the same
+names. The guard on each line
 means a missing table or key leaves that border as the rest of the config sets it. Until a border is
 changed in the settings, no line is written, and the page shows Default at 100 % for the focused
 window and 90 % for the others.

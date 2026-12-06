@@ -32,8 +32,7 @@ code with line tables kept, for a profiler.
 ## Installing
 
 On Arch Linux, `packaging/PKGBUILD` builds the package `fEst-proscenio` from `main` on GitHub; it
-installs both binaries and the polkit policy. It depends on `hyprland` and `matugen`, which the
-shell talks to and takes its colors from; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
+installs both binaries and the polkit policy. It depends on `hyprland`, which the shell talks to; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
 and `bibata-cursor-theme-bin`, the themes the first-launch defaults apply; and on `hyprpm`, `git`,
 `gcc`, `make` and `pkgconf`, which build the [title bars](title-bars.md#installing) plugin:
 
@@ -205,9 +204,9 @@ Optional; without it the feature does not appear.
 proscenio runs these when a feature needs them. A missing one disables only that feature, and the
 settings page it belongs to names it along with the package it comes in.
 [System › Optional features](settings-system.md#optional-features) lists these features and the
-services above with their packages, and installs the missing ones. It leaves out `libpulse`,
-`accountsservice` and `matugen`, which the package depends on; `mayido`, which neither the
-repositories nor the AUR carry; and `paru` and `yay`.
+services above with their packages, and installs the missing ones. It leaves out `libpulse` and
+`accountsservice`, which the package depends on; `mayido`, which neither the repositories nor the
+AUR carry; and `paru` and `yay`.
 
 | Program | Arch package | Without it |
 |---|---|---|
@@ -225,7 +224,6 @@ repositories nor the AUR carry; and `paru` and `yay`.
 | `hyprpicker` | hyprpicker | the color picker does nothing |
 | `kdialog` | kdialog | there is no file picker for wallpapers, pictures and certificates |
 | `kitty` | kitty | the default terminal command opens nothing |
-| `matugen` | matugen | nothing follows the wallpaper: the shell keeps its built-in palette, since its own colors come from a matugen template too (see [Colors](colors.md)) |
 | `mpvpaper`, `ffmpeg` | mpvpaper, ffmpeg | a video cannot be the wallpaper |
 | `nmcli` | networkmanager | VPN files cannot be imported |
 | `pactl` | libpulse | `proscenio record --sound` finds no output to record |

@@ -92,7 +92,7 @@ proscenio runs only on Hyprland, and leans on it in three places:
 
 | Page | What it covers |
 |---|---|
-| [Colors from the wallpaper](colors.md) | `proscenio switchwall`, matugen and the generated palette |
+| [Colors from the wallpaper](colors.md) | `proscenio switchwall`, the generated palette and app color files |
 | [Design system](design.md) | The palette roles, transparency, rounding, fonts, motion and widgets |
 
 ## Integration

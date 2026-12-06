@@ -1017,7 +1017,6 @@
   "Alright, try again!": "好了，再试一次吧！",
   "Alt and Super": "Alt 和 Super",
   "Apps can keep the screen on": "允许应用保持屏幕开启",
-  "apps themed through matugen templates keep their colors": "通过 matugen 模板设置主题的应用会保持原有颜色",
   "Auto, ": "自动，",
   "Balanced": "平衡",
   "BlueZ is not on the system bus, so there is no Bluetooth. It comes with the bluez package and runs as bluetooth.service.": "BlueZ 不在系统总线上，因此没有蓝牙。它包含在 bluez 软件包中，并以 bluetooth.service 运行。",

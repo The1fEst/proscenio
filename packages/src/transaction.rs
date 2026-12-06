@@ -441,7 +441,6 @@ mod tests {
             &["Cava"][..],
             &[""][..],
             &["accountsservice"][..],
-            &["matugen"][..],
             &["mayido"][..],
         ] {
             assert!(parse_install_names(&strings(args)).is_err(), "{args:?}");

@@ -118,9 +118,9 @@ Under **What gets themed**:
 | Terminal | `appearance.wallpaperTheming.enableTerminal` | on |
 | sone | `appearance.wallpaperTheming.enableSone` | on |
 
-With **Shell & utilities** off, a wallpaper change runs neither `matugen` nor the shell's own color
-generation, so the Qt, terminal and sone switches only count while it is on. The sone switch appears only when `~/.config/sone`
-exists. A notice names `matugen` when it is missing.
+With **Shell & utilities** off, a wallpaper change generates no colors and writes none of the
+[app color files](colors.md#app-color-files), so the Qt, terminal and sone switches only count while it is on. The sone switch appears only when `~/.config/sone`
+exists.
 
 **Terminal colors** tune the terminal palette and are ignored while terminal theming is off:
 
@@ -219,11 +219,11 @@ Each window border, **Focused window** and **Other windows**, has a color and an
 one of Default, Outline, Outline variant, Primary, Secondary or Tertiary, and the opacity runs from
 0 to 100 % in steps of 5.
 
-The colors follow the wallpaper. Hyprland's generated colors file, written by a `matugen` template,
-defines a Lua table `border_colors` of hex colors without alpha: `active` and `inactive`, the
-template's own border colors, and the palette roles `outline`, `outline_variant`, `primary`,
-`secondary` and `tertiary`. Default picks `active` for the focused border and `inactive` for the
-others. Each border owns one line in `appearance.lua`, for example:
+The colors follow the wallpaper. Hyprland's generated colors file, which proscenio writes to
+`~/.config/hypr/hyprland/colors.lua`, defines a Lua table `border_colors` of hex colors without alpha:
+`inactive`, the palette's `surface_container_low`, and the palette roles `outline`, `outline_variant`,
+`primary`, `secondary` and `tertiary`. Default picks `primary` for the focused border and `inactive`
+for the others. Each border owns one line in `appearance.lua`, for example:
 
 ```lua
 if border_colors and border_colors.secondary then hl.config({ general = { col = { active_border = "rgba(" .. border_colors.secondary .. "CC)" } } }) end

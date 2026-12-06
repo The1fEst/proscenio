@@ -20,6 +20,7 @@ use crate::services::updates;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;
 use crate::theming::switchwallqueue::{ColorRequest, Request};
+use crate::theming::templates::{self, RenderContext};
 use crate::theming::{colors, kde, mayido, sone};
 use material_colors::color::Rgb;
 use material_colors::hct::Hct;
@@ -63,7 +64,6 @@ const BAR_COLOR_ROLES: [(&str, Role); 3] = [
 ];
 
 const LOCK_FILE: &str = "switchwall.lock";
-const MATUGEN_NICE: &str = "15";
 
 static GENERATION_LOCK: OnceLock<File> = OnceLock::new();
 
@@ -79,8 +79,8 @@ fn lock_generation() {
     }
 }
 
-fn is_unchanged(previous_scss: Option<&str>, scss: &str) -> bool {
-    previous_scss == Some(scss)
+fn is_unchanged(previous_scss: Option<&str>, scss: &str, has_palette: bool) -> bool {
+    has_palette && previous_scss == Some(scss)
 }
 
 pub fn run(arguments: &[String]) -> glib::ExitCode {
@@ -211,23 +211,16 @@ fn switch(
     jobs: &mut Vec<JoinHandle<()>>,
 ) -> glib::ExitCode {
     lock_generation();
-    let mut matugen_command = strings(&[
-        "nice",
-        "-n",
-        MATUGEN_NICE,
-        "matugen",
-        "--source-color-index",
-        "0",
-    ]);
     let mut generate_arguments;
-    if let Some(color) = color {
+    let template_image;
+    if let Some(color) = &color {
         if let Some(image) = image.filter(|_| assignment.is_new())
             && let Err(exit_code) = apply_wallpaper(image, assignment)
         {
             return exit_code;
         }
-        matugen_command.extend(strings(&["color", "hex", &color]));
-        generate_arguments = strings(&["--color", &color]);
+        generate_arguments = strings(&["--color", color]);
+        template_image = String::new();
     } else {
         let Some(image) = image else {
             println!("Aborted");
@@ -237,8 +230,8 @@ fn switch(
             Ok(source) => source,
             Err(exit_code) => return exit_code,
         };
-        matugen_command.extend(strings(&["image", &source]));
         generate_arguments = strings(&["--path", &source]);
+        template_image = source;
     }
 
     let mode = mode.filter(|mode| !mode.is_empty()).unwrap_or_else(|| {
@@ -249,7 +242,6 @@ fn switch(
         }
         .to_owned()
     });
-    matugen_command.extend(strings(&["--mode", &mode]));
     let force_dark_setting =
         config::value(&format!("{THEMING}/terminalGenerationProps/forceDarkMode"));
     let terminal_mode = if force_dark_setting == Some(Value::Bool(true)) {
@@ -263,7 +255,6 @@ fn switch(
         "--terminal-mode",
         terminal_mode,
     ]));
-    matugen_command.extend(strings(&["--type", &scheme]));
     generate_arguments.extend(strings(&[
         "--scheme",
         &scheme,
@@ -283,7 +274,7 @@ fn switch(
     }
 
     if config::value(&format!("{THEMING}/enableAppsAndShell")) == Some(Value::Bool(false)) {
-        println!("App and shell theming disabled, skipping matugen and color generation");
+        println!("App and shell theming disabled, skipping color generation");
         return glib::ExitCode::SUCCESS;
     }
 
@@ -314,12 +305,26 @@ fn switch(
         eprintln!("{SCHEME_FILE}: {error}");
     }
     let scss_path = paths::generated_dir().join("material_colors.scss");
-    if is_unchanged(std::fs::read_to_string(&scss_path).ok().as_deref(), &scss) {
-        println!("Colors unchanged, skipping matugen and app reloads");
+    if is_unchanged(
+        std::fs::read_to_string(&scss_path).ok().as_deref(),
+        &scss,
+        paths::generated_dir().join("colors.json").is_file(),
+    ) {
+        println!("Colors unchanged, skipping app reloads");
         return glib::ExitCode::SUCCESS;
     }
-    process::run(&matugen_command);
-    let _ = std::fs::create_dir_all(paths::generated_dir());
+    let source = match &color {
+        Some(color) => colors::parse_hex(color),
+        None => read_source_color(),
+    };
+    if let Some(source) = source {
+        templates::write(&RenderContext::new(
+            source,
+            &scheme,
+            mode == "dark",
+            &template_image,
+        ));
+    }
     if let Err(error) = std::fs::write(&scss_path, &scss) {
         eprintln!("material_colors.scss: {error}");
         return glib::ExitCode::FAILURE;
@@ -765,16 +770,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_identical_colors_are_unchanged() {
-        assert!(is_unchanged(
-            Some("$primary: #112233;\n"),
-            "$primary: #112233;\n"
-        ));
-        assert!(!is_unchanged(
-            Some("$primary: #112233;\n"),
-            "$primary: #112234;\n"
-        ));
-        assert!(!is_unchanged(None, "$primary: #112233;\n"));
+    fn only_identical_colors_with_a_palette_are_unchanged() {
+        let scss = "$primary: #112233;\n";
+        assert!(is_unchanged(Some(scss), scss, true));
+        assert!(!is_unchanged(Some(scss), "$primary: #112234;\n", true));
+        assert!(!is_unchanged(None, scss, true));
+        assert!(!is_unchanged(Some(scss), scss, false));
     }
 
     #[test]

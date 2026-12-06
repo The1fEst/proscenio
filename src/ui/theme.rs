@@ -13,7 +13,7 @@ use crate::core::config::{self, Config};
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::watch;
 use crate::theming::material::Scheme;
-use crate::theming::material::roles::ROLES;
+use crate::theming::material::roles::{ROLES, to_snake_case};
 use crate::theming::{colors, switchwall};
 
 const ACCENT_COLOR: &str = "/appearance/palette/accentColor";
@@ -176,19 +176,6 @@ pub fn compute_m3_colors(source: Rgb, scheme_name: &str, is_dark: bool) -> Vec<(
             (to_snake_case(name), color)
         })
         .collect()
-}
-
-fn to_snake_case(name: &str) -> String {
-    let mut snake_name = String::with_capacity(name.len() + 4);
-    for character in name.chars() {
-        if character.is_ascii_uppercase() {
-            snake_name.push('_');
-            snake_name.push(character.to_ascii_lowercase());
-        } else {
-            snake_name.push(character);
-        }
-    }
-    snake_name
 }
 
 macro_rules! colors {
@@ -968,17 +955,6 @@ mod tests {
             dark.iter()
                 .any(|(name, _)| name == "on_secondary_container")
         );
-    }
-
-    #[test]
-    fn role_names_become_palette_keys() {
-        for (role_name, key) in [
-            ("background", "background"),
-            ("onSurfaceVariant", "on_surface_variant"),
-            ("primaryFixedDim", "primary_fixed_dim"),
-        ] {
-            assert_eq!(to_snake_case(role_name), key);
-        }
     }
 
     #[test]

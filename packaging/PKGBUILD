@@ -17,7 +17,6 @@ depends=(
   'vulkan-icd-loader'
   'hyprland'
   'hyprpm'
-  'matugen'
   'adw-gtk-theme-git'
   'bibata-cursor-theme-bin'
   'darkly-bin'

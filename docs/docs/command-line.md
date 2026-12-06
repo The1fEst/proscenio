@@ -102,8 +102,8 @@ proscenio switchwall [--mode dark|light] [--type SCHEME] [--color [HEX|clear]] \
     [--image PATH] [--noswitch] [PATH]
 ```
 
-Sets the wallpaper, the accent color or the mode, then runs `matugen` and writes the palette, the
-terminal colors and the GTK and Qt color schemes. [Colors from the wallpaper](colors.md) describes
+Sets the wallpaper, the accent color or the mode, then writes the palette, the app color files,
+the terminal colors and the Qt color schemes. [Colors from the wallpaper](colors.md) describes
 every argument and every file it writes.
 
 ## colors

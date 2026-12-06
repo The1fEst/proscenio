@@ -68,8 +68,8 @@ const features: Feature[] = [
     title: 'Colors from the wallpaper',
     body: (
       <>
-        One command picks a wallpaper and recolors the shell, the terminal and every app a matugen
-        template reaches.
+        One command picks a wallpaper and recolors the shell, the terminal, GTK and Qt apps, Hyprland
+        and its lock screen.
       </>
     ),
     to: '/docs/colors',

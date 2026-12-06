@@ -22,7 +22,6 @@ pub const HYPRLOCK: Tool = tool("hyprlock", "hyprlock");
 pub const HYPRPICKER: Tool = tool("hyprpicker", "hyprpicker");
 pub const KDIALOG: Tool = tool("kdialog", "kdialog");
 pub const MAGICK: Tool = tool("magick", "imagemagick");
-pub const MATUGEN: Tool = tool("matugen", "matugen");
 pub const MAYIDO: Tool = tool("mayido", "mayido");
 pub const NMCLI: Tool = tool("nmcli", "networkmanager");
 pub const QALC: Tool = tool("qalc", "libqalculate");

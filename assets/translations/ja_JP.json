@@ -1017,7 +1017,6 @@
   "Alright, try again!": "準備ができました。もう一度お試しください！",
   "Alt and Super": "Alt と Super",
   "Apps can keep the screen on": "アプリが画面をオンのままにできる",
-  "apps themed through matugen templates keep their colors": "matugen テンプレートでテーマを適用しているアプリの色は変わりません",
   "Auto, ": "自動、",
   "Balanced": "バランス",
   "BlueZ is not on the system bus, so there is no Bluetooth. It comes with the bluez package and runs as bluetooth.service.": "BlueZ がシステムバス上にないため、Bluetooth は使えません。bluez パッケージに含まれ、bluetooth.service として動作します。",
