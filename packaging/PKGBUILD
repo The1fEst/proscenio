@@ -5,7 +5,7 @@ epoch=1
 pkgdesc='proscenio, a desktop shell for Hyprland written on GTK 4'
 arch=(x86_64 aarch64)
 url='https://github.com/The1fEst/proscenio'
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-or-later' 'OFL-1.1')
 depends=(
   'accountsservice'
   'gtk4'
@@ -15,7 +15,16 @@ depends=(
   'pam'
   'mesa'
   'vulkan-icd-loader'
+  'hyprland'
   'hyprpm'
+  'matugen'
+  'adw-gtk-theme-git'
+  'bibata-cursor-theme-bin'
+  'darkly-bin'
+  'papirus-icon-theme'
+  'otf-space-grotesk'
+  'ttf-jetbrains-mono-nerd'
+  'ttf-material-symbols-variable-git'
   'git'
   'gcc'
   'make'
@@ -23,13 +32,27 @@ depends=(
 )
 makedepends=(
   'cargo'
+  'python'
 )
 provides=('proscenio')
 conflicts=('proscenio')
 options=('!debug')
 
-source=("proscenio::git+https://github.com/The1fEst/proscenio.git")
-sha256sums=('SKIP')
+_fonts_commit=fa826bb2a3e26df8c1bee99351fc0d039aeed7d2
+_fonts_url="https://raw.githubusercontent.com/google/fonts/$_fonts_commit/ofl"
+
+source=("proscenio::git+https://github.com/The1fEst/proscenio.git"
+        "GoogleSans.ttf::$_fonts_url/googlesans/GoogleSans%5BGRAD%2Copsz%2Cwght%5D.ttf"
+        "GoogleSans-Italic.ttf::$_fonts_url/googlesans/GoogleSans-Italic%5BGRAD%2Copsz%2Cwght%5D.ttf"
+        "GoogleSans-OFL.txt::$_fonts_url/googlesans/OFL.txt"
+        "GoogleSansFlex.ttf::$_fonts_url/googlesansflex/GoogleSansFlex%5BROND%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf"
+        "GoogleSansFlex-OFL.txt::$_fonts_url/googlesansflex/OFL.txt")
+sha256sums=('SKIP'
+            'd0a87d835a944b8b40d0e82a5651bb59ab97b936a2aeed5946eb57e7b2a3a90a'
+            'b6662abd2131cad1b248750149a7f2b644f871ebcc9af7fe4cd1135cd290b6d1'
+            '2b75ef20f13d83a7514aee452c4782c20cdc9ff2dee17600f44d37a06d4fb958'
+            'a9ac770798857d5e8ac593ced42b22e40a7c08cec98319f92b0eccc2783a77ba'
+            'fc13d69f63e36d284b6e383d4d1463d8ad404f0aa065e57cf961252d51063137')
 
 pkgver() {
   cd proscenio
@@ -39,6 +62,7 @@ pkgver() {
 prepare() {
   cd proscenio
   cargo fetch --locked --target "$(rustc --print host-tuple)"
+  python packaging/limit_font_advance_width.py "$srcdir"/*.ttf
 }
 
 build() {
@@ -53,4 +77,6 @@ package() {
     "$pkgdir/usr/lib/proscenio/proscenio-packages"
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
+  install -Dm644 -t "$pkgdir/usr/share/fonts/proscenio" "$srcdir"/*.ttf
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir"/*-OFL.txt
 }

@@ -32,8 +32,10 @@ code with line tables kept, for a profiler.
 ## Installing
 
 On Arch Linux, `packaging/PKGBUILD` builds the package `fEst-proscenio` from `main` on GitHub; it
-installs both binaries and the polkit policy, and depends on `hyprpm`, `git`, `gcc`, `make` and
-`pkgconf`, which build the [title bars](title-bars.md#installing) plugin:
+installs both binaries and the polkit policy. It depends on `hyprland` and `matugen`, which the
+shell talks to and takes its colors from; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
+and `bibata-cursor-theme-bin`, the themes the first-launch defaults apply; and on `hyprpm`, `git`,
+`gcc`, `make` and `pkgconf`, which build the [title bars](title-bars.md#installing) plugin:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/The1fEst/proscenio/main/packaging/PKGBUILD
@@ -168,6 +170,10 @@ text fonts are settings, and these are the defaults:
 | Reading | Google Sans |
 | Expressive | Space Grotesk |
 | Monospace and Nerd icons | JetBrains Mono NF |
+
+The package installs Google Sans and Google Sans Flex, the clock's digital font, into
+`/usr/share/fonts/proscenio`, and depends on `ttf-material-symbols-variable-git`,
+`otf-space-grotesk` and `ttf-jetbrains-mono-nerd`.
 
 ## Services on the system bus
 
