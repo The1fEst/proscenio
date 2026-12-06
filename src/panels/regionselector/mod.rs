@@ -341,6 +341,14 @@ impl RegionSelector {
         self.recording.stop();
     }
 
+    pub fn finish_scroll(&self) {
+        self.scroll_capture.finish();
+    }
+
+    pub fn cancel_scroll(&self) {
+        self.scroll_capture.cancel();
+    }
+
     fn reopen(self: &Rc<Self>) {
         self.recording_screen.replace(String::new());
         self.close_all();
@@ -771,12 +779,8 @@ impl RegionSelector {
                 let Some(selection) = selection.upgrade() else {
                     return glib::Propagation::Proceed;
                 };
-                let is_scrolling = selection.phase.get() == Phase::Scroll;
                 match key {
                     gdk::Key::Escape => selection.dismiss(),
-                    gdk::Key::Return | gdk::Key::KP_Enter if is_scrolling => {
-                        selection.finish_scroll()
-                    }
                     gdk::Key::space => {}
                     _ if selection.phase.get() == Phase::Select => {
                         let next_mode = controller

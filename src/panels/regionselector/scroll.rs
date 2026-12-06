@@ -2,6 +2,7 @@ use gtk4::gdk;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
+use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
@@ -149,6 +150,7 @@ impl Selection {
         }
         let arguments = build_capture_arguments(self.offset, [x, y, width, height], self.scale);
         self.phase.set(Phase::Scroll);
+        self.window.set_keyboard_mode(KeyboardMode::None);
         let _ = std::fs::remove_file(&self.path);
         self.screenshot_texture.replace(None);
         self.guide.widget.set_visible(false);

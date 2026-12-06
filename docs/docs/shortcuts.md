@@ -115,6 +115,8 @@ general {
 | `regionRecord` | The region selector, to record without sound |
 | `regionRecordWithSound` | The region selector, to record with sound |
 | `recordStop` | Stops the running recording |
+| `scrollFinish` | Finishes the running [scrolling capture](region-selector.md#scrolling-capture) |
+| `scrollCancel` | Cancels the running scrolling capture |
 
 ### Wallpaper
 

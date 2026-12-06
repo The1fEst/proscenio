@@ -361,7 +361,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     actions::add("osdVolumeHide", "Hides volume OSD on press", move || {
         osd.hide()
     });
-    let region_actions: [ShortcutAction<Rc<regionselector::RegionSelector>>; 4] = [
+    let region_actions: [ShortcutAction<Rc<regionselector::RegionSelector>>; 6] = [
         (
             "regionScreenshot",
             "Takes a screenshot of the selected region",
@@ -377,6 +377,12 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         ),
         ("recordStop", "Stops the running recording", |region| {
             region.stop_recording()
+        }),
+        ("scrollFinish", "Finishes the scrolling capture", |region| {
+            region.finish_scroll()
+        }),
+        ("scrollCancel", "Cancels the scrolling capture", |region| {
+            region.cancel_scroll()
         }),
     ];
     for (name, description, act) in region_actions {
@@ -609,11 +615,13 @@ fn register_ipc(
         ipc.add("osdVolume", name, move || act(&osd));
     }
 
-    let region_actions: [Action<Rc<regionselector::RegionSelector>>; 4] = [
+    let region_actions: [Action<Rc<regionselector::RegionSelector>>; 6] = [
         ("screenshot", |region| region.screenshot()),
         ("record", |region| region.record()),
         ("recordWithSound", |region| region.record_with_sound()),
         ("stopRecording", |region| region.stop_recording()),
+        ("finishScroll", |region| region.finish_scroll()),
+        ("cancelScroll", |region| region.cancel_scroll()),
     ];
     for (name, act) in region_actions {
         let region = region.clone();

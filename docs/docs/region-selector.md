@@ -23,6 +23,8 @@ and `slurp` for recordings. The settings page for screenshots names whichever of
 | `regionRecord` | `record` | the "Record a region" mode, without sound |
 | `regionRecordWithSound` | `recordWithSound` | the "Record a region" mode, with sound |
 | `recordStop` | — | Stops a running recording |
+| `scrollFinish` | `finishScroll` | Finishes a running scrolling capture, as **Done** does |
+| `scrollCancel` | `cancelScroll` | Cancels a running scrolling capture |
 
 The scrolling capture has no shortcut of its own: open the selector and pick it on the toolbar.
 
@@ -116,8 +118,9 @@ The mode takes a region the way "As it is on screen" does, except that a clicked
 without padding, and a region smaller than 64 pixels on a side closes the selector. The selector
 then leaves the frozen picture: the dimming and the toolbar disappear, the other monitors' selectors
 close, and the region keeps its dashed outline over the live screen. Clicks and wheel notches go to
-the window under the pointer, so scroll its content as usual. The mouse button of the selection
-decides the result, as in a normal screenshot: left copies, right opens `satty`.
+the window under the pointer, and keys to the focused window, so scroll its content as usual. The
+mouse button of the selection decides the result, as in a normal screenshot: left copies, right
+opens `satty`.
 
 A panel sits 16 pixels from the region, on the side with more room. It shows the end of the stitched
 image, up to 200 by 420 pixels, and a line of status: "Scroll the content" until the content has
@@ -130,13 +133,10 @@ For the whole capture, every [bar](bar.md#scrolling-capture-indicator) shows a p
 status line. Clicking it finishes, and its close button cancels. The selector's surface takes no
 clicks outside the panel, so the bar receives them.
 
-| Key | Does |
-|---|---|
-| Return, keypad Enter | Finishes, as **Done** does |
-| Escape | Cancels |
-
-The selector keeps the keyboard while the capture runs, so no other key reaches the window under the
-region, and Space does nothing.
+The selector gives up the keyboard while the capture runs, so Return and Escape do not finish or
+cancel it. **Done**, **Cancel**, the bar's pill, the `scrollFinish` and `scrollCancel`
+[global shortcuts](shortcuts.md#screenshots-and-recording) and the `finishScroll` and `cancelScroll`
+[IPC](ipc.md) functions do.
 
 ### How the image is built
 
