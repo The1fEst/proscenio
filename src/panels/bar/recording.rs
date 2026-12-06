@@ -28,6 +28,7 @@ pub fn build(
     row.append(&text::shifted(&elapsed_label, -0.5));
 
     let button = RippleButton::new(bar_theme);
+    button.add_css_class("bar-pill");
     button.set_radius(rounding::FULL as f64);
     button.set_size_request(-1, HEIGHT);
     button.set_look(Look {

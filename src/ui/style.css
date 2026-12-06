@@ -44,6 +44,9 @@ popover.tooltip-popover > contents {
 .bare-bar .halo,
 .bare-bar .notify-icon,
 .bare-bar .custom-icon { filter: drop-shadow(0 0 1px var(--colLayer0)) drop-shadow(0 0 2px var(--colLayer0)) drop-shadow(0 0 3px var(--colLayer0)); }
+.bare-bar .bar-pill { border-radius: 999px; box-shadow: 0 1px 6px 1px var(--colShadow); }
+.bare-bar .bar-pill label { text-shadow: none; }
+.bare-bar .bar-pill image { -gtk-icon-shadow: none; }
 .bare-bar popover label { text-shadow: none; }
 .bare-bar popover image { -gtk-icon-shadow: none; }
 .bare-bar popover .halo,

@@ -32,6 +32,7 @@ pub fn build(
     }
 
     let done_button = RippleButton::new(bar_theme);
+    done_button.add_css_class("bar-pill");
     done_button.set_radius(rounding::FULL as f64);
     done_button.set_size_request(if is_vertical { HEIGHT } else { -1 }, HEIGHT);
     done_button.set_look(Look {
@@ -85,6 +86,7 @@ fn build_cancel_button(
     let symbol = text::symbol_filled("close", pixel_size::LARGE as f64, 1.0);
     text::set_color(&symbol, "colOnSecondaryContainer");
     let button = RippleButton::new(bar_theme);
+    button.add_css_class("bar-pill");
     button.set_radius(rounding::FULL as f64);
     button.set_size_request(HEIGHT, HEIGHT);
     button.set_look(Look {
