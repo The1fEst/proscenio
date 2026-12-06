@@ -12,8 +12,10 @@ use std::rc::Rc;
 
 use crate::core::i18n::{self, tr, trf};
 use crate::core::{actions, config, paths, process, shell, watch};
+use crate::panels::settings::Settings;
 use crate::panels::settings::arrangement::Arrangement;
 use crate::panels::settings::content::{Choice, Page};
+use crate::panels::settings::pages::administration::system::features;
 use crate::panels::settings::pages::desktop::displays::show_write_errors;
 use crate::panels::settings::pages::desktop::power::{
     IdleTimeout, check_hypridle_available, idle_timeout_row,
@@ -56,12 +58,14 @@ const FIRST_RUN_CONTENT: &str = "This file is just here to confirm you've been g
 const USAGE: &str = "https://the1fest.github.io/proscenio/docs/";
 const CONFIGURATION: &str = "https://the1fest.github.io/proscenio/docs/settings";
 const GITHUB: &str = "https://github.com/The1fEst/proscenio";
+const UPDATES_PAGE: &str = "updates";
 const NOTICE: &str = "Change any time later with /dark, /light, /wallpaper in the launcher\nIf the shell's colors aren't changing, open the sidebar and click \"Reload Hyprland & %1\" in its top-right corner";
 
 pub struct Welcome {
     app: gtk4::Application,
     theme: SharedTheme,
     services: Rc<Services>,
+    settings: Rc<Settings>,
     open_window: RefCell<Option<Shown>>,
 }
 
@@ -92,11 +96,17 @@ pub fn greet_if_first_run(welcome: &Rc<Welcome>) {
 }
 
 impl Welcome {
-    pub fn new(app: &gtk4::Application, theme: &SharedTheme, services: &Rc<Services>) -> Rc<Self> {
+    pub fn new(
+        app: &gtk4::Application,
+        theme: &SharedTheme,
+        services: &Rc<Services>,
+        settings: &Rc<Settings>,
+    ) -> Rc<Self> {
         Rc::new(Welcome {
             app: app.clone(),
             theme: theme.clone(),
             services: services.clone(),
+            settings: settings.clone(),
             open_window: RefCell::new(None),
         })
     }
@@ -161,7 +171,7 @@ impl Welcome {
         arrange();
         owned_items.push(Box::new(watch::config("/windows", arrange)));
 
-        let page = content(&self.theme, &self.services);
+        let page = content(&self.theme, &self.services, &self.settings);
         let container = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         container.add_css_class("settings-content");
         container.set_overflow(gtk4::Overflow::Hidden);
@@ -266,7 +276,7 @@ impl Welcome {
     }
 }
 
-fn content(theme: &SharedTheme, services: &Rc<Services>) -> Rc<Page> {
+fn content(theme: &SharedTheme, services: &Rc<Services>, settings: &Rc<Settings>) -> Rc<Page> {
     let page = Page::new(theme, true);
     language(&page);
     displays(&page, services);
@@ -321,6 +331,11 @@ fn content(theme: &SharedTheme, services: &Rc<Services>) -> Rc<Page> {
         );
         page.keep(idle_options);
     }
+
+    let settings = settings.clone();
+    features::add_section(&page, &services.updates, move || {
+        settings.open(Some(UPDATES_PAGE));
+    });
 
     let info_section = page.section("info", &tr("Info"));
     let links = Flow::new(FLOW_SPACING);
@@ -696,5 +711,10 @@ mod tests {
                 "{url}"
             );
         }
+    }
+
+    #[test]
+    fn the_updates_link_opens_a_settings_page_that_exists() {
+        assert!(crate::panels::settings::pages::subpage(UPDATES_PAGE).is_some());
     }
 }

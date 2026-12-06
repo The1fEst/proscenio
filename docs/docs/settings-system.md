@@ -566,7 +566,8 @@ follow through `paru -Sa` or `yay -Sa`, the way an update installs them, in a ro
 
 While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,
 with the progress bar, the step and the **Log** of [Updates](#updates); the Updates page shows them
-too. When an installation or an update ends, the page checks the packages again.
+too. When an installation or an update ends, the page checks the packages again. The
+[welcome window](first-run.md#the-welcome-window) holds the same section.
 
 ### About
 

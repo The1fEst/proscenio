@@ -187,7 +187,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     unsafe { std::env::remove_var(core::process::OPEN_SETTINGS) };
     let should_reopen_welcome = std::env::var_os(core::process::OPEN_WELCOME).is_some();
     unsafe { std::env::remove_var(core::process::OPEN_WELCOME) };
-    let welcome_window = welcome::Welcome::new(app, &theme, &services);
+    let welcome_window = welcome::Welcome::new(app, &theme, &services, &settings_window);
     let welcome_actions: [Action<Rc<welcome::Welcome>>; 3] = [
         ("open", |welcome| welcome.open()),
         ("close", |welcome| welcome.close()),
