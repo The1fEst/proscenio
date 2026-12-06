@@ -4,6 +4,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use std::cell::{Cell, RefCell};
+use std::f64::consts::FRAC_1_SQRT_2;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -161,7 +162,6 @@ impl Selection {
             self.dismiss();
             return;
         }
-        let arguments = build_capture_arguments(self.offset, [x, y, width, height], self.scale);
         self.phase.set(Phase::Scroll);
         self.window.set_keyboard_mode(KeyboardMode::None);
         let _ = std::fs::remove_file(&self.path);
@@ -169,7 +169,14 @@ impl Selection {
         self.guide.widget.set_visible(false);
         self.controls.holder.set_visible(false);
         self.scroll_session.stitcher.replace(Some(Stitcher::new()));
-        self.scroll_session.outline.set(self.find_outline());
+        let outline = self.find_outline();
+        self.scroll_session.outline.set(outline);
+        let arguments = build_capture_arguments(
+            self.offset,
+            [x, y, width, height],
+            outline.radius,
+            self.scale,
+        );
         self.scroll_session
             .capture
             .set_status(Some(&tr("Scroll the content")));
@@ -484,9 +491,10 @@ impl RegionSelector {
 fn build_capture_arguments(
     offset: (f64, f64),
     [x, y, width, height]: [f64; 4],
+    radius: f64,
     scale: f64,
 ) -> Vec<String> {
-    let inset = OUTLINE_INSET;
+    let inset = OUTLINE_INSET + (radius * (1.0 - FRAC_1_SQRT_2)).ceil();
     let geometry = format!(
         "{},{} {}x{}",
         (offset.0 + x).round() + inset,
@@ -541,7 +549,7 @@ mod tests {
     #[test]
     fn the_capture_covers_the_region_inside_its_outline_at_the_monitor_scale() {
         assert_eq!(
-            build_capture_arguments((1920.0, -200.0), [10.4, 20.0, 300.4, 400.0], 1.5),
+            build_capture_arguments((1920.0, -200.0), [10.4, 20.0, 300.4, 400.0], 0.0, 1.5),
             [
                 "grim",
                 "-t",
@@ -554,8 +562,16 @@ mod tests {
             ]
         );
         assert_eq!(
-            build_capture_arguments((0.0, 0.0), [0.0, 0.0, 100.0, 100.0], 1.0)[4],
+            build_capture_arguments((0.0, 0.0), [0.0, 0.0, 100.0, 100.0], 0.0, 1.0)[4],
             "1"
+        );
+    }
+
+    #[test]
+    fn the_capture_stays_clear_of_the_rounded_outline_corners() {
+        assert_eq!(
+            build_capture_arguments((0.0, 0.0), [0.0, 0.0, 100.0, 100.0], 10.0, 1.0)[6],
+            "4,4 92x92"
         );
     }
 }
