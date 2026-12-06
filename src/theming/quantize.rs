@@ -1,57 +1,56 @@
 use material_colors::color::Rgb;
 use material_colors::hct::Hct;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 const INDEX_BITS: usize = 5;
 const INDEX_COUNT: usize = (1 << INDEX_BITS) + 1;
 const TOTAL_SIZE: usize = INDEX_COUNT * INDEX_COUNT * INDEX_COUNT;
 const MAX_COLORS: usize = 256;
-const MAX_ITERATIONS: usize = 100;
+const MAX_ITERATIONS: usize = 10;
 const MIN_DELTA_E: f64 = 3.0;
-const SEED: u32 = 42688;
+const SEED: u64 = 0x42688;
 const WHITE_POINT: [f64; 3] = [95.047, 100.0, 108.883];
 
-pub fn celebi(pixels: &[u32], max_colors: usize) -> BTreeMap<u32, u32> {
+pub fn celebi(pixels: &[u32], max_colors: usize) -> Vec<(u32, u32)> {
     let max_colors = max_colors.min(MAX_COLORS);
-    let starting = wu(pixels, max_colors);
+    let mut starting = Vec::new();
+    for color in wu(pixels, max_colors) {
+        if !starting.contains(&color) {
+            starting.push(color);
+        }
+    }
     wsmeans(pixels, &starting, max_colors)
 }
 
-struct Glibc {
-    state: Vec<u32>,
+struct JavaRandom {
+    state: u64,
 }
 
-impl Glibc {
-    fn new(seed: u32) -> Self {
-        let mut state = vec![0u32; 34];
-        state[0] = seed;
-        for index in 1..31 {
-            let previous = state[index - 1] as i32 as i64;
-            let mut next = (16807 * previous) % 2147483647;
-            if next < 0 {
-                next += 2147483647;
+impl JavaRandom {
+    const MASK: u64 = (1 << 48) - 1;
+
+    fn new(seed: u64) -> Self {
+        JavaRandom {
+            state: (seed ^ 0x5DEECE66D) & Self::MASK,
+        }
+    }
+
+    fn next_bits(&mut self, bits: u32) -> u32 {
+        self.state = self.state.wrapping_mul(0x5DEECE66D).wrapping_add(0xB) & Self::MASK;
+        (self.state >> (48 - bits)) as u32
+    }
+
+    fn next_int(&mut self, bound: u32) -> u32 {
+        if bound.is_power_of_two() {
+            return ((bound as u64 * self.next_bits(31) as u64) >> 31) as u32;
+        }
+        loop {
+            let bits = self.next_bits(31);
+            let value = bits % bound;
+            if bits - value + (bound - 1) < 1 << 31 {
+                return value;
             }
-            state[index] = next as u32;
         }
-        for index in 31..34 {
-            state[index] = state[index - 31];
-        }
-        let mut generator = Glibc { state };
-        for _ in 34..344 {
-            generator.step();
-        }
-        generator
-    }
-
-    fn step(&mut self) -> u32 {
-        let length = self.state.len();
-        let next = self.state[length - 31].wrapping_add(self.state[length - 3]);
-        self.state.push(next);
-        next
-    }
-
-    fn rand(&mut self) -> i32 {
-        (self.step() >> 1) as i32
     }
 }
 
@@ -138,33 +137,23 @@ fn lab_from_int(argb: u32) -> Lab {
 fn int_from_lab(lab: Lab) -> u32 {
     let e = 216.0 / 24389.0;
     let kappa = 24389.0 / 27.0;
-    let ke = 8.0;
+    let inverse = |ft: f64| {
+        let cubed = ft * ft * ft;
+        if cubed > e {
+            cubed
+        } else {
+            (116.0 * ft - 16.0) / kappa
+        }
+    };
     let fy = (lab.l + 16.0) / 116.0;
     let fx = lab.a / 500.0 + fy;
     let fz = fy - lab.b / 200.0;
-    let fx3 = fx * fx * fx;
-    let x_normalized = if fx3 > e {
-        fx3
-    } else {
-        (116.0 * fx - 16.0) / kappa
-    };
-    let y_normalized = if lab.l > ke {
-        fy * fy * fy
-    } else {
-        lab.l / kappa
-    };
-    let fz3 = fz * fz * fz;
-    let z_normalized = if fz3 > e {
-        fz3
-    } else {
-        (116.0 * fz - 16.0) / kappa
-    };
-    let x = x_normalized * WHITE_POINT[0];
-    let y = y_normalized * WHITE_POINT[1];
-    let z = z_normalized * WHITE_POINT[2];
-    let r = 3.2406 * x - 1.5372 * y - 0.4986 * z;
-    let g = -0.9689 * x + 1.8758 * y + 0.0415 * z;
-    let b = 0.0557 * x - 0.2040 * y + 1.0570 * z;
+    let x = inverse(fx) * WHITE_POINT[0];
+    let y = inverse(fy) * WHITE_POINT[1];
+    let z = inverse(fz) * WHITE_POINT[2];
+    let r = 3.2413774792388685 * x - 1.5376652402851851 * y - 0.49885366846268053 * z;
+    let g = -0.9691452513005321 * x + 1.8758853451067872 * y + 0.04156585616912061 * z;
+    let b = 0.05562093689691305 * x - 0.20395524564742123 * y + 1.0571799111220335 * z;
     argb_from_rgb(delinearized(r), delinearized(g), delinearized(b))
 }
 
@@ -498,62 +487,52 @@ fn wu(pixels: &[u32], max_colors: usize) -> Vec<u32> {
     out
 }
 
-fn wsmeans(input: &[u32], starting: &[u32], max_colors: usize) -> BTreeMap<u32, u32> {
-    if max_colors == 0 || input.is_empty() {
-        return BTreeMap::new();
-    }
-    let mut counts: HashMap<u32, u32> = HashMap::new();
-    let mut pixels = Vec::new();
-    let mut points = Vec::new();
+fn wsmeans(input: &[u32], starting: &[u32], max_colors: usize) -> Vec<(u32, u32)> {
+    let mut slots: HashMap<u32, usize> = HashMap::new();
+    let mut counts: Vec<u32> = Vec::new();
+    let mut points: Vec<Lab> = Vec::new();
     for &pixel in input {
-        match counts.get_mut(&pixel) {
-            Some(count) => *count += 1,
+        match slots.get(&pixel) {
+            Some(&slot) => counts[slot] += 1,
             None => {
-                pixels.push(pixel);
+                slots.insert(pixel, points.len());
+                counts.push(1);
                 points.push(lab_from_int(pixel));
-                counts.insert(pixel, 1);
             }
         }
     }
-    let mut cluster_count = max_colors.min(points.len());
-    if !starting.is_empty() {
-        cluster_count = cluster_count.min(starting.len());
+    let cluster_count = max_colors.min(points.len()).min(starting.len());
+    if cluster_count == 0 {
+        return Vec::new();
     }
     let mut clusters: Vec<Lab> = starting.iter().map(|&argb| lab_from_int(argb)).collect();
-    let mut random = Glibc::new(SEED);
-    if starting.is_empty() && cluster_count > clusters.len() {
-        let max = i32::MAX as f64;
-        for _ in clusters.len()..cluster_count {
-            let l = random.rand() as f64 / max * 100.0;
-            let a = random.rand() as f64 / max * 200.0 - 100.0;
-            let b = random.rand() as f64 / max * 200.0 - 100.0;
-            clusters.push(Lab { l, a, b });
-        }
-    }
-    let mut random = Glibc::new(SEED);
-    let mut indices: Vec<usize> = (0..points.len())
-        .map(|_| random.rand() as usize % cluster_count)
+    let mut random = JavaRandom::new(SEED);
+    let mut indices: Vec<usize> = points
+        .iter()
+        .map(|_| random.next_int(cluster_count as u32) as usize)
         .collect();
-    let mut distances = vec![vec![(0.0f64, 0usize); cluster_count]; cluster_count];
-    let mut sums = vec![0u32; MAX_COLORS];
+    let mut distances = vec![-1.0f64; cluster_count * cluster_count];
+    let mut sums = vec![0.0f64; cluster_count];
     for iteration in 0..MAX_ITERATIONS {
         for i in 0..cluster_count {
-            distances[i][i] = (0.0, i);
             for j in i + 1..cluster_count {
                 let distance = clusters[i].delta_e(&clusters[j]);
-                distances[j][i] = (distance, i);
-                distances[i][j] = (distance, j);
+                distances[j * cluster_count + i] = distance;
+                distances[i * cluster_count + j] = distance;
             }
+            distances[i * cluster_count..(i + 1) * cluster_count].sort_by(f64::total_cmp);
         }
-        let mut moved = false;
+        let mut has_moved = false;
         for (i, point) in points.iter().enumerate() {
             let previous_index = indices[i];
             let previous_distance = point.delta_e(&clusters[previous_index]);
+            let limit = 4.0 * previous_distance;
+            let row = previous_index * cluster_count;
             let mut minimum = previous_distance;
-            let mut new_index: Option<usize> = None;
+            let mut new_index = None;
             for j in 0..cluster_count {
-                if distances[previous_index][j].0 >= 4.0 * previous_distance {
-                    continue;
+                if distances[row + j] >= limit {
+                    break;
                 }
                 let distance = point.delta_e(&clusters[j]);
                 if distance < minimum {
@@ -561,60 +540,54 @@ fn wsmeans(input: &[u32], starting: &[u32], max_colors: usize) -> BTreeMap<u32, 
                     new_index = Some(j);
                 }
             }
-            if let Some(new_index) = new_index {
-                let change = ((minimum.sqrt() - previous_distance.sqrt()) as i32).abs() as f64;
-                if change > MIN_DELTA_E {
-                    moved = true;
-                    indices[i] = new_index;
-                }
+            if let Some(new_index) = new_index
+                && (minimum.sqrt() - previous_distance.sqrt()).abs() > MIN_DELTA_E
+            {
+                has_moved = true;
+                indices[i] = new_index;
             }
         }
-        if !moved && iteration != 0 {
+        if !has_moved && iteration != 0 {
             break;
         }
-        let mut a_sums = vec![0.0; MAX_COLORS];
-        let mut b_sums = vec![0.0; MAX_COLORS];
-        let mut c_sums = vec![0.0; MAX_COLORS];
-        for sum in sums.iter_mut().take(cluster_count) {
-            *sum = 0;
-        }
+        let mut l_sums = vec![0.0; cluster_count];
+        let mut a_sums = vec![0.0; cluster_count];
+        let mut b_sums = vec![0.0; cluster_count];
+        sums.fill(0.0);
         for (i, point) in points.iter().enumerate() {
             let cluster = indices[i];
-            let count = counts[&pixels[i]];
+            let count = counts[i] as f64;
             sums[cluster] += count;
-            a_sums[cluster] += point.l * count as f64;
-            b_sums[cluster] += point.a * count as f64;
-            c_sums[cluster] += point.b * count as f64;
+            l_sums[cluster] += point.l * count;
+            a_sums[cluster] += point.a * count;
+            b_sums[cluster] += point.b * count;
         }
         for i in 0..cluster_count {
-            let count = sums[i];
-            if count == 0 {
-                clusters[i] = Lab::default();
-                continue;
-            }
-            clusters[i] = Lab {
-                l: a_sums[i] / count as f64,
-                a: b_sums[i] / count as f64,
-                b: c_sums[i] / count as f64,
+            clusters[i] = if sums[i] == 0.0 {
+                Lab::default()
+            } else {
+                Lab {
+                    l: l_sums[i] / sums[i],
+                    a: a_sums[i] / sums[i],
+                    b: b_sums[i] / sums[i],
+                }
             };
         }
     }
     let mut swatches: Vec<(u32, u32)> = Vec::new();
     for i in 0..cluster_count {
-        let argb = int_from_lab(clusters[i]);
-        let count = sums[i];
-        if count == 0 {
+        if sums[i] == 0.0 {
             continue;
         }
-        match swatches.iter_mut().find(|(known, _)| *known == argb) {
-            Some((_, population)) => *population += count,
-            None => swatches.push((argb, count)),
+        let argb = int_from_lab(clusters[i]);
+        if swatches.iter().all(|&(known, _)| known != argb) {
+            swatches.push((argb, sums[i] as u32));
         }
     }
-    swatches.into_iter().collect()
+    swatches
 }
 
-pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
+pub fn score(colors: &[(u32, u32)]) -> Vec<u32> {
     const TARGET_CHROMA: f64 = 48.0;
     const WEIGHT_PROPORTION: f64 = 0.7;
     const WEIGHT_CHROMA_ABOVE: f64 = 0.3;
@@ -627,7 +600,7 @@ pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
     let mut hcts = Vec::new();
     let mut hue_population = [0u64; 360];
     let mut population_sum = 0u64;
-    for (&argb, &population) in colors {
+    for &(argb, population) in colors {
         let hct = Hct::new(Rgb::from_u32(argb));
         hue_population[hct.get_hue() as usize] += population as u64;
         population_sum += population as u64;
@@ -642,7 +615,7 @@ pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
     }
     let mut scored: Vec<(Hct, f64)> = Vec::new();
     for hct in hcts {
-        let proportion = excited[sanitize(hct.get_hue().round_ties_even() as i64)];
+        let proportion = excited[sanitize(hct.get_hue().round() as i64)];
         if hct.get_chroma() < CUTOFF_CHROMA || proportion <= CUTOFF_EXCITED_PROPORTION {
             continue;
         }
@@ -685,4 +658,42 @@ pub fn score(colors: &BTreeMap<u32, u32>) -> Vec<u32> {
             argb_from_rgb(rgb.red as i32, rgb.green as i32, rgb.blue as i32)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pattern_pixels() -> Vec<u32> {
+        (0..4096u32)
+            .map(|n| {
+                let (x, y) = (n % 64, n / 64);
+                let red = (x * 37 + y * 11) % 256;
+                let green = (x * y) % 256;
+                let blue = (x * 5 + y * 3 + x / 16 * 60) % 256;
+                (red << 16) | (green << 8) | blue
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_quantizer_matches_material_color_utilities() {
+        let colors = celebi(&pattern_pixels(), 128);
+        assert_eq!(colors.len(), 128);
+        assert_eq!(
+            colors[..6],
+            [
+                (0xff212028, 35),
+                (0xff2ea71d, 42),
+                (0xff931b2a, 58),
+                (0xff97a72b, 39),
+                (0xffae2095, 56),
+                (0xff2f7fa1, 56),
+            ]
+        );
+        assert_eq!(
+            score(&colors),
+            [0xff34ef26, 0xfff02022, 0xff6419e7, 0xff6ac1df]
+        );
+    }
 }
