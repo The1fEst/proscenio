@@ -109,7 +109,8 @@ pub fn build(context: &Context) -> Rc<Page> {
             loading_indicator.area.set_visible(job.is_some());
             loading_indicator.set_loading(job.is_some());
             let notice = updates.notice.get();
-            outcome_label.set_text(&match (job, updates.last_job_succeeded.get(), notice) {
+            let last_update_succeeded = updates.last_update_succeeded();
+            outcome_label.set_text(&match (job, last_update_succeeded, notice) {
                 (Some(Job::Install), _, _) => tr("Installing…"),
                 (Some(_), _, _) if updates.is_installing.get() => tr("Updating…"),
                 (Some(_), _, _) => tr("Checking for updates…"),
@@ -121,7 +122,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             });
             if let Some(section) = output_section.parent() {
                 section.set_visible(
-                    job.is_some() || updates.last_job_succeeded.get().is_some() || notice.is_some(),
+                    job.is_some() || last_update_succeeded.is_some() || notice.is_some(),
                 );
             }
         }

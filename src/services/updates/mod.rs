@@ -185,6 +185,10 @@ impl Updates {
         }
     }
 
+    pub fn last_update_succeeded(&self) -> Option<bool> {
+        select_update_outcome(self.last_job.get(), self.last_job_succeeded.get())
+    }
+
     pub fn can_start(&self, job: Job) -> bool {
         is_start_allowed(
             job,
@@ -233,6 +237,10 @@ impl Updates {
     }
 }
 
+fn select_update_outcome(last_job: Option<Job>, succeeded: Option<bool>) -> Option<bool> {
+    succeeded.filter(|_| last_job != Some(Job::Install))
+}
+
 fn is_start_allowed(
     job: Job,
     running_job: Option<Job>,
@@ -251,6 +259,25 @@ fn is_start_allowed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_install_outcome_is_not_an_update_outcome() {
+        let cases = [
+            (Some(Job::Install), Some(false), None),
+            (Some(Job::Install), Some(true), None),
+            (Some(Job::System), Some(false), Some(false)),
+            (Some(Job::Shell), Some(true), Some(true)),
+            (Some(Job::Dotfiles), None, None),
+            (None, None, None),
+        ];
+        for (index, (last_job, succeeded, expected)) in cases.into_iter().enumerate() {
+            assert_eq!(
+                select_update_outcome(last_job, succeeded),
+                expected,
+                "case {index}"
+            );
+        }
+    }
 
     #[test]
     fn a_job_starts_only_when_none_runs_and_has_what_it_updates() {
