@@ -6,7 +6,7 @@ use material_colors::hct::Hct;
 use material_colors::temperature::TemperatureCache;
 use material_colors::utils::math::sanitize_degrees_double;
 
-use self::contrast::python_round;
+use self::contrast::lstar_from_hct;
 use self::roles::Role;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -125,8 +125,8 @@ impl Scheme {
                         rotated_hue(hue, &EXPRESSIVE_HUES, &EXPRESSIVE_TERTIARY),
                         32.0,
                     ),
-                    palette(hue + 15.0, 8.0),
-                    palette(hue + 15.0, 12.0),
+                    palette(sanitize_degrees_double(hue + 15.0), 8.0),
+                    palette(sanitize_degrees_double(hue + 15.0), 12.0),
                 ],
             ),
             "scheme-monochrome" => (
@@ -229,18 +229,18 @@ impl Scheme {
 
 fn rotated_hue(hue: f64, hues: &[f64], rotations: &[f64]) -> f64 {
     for index in 0..hues.len() - 1 {
-        if hues[index] < hue && hue < hues[index + 1] {
-            return sanitize_degrees_double(hue + rotations[index]);
+        if hues[index] <= hue && hue < hues[index + 1] {
+            return sanitize_degrees_double(hue + sanitize_degrees_double(rotations[index]));
         }
     }
     hue
 }
 
 pub fn fix_if_disliked(hct: Hct) -> Hct {
-    let hue = python_round(hct.get_hue());
+    let hue = hct.get_hue().round();
     let is_disliked = (90.0..=111.0).contains(&hue)
-        && python_round(hct.get_chroma()) > 16.0
-        && python_round(hct.get_tone()) < 65.0;
+        && hct.get_chroma().round() > 16.0
+        && lstar_from_hct(hct).round() < 65.0;
     if is_disliked {
         Hct::from(hct.get_hue(), hct.get_chroma(), 70.0)
     } else {

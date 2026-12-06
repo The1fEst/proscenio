@@ -1,6 +1,6 @@
 use super::contrast::{
-    curve, darker, find_desired_chroma_by_tone, foreground_tone, lighter, prefers_light_foreground,
-    ratio_of_tones,
+    curve, darker, find_desired_chroma_by_tone, foreground_tone, lighter, lstar_from_hct,
+    prefers_light_foreground, ratio_of_tones,
 };
 use super::{Palette, Scheme, fix_if_disliked};
 use material_colors::hct::Hct;
@@ -380,7 +380,7 @@ impl Role {
             }
             PrimaryContainer => {
                 if scheme.is_fidelity() {
-                    scheme.source.get_tone()
+                    lstar_from_hct(scheme.source)
                 } else if is_monochrome {
                     pick(85.0, 25.0)
                 } else {
@@ -400,7 +400,7 @@ impl Role {
             Secondary => pick(80.0, 40.0),
             OnSecondary => {
                 if is_monochrome {
-                    10.0
+                    pick(10.0, 100.0)
                 } else {
                     pick(20.0, 100.0)
                 }
@@ -449,8 +449,8 @@ impl Role {
                 } else if !scheme.is_fidelity() {
                     pick(30.0, 90.0)
                 } else {
-                    let proposed = Hct::new(scheme.tertiary.tone(scheme.source.get_tone()));
-                    fix_if_disliked(proposed).get_tone()
+                    let proposed = Hct::new(scheme.tertiary.tone(lstar_from_hct(scheme.source)));
+                    lstar_from_hct(fix_if_disliked(proposed))
                 }
             }
             OnTertiaryContainer => {
@@ -565,25 +565,27 @@ impl Role {
                 far = foreground_tone(background, far_contrast);
             }
             if (far - near) * expansion < pair.delta {
-                far = (far - pair.delta * expansion).clamp(0.0, 100.0);
+                far = (near + pair.delta * expansion).clamp(0.0, 100.0);
+                if (far - near) * expansion < pair.delta {
+                    near = (far - pair.delta * expansion).clamp(0.0, 100.0);
+                }
             }
-            let shifted = near + pair.delta * expansion;
             if (50.0..60.0).contains(&near) {
                 if expansion > 0.0 {
                     near = 60.0;
-                    far = far.max(shifted);
+                    far = far.max(near + pair.delta * expansion);
                 } else {
                     near = 49.0;
-                    far = far.min(shifted);
+                    far = far.min(near + pair.delta * expansion);
                 }
             } else if (50.0..60.0).contains(&far) {
                 if pair.stay_together {
                     if expansion > 0.0 {
                         near = 60.0;
-                        far = far.max(shifted);
+                        far = far.max(near + pair.delta * expansion);
                     } else {
                         near = 49.0;
-                        far = far.min(shifted);
+                        far = far.min(near + pair.delta * expansion);
                     }
                 } else if expansion > 0.0 {
                     far = 60.0;
@@ -606,13 +608,6 @@ impl Role {
         if decreasing {
             answer = foreground_tone(background, desired);
         }
-        if (50.0..60.0).contains(&answer) {
-            answer = if ratio_of_tones(49.0, background) >= desired {
-                49.0
-            } else {
-                60.0
-            };
-        }
         if let Some(second) = self.second_background() {
             let first_tone = background;
             let second_tone = second.tone_in(scheme);
@@ -626,11 +621,17 @@ impl Role {
             let dark_tone = darker(lower, desired);
             let prefers_light =
                 prefers_light_foreground(first_tone) || prefers_light_foreground(second_tone);
-            return if prefers_light && (light_tone == -1.0 || dark_tone == -1.0) {
-                light_tone
-            } else {
-                dark_tone
-            };
+            if prefers_light {
+                return if light_tone < 0.0 { 100.0 } else { light_tone };
+            }
+            if (light_tone != -1.0) != (dark_tone != -1.0) {
+                return if light_tone != -1.0 {
+                    light_tone
+                } else {
+                    dark_tone
+                };
+            }
+            return if dark_tone < 0.0 { 0.0 } else { dark_tone };
         }
         answer
     }
@@ -703,5 +704,56 @@ mod tests {
         };
         assert_eq!(tones(true), [100.0, 10.0, 85.0, 0.0]);
         assert_eq!(tones(false), [0.0, 90.0, 25.0, 100.0]);
+    }
+
+    #[test]
+    fn schemes_match_material_color_utilities() {
+        let rows = [
+            ("4285f4", "tonal-spot", false, "outline", "74777f"),
+            ("4285f4", "content", false, "primary", "0058bd"),
+            ("4285f4", "content", false, "tertiary", "8b36a0"),
+            ("4285f4", "fidelity", false, "primary", "0058bd"),
+            ("4285f4", "fidelity", false, "tertiary", "8f4a00"),
+            ("4285f4", "monochrome", true, "on_primary_fixed", "ffffff"),
+            ("4285f4", "monochrome", true, "on_tertiary_fixed", "ffffff"),
+            ("4285f4", "monochrome", false, "outline", "777777"),
+            ("00ff00", "content", true, "on_primary", "013a00"),
+            ("00ff00", "content", true, "on_tertiary", "003825"),
+            ("00ff00", "fidelity", true, "on_primary", "013a00"),
+            ("00ff00", "fidelity", true, "on_tertiary", "452924"),
+            ("000000", "content", true, "on_primary_container", "757575"),
+            ("000000", "content", true, "on_tertiary_container", "757575"),
+            ("000000", "content", false, "primary_container", "1b1b1b"),
+            ("000000", "content", false, "tertiary_container", "1b1b1b"),
+            ("000000", "fidelity", true, "on_primary_container", "757575"),
+            (
+                "000000",
+                "fidelity",
+                true,
+                "on_tertiary_container",
+                "757575",
+            ),
+            ("000000", "fidelity", false, "primary_container", "1b1b1b"),
+            ("000000", "fidelity", false, "tertiary_container", "1b1b1b"),
+            ("000000", "expressive", true, "secondary", "f4ba9e"),
+            ("000000", "expressive", true, "tertiary", "c1cd86"),
+            ("000000", "expressive", true, "tertiary_container", "424b13"),
+            ("000000", "vibrant", true, "secondary", "f5b7b7"),
+            ("000000", "vibrant", true, "secondary_container", "663b3b"),
+        ];
+        for (seed, variant, is_dark_mode, key, expected) in rows {
+            let source = Hct::new(Rgb::from_u32(u32::from_str_radix(seed, 16).unwrap()));
+            let scheme = Scheme::new(&format!("scheme-{variant}"), source, is_dark_mode);
+            let (_, role) = ROLES
+                .iter()
+                .find(|(name, _)| to_snake_case(name) == key)
+                .unwrap();
+            let rgb = scheme.rgb(*role);
+            assert_eq!(
+                format!("{:02x}{:02x}{:02x}", rgb.red, rgb.green, rgb.blue),
+                expected,
+                "{seed} {variant} dark={is_dark_mode} {key}"
+            );
+        }
     }
 }

@@ -1,7 +1,20 @@
+use material_colors::color::Rgb;
 use material_colors::hct::Hct;
 
-pub(super) fn python_round(value: f64) -> f64 {
-    value.round_ties_even()
+fn linearize(component: u8) -> f64 {
+    let normalized = f64::from(component) / 255.0;
+    if normalized <= 0.040449936 {
+        normalized / 12.92 * 100.0
+    } else {
+        ((normalized + 0.055) / 1.055).powf(2.4) * 100.0
+    }
+}
+
+pub(super) fn lstar_from_hct(hct: Hct) -> f64 {
+    let rgb: Rgb = hct.into();
+    let y =
+        0.2126 * linearize(rgb.red) + 0.7152 * linearize(rgb.green) + 0.0722 * linearize(rgb.blue);
+    116.0 * lab_f(y / 100.0) - 16.0
 }
 
 fn lab_f(t: f64) -> f64 {
@@ -91,7 +104,7 @@ fn darker_unsafe(tone: f64, ratio: f64) -> f64 {
 }
 
 pub(super) fn prefers_light_foreground(tone: f64) -> bool {
-    python_round(tone) < 60.0
+    tone.round() < 60.0
 }
 
 pub(super) fn foreground_tone(background: f64, ratio: f64) -> f64 {
