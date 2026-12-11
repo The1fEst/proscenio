@@ -338,6 +338,7 @@ Edge) whose body starts with a link to the sending site loses that first paragra
 | Input | Does |
 |---|---|
 | Click the expand button, or right-click the card | expands or collapses the card |
+| Click the card | invokes the notification's `default` action, as its action button does; on an expanded card, the notification under the pointer, otherwise the newest of the group; nothing without a `default` action |
 | Middle-click the card | dismisses the whole group |
 | Drag a collapsed card sideways past 70 px | dismisses the whole group |
 | Drag one notification of an expanded card sideways past 70 px | dismisses that notification |
@@ -349,7 +350,7 @@ Edge) whose body starts with a link to the sending site loses that first paragra
 | Hover, on a popup | pauses the group's timers |
 
 A drag starts only once the pointer has moved past GTK's drag threshold, so a press on a button stays
-a click. The cards next to the dragged one follow it part of the way, and letting go short of 70 px
+a click, and a swipe never counts as a click on the card. The cards next to the dragged one follow it part of the way, and letting go short of 70 px
 springs them all back. A dismissed card slides out before it is removed. Dismissing a notification
 signals `NotificationClosed` with reason 2 and deletes its saved image.
 

@@ -209,6 +209,43 @@ pub fn build(
     expand_gesture.connect_pressed(move |_, _, _, _| toggle());
     card.add_controller(expand_gesture);
 
+    let press_row: Rc<Cell<Option<Option<usize>>>> = Rc::default();
+    let open_gesture = gtk4::GestureClick::new();
+    open_gesture.set_button(gdk::BUTTON_PRIMARY);
+    open_gesture.connect_pressed({
+        let press_row = press_row.clone();
+        let items = items.downgrade();
+        move |gesture, _, x, y| {
+            let row = gesture
+                .widget()
+                .zip(items.upgrade())
+                .and_then(|(card, items)| find_pressed_row(&card, &items, x, y));
+            press_row.set(row);
+        }
+    });
+    open_gesture.connect_released({
+        let notifications = notifications.clone();
+        let is_expanded = is_expanded.clone();
+        let is_alive = is_alive.clone();
+        let group = clone_group(group);
+        move |gesture, _, x, y| {
+            let Some(row) = press_row.take() else {
+                return;
+            };
+            let is_inside = gesture.widget().is_some_and(|card| {
+                x >= 0.0 && y >= 0.0 && x < card.width() as f64 && y < card.height() as f64
+            });
+            if !is_inside || !is_alive.get() {
+                return;
+            }
+            let row = row.filter(|_| is_expanded.get());
+            if let Some((id, key)) = find_default_action(&group, row) {
+                notifications.invoke(id, key);
+            }
+        }
+    });
+    card.add_controller(open_gesture);
+
     let sweep_gesture = gtk4::GestureClick::new();
     sweep_gesture.set_button(gdk::BUTTON_MIDDLE);
     sweep_gesture.connect_released(move |gesture, _, x, y| {
@@ -248,6 +285,49 @@ pub fn build(
     }
 
     slide
+}
+
+fn find_pressed_row(
+    card: &gtk4::Widget,
+    items: &gtk4::Box,
+    x: f64,
+    y: f64,
+) -> Option<Option<usize>> {
+    let mut row = None;
+    let mut current = card.pick(x, y, gtk4::PickFlags::DEFAULT);
+    while let Some(widget) = current {
+        if widget == *card {
+            return Some(row);
+        }
+        let is_control = widget.is::<RippleButton>()
+            || widget.is::<gtk4::Editable>()
+            || widget
+                .downcast_ref::<gtk4::Label>()
+                .is_some_and(|label| label.current_uri().is_some());
+        if is_control {
+            return None;
+        }
+        if widget.parent().as_ref() == Some(items.upcast_ref()) {
+            let mut index = 0;
+            let mut sibling = widget.prev_sibling();
+            while let Some(previous) = sibling {
+                index += 1;
+                sibling = previous.prev_sibling();
+            }
+            row = Some(index);
+        }
+        current = widget.parent();
+    }
+    None
+}
+
+fn find_default_action(group: &Group, row: Option<usize>) -> Option<(u32, &'static str)> {
+    let target = group.notifications.iter().rev().nth(row.unwrap_or(0))?;
+    target
+        .actions
+        .iter()
+        .any(|(key, _)| key == "default")
+        .then_some((target.id, "default"))
 }
 
 struct Head {
@@ -516,7 +596,7 @@ fn format_time(time_millis: i64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLLAPSED, REPLY_ROOM, collapsed_height};
+    use super::{COLLAPSED, REPLY_ROOM, collapsed_height, find_default_action};
     use crate::services::overlay::notifications::sample_group;
 
     #[test]
@@ -527,5 +607,23 @@ mod tests {
             collapsed_height(&sample_group(&[false, true])),
             COLLAPSED + REPLY_ROOM
         );
+    }
+
+    #[test]
+    fn a_click_invokes_the_default_action_of_the_notification_under_the_pointer() {
+        let mut group = sample_group(&[false, false, false]);
+        for index in [0, 2] {
+            group.notifications[index]
+                .actions
+                .push(("default".to_owned(), "Open".to_owned()));
+        }
+        group.notifications[1]
+            .actions
+            .push(("reply".to_owned(), "Reply".to_owned()));
+        assert_eq!(find_default_action(&group, None), Some((3, "default")));
+        assert_eq!(find_default_action(&group, Some(0)), Some((3, "default")));
+        assert_eq!(find_default_action(&group, Some(1)), None);
+        assert_eq!(find_default_action(&group, Some(2)), Some((1, "default")));
+        assert_eq!(find_default_action(&group, Some(3)), None);
     }
 }
