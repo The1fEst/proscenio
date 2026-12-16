@@ -1781,5 +1781,6 @@
   "Game content and tearing": "游戏内容和画面撕裂",
   "Treat as a game": "视为游戏",
   "Do not treat as a game": "不视为游戏",
-  "%1 (not connected)": "%1(未连接)"
+  "%1 (not connected)": "%1(未连接)",
+  "Show games in the bar": "在条栏中显示游戏"
 }

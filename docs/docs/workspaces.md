@@ -1,7 +1,7 @@
 ---
 title: Workspaces
 sidebar_label: Workspaces
-description: The workspace indicator in the middle of the bar, what its pills, dots, numbers and app icons mean, how it shows the special workspace, and how to click, scroll and hold Super on it.
+description: The workspace indicator in the middle of the bar, what its pills, dots, numbers and app icons mean, how it shows the special workspace and running games, and how to click, scroll and hold Super on it.
 ---
 
 # Workspaces
@@ -127,6 +127,19 @@ and a primary-colored pill with the special workspace's name takes their place, 
 On a vertical bar the pill reads `S`. Pointing at the row brings the regular
 cells back into focus for as long as the pointer stays; leaving blurs them again.
 
+## The games cell
+
+With **Show games in the bar** (`bar.workspaces.showGames`, off by default), the row ends with one
+more 26 px cell while at least one game window is open: a gamepad icon on a circle in the same color
+as the occupied band. A game is a window with the Hyprland tag `proscenio-game`, which the [Games
+page](settings-apps.md#games) gives to game windows. Hyprland announces no tag changes, so a tag set
+by hand counts from the next window, workspace or focus change.
+
+While the screen shows `special:proscenio-games`, the circle fills with the primary color over
+200 ms, the way the active workspace is marked. The hover indicator reaches this cell too. An open
+special workspace does not blur or cover it: the name pill stays within the workspace cells, and a
+name too long for them is cut off with an ellipsis.
+
 ## Input
 
 | Input | Action |
@@ -158,8 +171,9 @@ reveals an auto-hidden bar; [The bar](bar.md) shows the Hyprland binds.
 
 ## Settings
 
-The switches are on **Appearance → Bar → Workspaces** in the [settings window](settings-appearance.md),
-under `[bar.workspaces]` in `~/.config/proscenio/config.toml`.
+Most switches are on **Appearance → Bar → Workspaces** in the [settings
+window](settings-appearance.md), stored under `[bar.workspaces]` in
+`~/.config/proscenio/config.toml`.
 
 | Setting | Key | Default |
 |---|---|---|
@@ -169,6 +183,7 @@ under `[bar.workspaces]` in `~/.config/proscenio/config.toml`.
 | Nerd Font for workspace numbers | `useNerdFont` | `false` |
 | Workspaces shown | `shown` | `10`, from 1 to 30 |
 | Number style | `numberMap` | `[]` |
+| Show games in the bar, on **Apps → Games** | `showGames` | `false` |
 
 The Super hold delay and its switch live on **Appearance → Bar** under **Holding Super**. A change to
 any of these rebuilds the bar.
@@ -190,6 +205,10 @@ For the special workspace, steps 1 to 6 render into an offscreen surface that th
 soften, and the result is scaled and darkened under the name pill. The drawing may reach 32 px past
 the widget on every side, so the blur is not cut off.
 
+The games cell is drawn around all of that: its circles first, so the hover capsule shows over them,
+and its icon last, sharp while the cells are blurred.
+
 The workspace list, the clients, the monitors and the focused window come from
 `src/services/hyprland/hyprstate.rs`, which reads them from Hyprland's socket again whenever
-Hyprland reports a workspace, window, monitor or focus change.
+Hyprland reports a workspace, window, monitor or focus change or reloads its config.
+`src/services/hyprland/games.rs` picks the game windows out of the same clients by their tag.

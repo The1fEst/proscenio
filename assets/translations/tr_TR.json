@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Oyun içeriği ve tearing",
   "Treat as a game": "Oyun olarak değerlendir",
   "Do not treat as a game": "Oyun olarak değerlendirme",
-  "%1 (not connected)": "%1 (bağlı değil)"
+  "%1 (not connected)": "%1 (bağlı değil)",
+  "Show games in the bar": "Oyunları çubukta göster"
 }

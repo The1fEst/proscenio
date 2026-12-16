@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Ігровий вміст і тірінг",
   "Treat as a game": "Вважати грою",
   "Do not treat as a game": "Не вважати грою",
-  "%1 (not connected)": "%1 (не підключено)"
+  "%1 (not connected)": "%1 (не підключено)",
+  "Show games in the bar": "Показувати ігри на панелі"
 }

@@ -236,6 +236,7 @@ impl Config {
             workspaces_monochrome_icons: flag(&workspaces, "monochromeIcons", false),
             workspaces_use_nerd_font: flag(&workspaces, "useNerdFont", false),
             workspaces_number_map: strings(&workspaces, "numberMap"),
+            should_show_games_cell: flag(&workspaces, "showGames", false),
             hover_region_width: bar
                 .pointer("/autoHide/hoverRegionWidth")
                 .and_then(Value::as_i64)
@@ -616,6 +617,7 @@ mod tests {
     fn an_empty_config_takes_the_shipped_defaults() {
         let config = Config::parse(&json!({}));
         assert!(!config.show_background);
+        assert!(!config.should_show_games_cell);
         assert!(config.dock_enable);
         assert!(!config.dock_monochrome);
         assert_eq!(config.dock_icon_size, 60);

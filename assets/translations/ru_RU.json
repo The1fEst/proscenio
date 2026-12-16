@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Игровой контент и тиринг",
   "Treat as a game": "Считать игрой",
   "Do not treat as a game": "Не считать игрой",
-  "%1 (not connected)": "%1 (не подключено)"
+  "%1 (not connected)": "%1 (не подключено)",
+  "Show games in the bar": "Показывать игры на панели"
 }

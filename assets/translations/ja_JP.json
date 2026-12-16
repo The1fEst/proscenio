@@ -1781,5 +1781,6 @@
   "Game content and tearing": "ゲームコンテンツとティアリング",
   "Treat as a game": "ゲームとして扱う",
   "Do not treat as a game": "ゲームとして扱わない",
-  "%1 (not connected)": "%1(未接続)"
+  "%1 (not connected)": "%1(未接続)",
+  "Show games in the bar": "ゲームをバーに表示"
 }

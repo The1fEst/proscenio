@@ -73,8 +73,8 @@ main loop and hands each line to whoever subscribed to `Events`.
 `monitors`, `workspaces` and `clients`. After each event in the first row above, it reads all three on a worker
 thread and notifies its subscribers when the reply lands. Events that arrive while a read is under
 way fold into one more read. The bar's workspace indicator, the wallpaper's
-[parallax](background.md) and the fullscreen handling described in [Architecture](architecture.md)
-read this snapshot.
+[parallax](background.md), the list of game windows (`src/services/hyprland/games.rs`) and the
+fullscreen handling described in [Architecture](architecture.md) read this snapshot.
 
 ### Floating windows
 

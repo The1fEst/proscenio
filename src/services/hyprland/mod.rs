@@ -1,6 +1,7 @@
 pub mod cursorhider;
 pub mod floatfit;
 pub mod fullscreen;
+pub mod games;
 pub mod hyprlockclock;
 pub mod hyproptions;
 pub mod hyprstate;

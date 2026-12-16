@@ -519,7 +519,7 @@ From top to bottom:
   - the three resource rings without numbers, a line, the media ring and the mixer ring. Hovering
     the media ring shows the track title and artist, or "No media", unless the media controls are
     already open;
-  - the workspaces, as a column;
+  - the workspaces, as a column, with the [games cell](workspaces.md#the-games-cell) at its bottom;
   - the clock as hours over minutes, a smaller AM/PM line for 12-hour formats, and the short date
     (`time.shortDateFormat`), then a line and the battery: an upright capsule that fills from the
     bottom, with a check when full, a bolt while charging, or a level icon, and the number under
@@ -559,7 +559,7 @@ Every key lives in `~/.config/proscenio/config.toml`. A dotted key is a TOML tab
 | `bar.weather.enable` | `false` | Appearance → Bar → Weather |
 | `bar.weather.enableGPS`, `useUSCS`, `city`, `fetchInterval` | `false`, `false`, empty, `10` | System → Services → Weather |
 | `bar.utilButtons.*` | see Utility buttons above | Appearance → Bar → Utility buttons |
-| `bar.workspaces.*` | see [Workspaces](workspaces.md) | Appearance → Bar → Workspaces |
+| `bar.workspaces.*` | see [Workspaces](workspaces.md) | Appearance → Bar → Workspaces; `showGames` on Apps → Games |
 | `tray.*` | see [System tray](tray.md) | Appearance → Bar → Tray |
 | `time.format`, `dateFormat`, `shortDateFormat`, `secondPrecision` | `hh:mm`, `ddd, dd/MM`, `dd/MM`, `false` | System → Date & Time |
 | `resources.updateInterval` | `1000` | System → Services → Polling interval |

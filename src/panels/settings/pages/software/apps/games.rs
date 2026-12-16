@@ -51,6 +51,7 @@ struct Rows {
     monitor_combo: Rc<ComboBox>,
     monitor_names: RefCell<Vec<String>>,
     content_switch: Rc<ConfigSwitch>,
+    bar_switch: Rc<ConfigSwitch>,
     lists: [gtk4::Box; 2],
 }
 
@@ -81,6 +82,7 @@ impl Rows {
         self.silent_switch.set_enabled(has_workspace);
         self.content_switch.set(settings.is_game_content);
         self.content_switch.set_enabled(is_enabled);
+        self.bar_switch.set_enabled(is_enabled);
         for list in &self.lists {
             let root = Page::subsection_root(list);
             root.set_sensitive(is_enabled);
@@ -215,6 +217,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Game content and tearing"),
         on_toggle(|settings, is_on| settings.is_game_content = is_on),
     );
+    let bar_switch = page.config_switch(
+        &games_section,
+        "toolbar",
+        &tr("Show games in the bar"),
+        "/bar/workspaces/showGames",
+        false,
+    );
     let class_tip = tr(
         "The application is matched by its window class, which is what hyprctl clients calls class",
     );
@@ -228,6 +237,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         monitor_combo: monitor_combo.clone(),
         monitor_names: RefCell::new(Vec::new()),
         content_switch,
+        bar_switch,
         lists: [
             add_list(&page, context, &editor, game_section, |settings| {
                 &mut settings.game_classes

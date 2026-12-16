@@ -1,8 +1,8 @@
 use crate::platform::hyprland::hyprconfig::{self, Area, lua_string, read_lua_string};
 use crate::platform::hyprland::windowrules::{escape_regex, unescape_regex};
 
-const TAG: &str = "proscenio-game";
-const WORKSPACE: &str = "special:proscenio-games";
+pub const TAG: &str = "proscenio-game";
+pub const WORKSPACE: &str = "special:proscenio-games";
 const BUILT_IN_PATTERN: &str = "^(steam_app_.*|gamescope)$";
 const DISABLED_PREFIX: &str = "enabled = false, ";
 const CONTENT_EFFECTS: &str = "content = \"game\", immediate = true";

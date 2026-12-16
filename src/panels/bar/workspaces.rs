@@ -1,6 +1,7 @@
 use gtk4::cairo;
 use gtk4::gdk::RGBA;
 use gtk4::graphene;
+use gtk4::pango;
 use gtk4::prelude::*;
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
@@ -10,11 +11,11 @@ use std::rc::Rc;
 
 use crate::core::config::Config;
 use crate::core::scope::Scope;
-use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::{gamerules, hypr};
 use crate::platform::system::appicon;
 use crate::services::hyprland::hyprstate::Snapshot;
 use crate::ui::anim;
-use crate::ui::theme::{SharedTheme, transparentize};
+use crate::ui::theme::{SharedTheme, mix, transparentize};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
 
@@ -34,6 +35,8 @@ const NUMBER_SIZE: f64 = 15.0;
 const SPECIAL_TEXT_SIZE: f64 = BUTTON * 0.5;
 const SPECIAL_VERTICAL_SHARE: f64 = 1.35;
 const BLUR_MAX: f64 = 32.0;
+const BAND_OPACITY: f64 = 0.6;
+const GAMES_ICON: &str = "sports_esports";
 
 #[derive(Default)]
 struct State {
@@ -42,6 +45,13 @@ struct State {
     classes: HashMap<i32, String>,
     special: String,
     is_super_held: bool,
+    has_games: bool,
+}
+
+impl State {
+    fn is_games_workspace_shown(&self) -> bool {
+        gamerules::WORKSPACE.strip_prefix("special:") == Some(self.special.as_str())
+    }
 }
 
 struct Look {
@@ -68,6 +78,36 @@ impl Look {
             (across, along)
         } else {
             (along, across)
+        }
+    }
+
+    fn count_cells(&self, state: &State) -> i32 {
+        self.shown + state.has_games as i32
+    }
+
+    fn compute_area_size(&self, state: &State) -> (i32, i32) {
+        let length = BUTTON as i32 * self.count_cells(state);
+        if self.vertical {
+            (BUTTON as i32, length)
+        } else {
+            (length, BUTTON as i32)
+        }
+    }
+
+    fn place_games_cell(&self, center: f64, size: f64) -> (f64, f64, f64, f64) {
+        self.place(
+            self.shown as f64 * BUTTON + (BUTTON - size) / 2.0,
+            center - size / 2.0,
+            size,
+            size,
+        )
+    }
+
+    fn fit_special_length(&self, state: &State, length: f64) -> f64 {
+        if state.has_games {
+            length.min(BUTTON * self.shown as f64)
+        } else {
+            length
         }
     }
 }
@@ -98,10 +138,7 @@ pub fn build(
 
     let area = Paint::new(|_, _, _| {});
     area.add_css_class("halo");
-    if is_vertical {
-        area.set_size_request(BUTTON as i32, (BUTTON * shown as f64) as i32);
-    } else {
-        area.set_size_request((BUTTON * shown as f64) as i32, BUTTON as i32);
+    if !is_vertical {
         area.set_valign(gtk4::Align::Center);
     }
     area.connect_scale_factor_notify(|area| area.queue_draw());
@@ -109,9 +146,12 @@ pub fn build(
 
     let state = Rc::new(RefCell::new(State {
         active: 1,
+        has_games: config.should_show_games_cell && !services.games.is_empty(),
         ..State::default()
     }));
     refresh(&state, &services.hypr.snapshot(), monitor);
+    let (width, height) = look.compute_area_size(&state.borrow());
+    area.set_size_request(width, height);
 
     let motion = Rc::new(Motion::new(&area, &look, &state.borrow()));
     motion.settle(&state.borrow(), &look);
@@ -189,12 +229,14 @@ pub fn build(
     pointer_controller.connect_motion({
         let motion = motion.clone();
         let state = state.clone();
+        let look = look.clone();
         move |controller, x, y| {
             motion.is_hovered.set(true);
+            let cell_count = look.count_cells(&state.borrow());
             motion.touch(
                 (along(x, y) / BUTTON)
                     .floor()
-                    .clamp(0.0, (shown - 1) as f64),
+                    .clamp(0.0, (cell_count - 1) as f64),
             );
             motion.aim_special(&state.borrow());
             if let Some(area) = controller.widget() {
@@ -241,6 +283,23 @@ pub fn build(
             area.queue_draw();
         }
     }));
+
+    if config.should_show_games_cell {
+        scope.keep(services.games.subscribe({
+            let state = state.clone();
+            let area = area.clone();
+            let motion = motion.clone();
+            let look = look.clone();
+            let games = services.games.clone();
+            move || {
+                state.borrow_mut().has_games = !games.is_empty();
+                motion.aim(&state.borrow(), &look);
+                let (width, height) = look.compute_area_size(&state.borrow());
+                area.set_size_request(width, height);
+                area.queue_draw();
+            }
+        }));
+    }
 
     if config.super_show {
         let hold_timer: Rc<RefCell<Option<gtk4::glib::SourceId>>> = Rc::new(RefCell::new(None));
@@ -294,6 +353,7 @@ struct Motion {
     icon_scale: Vec<Rc<anim::Motion>>,
     special: Rc<anim::Motion>,
     special_length: Rc<anim::Motion>,
+    games_fill: Rc<anim::Motion>,
 }
 
 impl Motion {
@@ -321,6 +381,7 @@ impl Motion {
             icon_scale: cells(1.0, 350.0, anim::EXPRESSIVE_FAST),
             special: anim::Motion::new(area, 0.0, 350.0, anim::EXPRESSIVE_FAST),
             special_length: anim::Motion::new(area, 0.0, 400.0, anim::EMPHASIZED_DECEL),
+            games_fill: anim::Motion::new(area, 0.0, 200.0, anim::EXPRESSIVE_EFFECTS),
         }
     }
 
@@ -382,6 +443,8 @@ impl Motion {
         }
         self.special
             .jump(if state.special.is_empty() { 0.0 } else { 1.0 });
+        self.games_fill
+            .jump(state.is_games_workspace_shown() as i32 as f64);
     }
 
     fn aim_special(&self, state: &State) {
@@ -393,7 +456,7 @@ impl Motion {
         let index = (state.active - 1).rem_euclid(look.shown) as f64;
         self.lead.to(index);
         self.trail.to(index);
-        if !self.is_hovered.get() {
+        if !self.is_hovered.get() || self.touch_lead.target() >= look.count_cells(state) as f64 {
             self.touch(index);
         }
         for index in 0..look.shown {
@@ -409,6 +472,8 @@ impl Motion {
             self.icon_scale[slot].to(scale);
         }
         self.aim_special(state);
+        self.games_fill
+            .to(state.is_games_workspace_shown() as i32 as f64);
     }
 }
 
@@ -499,6 +564,9 @@ fn draw(
     };
     let blur = motion.special.get();
 
+    if state.has_games {
+        draw_games_background(cr, center, look, motion, theme);
+    }
     if blur <= 0.002 {
         regular(cr, area, center, look, state, motion, theme);
     } else if let Some((smeared, padding)) = smear(
@@ -512,14 +580,65 @@ fn draw(
         cr.translate(-center_x, -center_y);
         let _ = cr.set_source_surface(&smeared, -padding, -padding);
         let _ = cr.paint();
-        cr.set_operator(cairo::Operator::Atop);
-        cr.set_source_rgba(0.0, 0.0, 0.0, 0.1 * blur);
-        let _ = cr.paint();
-        cr.set_operator(cairo::Operator::Over);
         let _ = cr.restore();
     }
 
     special_pill(cr, width, height, look, state, motion, theme, blur);
+    if state.has_games {
+        draw_games_icon(cr, center, look, motion, theme);
+    }
+}
+
+fn draw_games_background(
+    cr: &cairo::Context,
+    center: f64,
+    look: &Look,
+    motion: &Motion,
+    theme: &crate::ui::theme::Theme,
+) {
+    set_source(
+        cr,
+        transparentize(theme.m3.secondary_container, 1.0 - BAND_OPACITY as f32),
+    );
+    trace_capsule(cr, look.place_games_cell(center, BUTTON));
+    let _ = cr.fill();
+    set_source(
+        cr,
+        transparentize(
+            theme.colors.col_primary,
+            1.0 - motion.games_fill.get() as f32,
+        ),
+    );
+    trace_capsule(cr, look.place_games_cell(center, ACTIVE_SIZE));
+    let _ = cr.fill();
+}
+
+fn draw_games_icon(
+    cr: &cairo::Context,
+    center: f64,
+    look: &Look,
+    motion: &Motion,
+    theme: &crate::ui::theme::Theme,
+) {
+    let fill = motion.games_fill.get();
+    set_source(
+        cr,
+        mix(
+            theme.colors.col_on_primary,
+            theme.colors.col_on_secondary_container,
+            fill as f32,
+        ),
+    );
+    let layout = pangocairo::functions::create_layout(cr);
+    layout.set_font_description(Some(&text::symbol_font(ICON_SIZE as f64, fill, 400.0)));
+    layout.set_text(GAMES_ICON);
+    let (text_width, text_height) = layout.pixel_size();
+    let (x, y, width, height) = look.place_games_cell(center, BUTTON);
+    cr.move_to(
+        x + center_offset(width, text_width as f64),
+        y + center_offset(height, text_height as f64),
+    );
+    pangocairo::functions::show_layout(cr, &layout);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -534,6 +653,12 @@ fn smear(
     theme: &crate::ui::theme::Theme,
     blur: f64,
 ) -> Option<(cairo::ImageSurface, f64)> {
+    let games_length = BUTTON as i32 * state.has_games as i32;
+    let (width, height) = if look.vertical {
+        (width, height + games_length)
+    } else {
+        (width + games_length, height)
+    };
     let radius = (blur * BLUR_MAX / 5.0).round() as i32;
     let padding = radius * 3;
     let mut surface = cairo::ImageSurface::create(
@@ -548,6 +673,10 @@ fn smear(
         regular(&context, area, center, look, state, motion, theme);
     }
     box_blur(&mut surface, radius);
+    let context = cairo::Context::new(&surface).ok()?;
+    context.set_operator(cairo::Operator::Atop);
+    context.set_source_rgba(0.0, 0.0, 0.0, 0.1 * blur);
+    let _ = context.paint();
     Some((surface, padding as f64))
 }
 
@@ -580,7 +709,7 @@ fn regular(
         let _ = cr.fill();
     }
     let _ = cr.pop_group_to_source();
-    let _ = cr.paint_with_alpha(0.6);
+    let _ = cr.paint_with_alpha(BAND_OPACITY);
 
     let lead = motion.lead.get();
     let trail = motion.trail.get();
@@ -803,6 +932,10 @@ fn special_pill(
     } else {
         format_special_label(&state.special)
     });
+    if state.has_games && !look.vertical {
+        layout.set_width((width - ACTIVE_SIZE as i32) * pango::SCALE);
+        layout.set_ellipsize(pango::EllipsizeMode::End);
+    }
     let (text_width, text_height) = layout.pixel_size();
 
     motion.special_length.to(if look.vertical {
@@ -810,7 +943,7 @@ fn special_pill(
     } else {
         text_width as f64 + ACTIVE_SIZE
     });
-    let length = motion.special_length.get().max(ACTIVE_SIZE);
+    let length = look.fit_special_length(state, motion.special_length.get().max(ACTIVE_SIZE));
     let scale = 0.8 + 0.2 * blur;
     let (center_x, center_y) = (width as f64 / 2.0, height as f64 / 2.0);
     let (center_along, center_across) = look.point(center_x, center_y);
@@ -953,6 +1086,75 @@ mod tests {
         let mut target = vec![0u8; 5 * 4];
         pass(&source, &mut target, 5, 1, 5 * 4, 1, true);
         assert_eq!(&target[..8], &[85, 85, 85, 85, 85, 85, 85, 85]);
+    }
+
+    fn build_look(shown: i32, is_vertical: bool) -> Look {
+        Look {
+            shown,
+            show_app_icons: false,
+            always_show_numbers: false,
+            monochrome_icons: false,
+            number_map: Vec::new(),
+            font: text::Family::Main,
+            vertical: is_vertical,
+        }
+    }
+
+    #[test]
+    fn the_games_cell_follows_the_last_workspace_in_a_row_grown_by_one_cell() {
+        let games_state = State {
+            has_games: true,
+            ..State::default()
+        };
+        for (is_vertical, size, games_size, games_cell) in [
+            (false, (260, 26), (286, 26), (262.0, 2.0, 22.0, 22.0)),
+            (true, (26, 260), (26, 286), (2.0, 262.0, 22.0, 22.0)),
+        ] {
+            let look = build_look(10, is_vertical);
+            assert_eq!(look.compute_area_size(&State::default()), size);
+            assert_eq!(look.compute_area_size(&games_state), games_size);
+            assert_eq!(look.place_games_cell(13.0, ACTIVE_SIZE), games_cell);
+        }
+    }
+
+    #[test]
+    fn the_special_pill_stays_on_the_workspace_cells_while_the_games_cell_is_shown() {
+        let look = build_look(3, false);
+        let games_state = State {
+            has_games: true,
+            ..State::default()
+        };
+        assert_eq!(look.fit_special_length(&games_state, 200.0), 78.0);
+        assert_eq!(look.fit_special_length(&games_state, 60.0), 60.0);
+        assert_eq!(look.fit_special_length(&State::default(), 200.0), 200.0);
+    }
+
+    #[test]
+    fn the_games_cell_is_filled_only_on_the_monitor_that_shows_the_games_workspace() {
+        let build_monitor = |name: &str, special_name: &str| {
+            serde_json::json!({
+                "name": name,
+                "activeWorkspace": {"id": 1, "name": "1"},
+                "specialWorkspace": {"address": "", "type": "", "name": special_name},
+            })
+        };
+        let snapshot = Snapshot {
+            monitors: Some(vec![
+                build_monitor("DP-1", "special:proscenio-games"),
+                build_monitor("DP-2", "special:magic"),
+                build_monitor("DP-3", ""),
+            ]),
+            ..Snapshot::default()
+        };
+        for (monitor, is_shown) in [("DP-1", true), ("DP-2", false), ("DP-3", false)] {
+            let state = Rc::new(RefCell::new(State::default()));
+            refresh(&state, &snapshot, monitor);
+            assert_eq!(
+                state.borrow().is_games_workspace_shown(),
+                is_shown,
+                "{monitor}"
+            );
+        }
     }
 
     #[test]

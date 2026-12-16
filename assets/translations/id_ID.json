@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Konten game dan tearing",
   "Treat as a game": "Perlakukan sebagai game",
   "Do not treat as a game": "Jangan perlakukan sebagai game",
-  "%1 (not connected)": "%1 (tidak tersambung)"
+  "%1 (not connected)": "%1 (tidak tersambung)",
+  "Show games in the bar": "Tampilkan game di bilah"
 }

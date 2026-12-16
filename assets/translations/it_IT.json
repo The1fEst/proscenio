@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Contenuto di gioco e tearing",
   "Treat as a game": "Tratta come gioco",
   "Do not treat as a game": "Non trattare come gioco",
-  "%1 (not connected)": "%1 (non connesso)"
+  "%1 (not connected)": "%1 (non connesso)",
+  "Show games in the bar": "Mostra i giochi nella barra"
 }

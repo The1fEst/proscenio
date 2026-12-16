@@ -1781,5 +1781,6 @@
   "Game content and tearing": "Nội dung trò chơi và tearing",
   "Treat as a game": "Coi là trò chơi",
   "Do not treat as a game": "Không coi là trò chơi",
-  "%1 (not connected)": "%1 (chưa kết nối)"
+  "%1 (not connected)": "%1 (chưa kết nối)",
+  "Show games in the bar": "Hiện trò chơi trên thanh"
 }

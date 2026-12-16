@@ -164,6 +164,7 @@ pub struct Config {
     pub workspaces_monochrome_icons: bool,
     pub workspaces_use_nerd_font: bool,
     pub workspaces_number_map: Vec<String>,
+    pub should_show_games_cell: bool,
     pub hover_region_width: i32,
     pub auto_hide: bool,
     pub auto_hide_push_windows: bool,

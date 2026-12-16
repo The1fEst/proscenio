@@ -172,6 +172,7 @@ Everything starts off.
 | Open in the background | Opens the games workspace without showing it; usable while games have their own workspace. |
 | Display | **Automatic**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
 | Game content and tearing | Marks game windows as game content (`content = "game"`) and lets them draw without waiting for the screen (`immediate = true`). |
+| Show games in the bar | Ends the bar's workspace row with a [gamepad cell](workspaces.md#the-games-cell) while a game window is open. Stored as `bar.workspaces.showGames` in `config.toml`, apart from the window rules. |
 
 **Display** binds the workspace to that display, as long as the workspace is created while the
 display is connected. A display that is stored but not connected is listed as its name followed by
@@ -183,5 +184,5 @@ on. A games workspace that already exists stays on its display until it is creat
 subpage does: a field with a box under it that lists the classes of the windows open now, and **Add**.
 A class matches only itself, and a class in both lists is not treated as a game. Switching
 **Recognize games** off keeps both lists and every other row's setting; the file keeps all its
-lines, each with `enabled = false`, and switching it on again restores them. Every change reloads
-Hyprland.
+lines, each with `enabled = false`, and switching it on again restores them. Every change to
+the window rules reloads Hyprland.

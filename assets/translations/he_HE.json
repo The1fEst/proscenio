@@ -1781,5 +1781,6 @@
   "Game content and tearing": "תוכן משחק ו-tearing",
   "Treat as a game": "להתייחס כאל משחק",
   "Do not treat as a game": "לא להתייחס כאל משחק",
-  "%1 (not connected)": "%1 (לא מחובר)"
+  "%1 (not connected)": "%1 (לא מחובר)",
+  "Show games in the bar": "הצגת משחקים בסרגל"
 }

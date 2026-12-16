@@ -22,6 +22,7 @@ use crate::services::hardware::xkb::Xkb;
 use crate::services::hyprland::cursorhider::CursorHider;
 use crate::services::hyprland::floatfit;
 use crate::services::hyprland::fullscreen::Fullscreen;
+use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
 use crate::services::hyprland::hyprstate::HyprState;
 use crate::services::hyprland::screencolor::ScreenColor;
@@ -58,6 +59,7 @@ pub struct Services {
     pub events: Events,
     pub hypr: HyprState,
     pub fullscreen: Fullscreen,
+    pub games: Games,
     pub urgent_windows: UrgentWindows,
     pub cursor_hider: CursorHider,
     pub session_bus: Option<gio::DBusConnection>,
@@ -119,6 +121,7 @@ impl Services {
             resources: std::rc::Rc::new(Resources::default()),
             xkb: Xkb::new(&events),
             fullscreen: Fullscreen::new(&hypr),
+            games: Games::new(&hypr),
             urgent_windows: UrgentWindows::new(&events),
             cursor_hider: CursorHider::new(&events, &hypr),
             hypr,
