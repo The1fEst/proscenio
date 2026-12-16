@@ -6,6 +6,7 @@ use std::rc::{Rc, Weak};
 use crate::core::i18n::{tr, trf};
 use crate::core::tools;
 use crate::panels::settings::content::{Context, Page, Style};
+use crate::platform::dbus::notify::{self, Notification, Urgency};
 use crate::platform::security::pam;
 use crate::services::session::accounts::{self, User};
 use crate::ui::image;
@@ -37,6 +38,7 @@ struct Form {
     cancel_button: gtk4::Widget,
     confirm_button: gtk4::Widget,
     confirm_label: gtk4::Label,
+    warning_label: gtk4::Label,
     is_changing: Cell<bool>,
     complaint: RefCell<String>,
 }
@@ -142,6 +144,11 @@ pub fn build(context: &Context) -> Rc<Page> {
         }
     });
     account_section.append(&opener);
+    let warning_label = text::styled("");
+    text::set_color(&warning_label, "m3error");
+    warning_label.set_wrap(true);
+    warning_label.set_xalign(0.0);
+    account_section.append(&warning_label);
     let root = gtk4::Box::new(gtk4::Orientation::Vertical, FORM_SPACING);
     let current_field = page.secret_field(&root, &tr("Current password"));
     let new_field = page.secret_field(&root, &tr("New password"));
@@ -187,6 +194,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         cancel_button: cancel_button.upcast(),
         confirm_button: confirm_button.upcast(),
         confirm_label,
+        warning_label,
         is_changing: Cell::new(false),
         complaint: RefCell::new(String::new()),
     });
@@ -332,6 +340,7 @@ impl Form {
     fn show(&self, is_open: bool) {
         self.root.set_visible(is_open);
         self.opener.set_visible(!is_open);
+        self.warning_label.set_visible(false);
         if !is_open {
             for field in [&self.current_field, &self.new_field, &self.repeat_field] {
                 field.set_text("");
@@ -390,11 +399,24 @@ impl Form {
         let (current_password, new_password) = (self.current_field.text(), self.new_field.text());
         accounts::change_password(&current_password, &new_password, move |outcome| {
             let Some(form) = form.upgrade() else {
+                if let Ok(Some(warning)) = outcome {
+                    notify::send(&Notification {
+                        app: "Shell",
+                        summary: &tr("Password"),
+                        body: &warning,
+                        urgency: Urgency::Critical,
+                        ..Default::default()
+                    });
+                }
                 return;
             };
             form.is_changing.set(false);
             match outcome {
-                Ok(()) => form.show(false),
+                Ok(warning) => {
+                    form.show(false);
+                    form.warning_label.set_visible(warning.is_some());
+                    form.warning_label.set_text(&warning.unwrap_or_default());
+                }
                 Err(complaint) => {
                     form.complaint.replace(complaint);
                     form.update();

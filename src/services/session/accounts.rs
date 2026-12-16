@@ -17,6 +17,7 @@ const ADMINISTRATOR: i32 = 1;
 const ASK_AT_LOGIN: i32 = 1;
 const USER_NAME_LENGTH: usize = 32;
 const FACE_SIZE: i32 = 256;
+const ENCRYPTED_HOME_WARNING_PREFIX: &str = "The encrypted home may still";
 const PASSWORD_FAILURE_MESSAGE: &str = "Could not change the password";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -79,7 +80,7 @@ pub fn set(user: &User, property: &str, value: &str, on_done: impl FnOnce(User) 
 pub fn change_password(
     current: &str,
     next: &str,
-    on_done: impl FnOnce(Result<(), String>) + 'static,
+    on_done: impl FnOnce(Result<Option<String>, String>) + 'static,
 ) {
     let mut answers = [current, "\n", next, "\n", next, "\n"]
         .concat()
@@ -121,9 +122,13 @@ async fn answer(process: &gio::Subprocess, mut answers: Vec<u8>) -> String {
         .unwrap_or_default()
 }
 
-fn password_outcome(output: &str) -> Result<(), String> {
+fn password_outcome(output: &str) -> Result<Option<String>, String> {
     if output.contains("updated successfully") {
-        return Ok(());
+        let warning = output.lines().find_map(|line| {
+            let start = line.find(ENCRYPTED_HOME_WARNING_PREFIX)?;
+            line.get(start..).map(str::to_owned)
+        });
+        return Ok(warning);
     }
     let complaint = output
         .split("passwd:")
@@ -396,7 +401,11 @@ mod tests {
         let cases = [
             (
                 "Changing password for fest.\nCurrent password: New password: Retype new password: passwd: password updated successfully\n",
-                Ok(()),
+                Ok(None),
+            ),
+            (
+                "Current password: New password: Retype new password: The encrypted home may still have the previous password: the password could not be enrolled. The next login may ask for it.\nChanging password for fest.\npasswd: password updated successfully\n",
+                Ok(Some("The encrypted home may still have the previous password: the password could not be enrolled. The next login may ask for it.".to_owned())),
             ),
             (
                 "Current password: passwd: Authentication token manipulation error\npasswd: password unchanged\n",
@@ -411,6 +420,12 @@ mod tests {
         for (output, expected) in cases {
             assert_eq!(password_outcome(output), expected, "{output:?}");
         }
+    }
+
+    #[test]
+    fn the_pam_module_starts_its_warning_the_way_the_page_expects() {
+        let module = include_str!("../../../encrypted-home/src/pam.rs");
+        assert!(module.contains(&format!("\"{ENCRYPTED_HOME_WARNING_PREFIX}")));
     }
 
     #[test]

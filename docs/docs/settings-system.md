@@ -252,7 +252,10 @@ notice says the name, email and picture can be neither read nor changed.
 - **Change password…** opens a form for the current password, the new one and its repeat. **Change
   password** is live once all three are filled and the two new ones match. It feeds the three answers
   to `passwd` under the C locale; success closes and clears the form, and a failure shows "The
-  current password is not correct" or `passwd`'s own complaint.
+  current password is not correct" or `passwd`'s own complaint. When the login password was changed
+  but an [encrypted home](encrypted-home.md) may still have the previous one, the form closes and the
+  warning shows under the button until the form is opened again or the page is left. When the page
+  was left before `passwd` finished, the warning comes as a notification.
 
 While AccountsService runs, two more sections follow.
 
