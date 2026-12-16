@@ -434,7 +434,7 @@ fn write_files(
         palette: export.palette,
         monitors,
         keyboard,
-        wallpapers,
+        wallpapers: Some(wallpapers),
     };
     let text = appearance.to_json();
     if writer.read(appearance::FILE).as_deref() != Some(text.as_bytes()) {
@@ -498,8 +498,9 @@ mod tests {
         let reader = ExportReader::open(&root, USER_NAME, uid).unwrap();
         let appearance =
             Appearance::parse(&reader.read(appearance::FILE, u64::MAX - 1).unwrap()).unwrap();
-        assert_eq!(appearance.wallpapers.len(), 2);
-        assert_eq!(appearance.wallpapers[0].file, file);
+        let wallpapers = appearance.wallpapers.unwrap();
+        assert_eq!(wallpapers.len(), 2);
+        assert_eq!(wallpapers[0].file, file);
         assert_eq!(
             reader.read(&file, 64).unwrap(),
             b"P6\n1 3\n255\n\x01\x02\x03\x04\x05\x06\x07\x08\x09"

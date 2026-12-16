@@ -47,13 +47,17 @@ const ICONS: [(&str, &[u8]); 13] = [
 
 const MICROPHONE: &[u8] = asset!("icons/micgate.png");
 const DEFAULT_WALLPAPER: &[u8] = asset!("images/default_wallpaper.jpg");
+pub const DEFAULT_WALLPAPER_SIZE: (i32, i32) = (3840, 2560);
+pub const DEFAULT_WALLPAPER_SOURCE_COLOR: u32 = 0x131523;
 
 pub fn default_wallpaper() -> Option<std::path::PathBuf> {
     let directory = gtk4::glib::user_data_dir().join("proscenio");
     let path = directory.join("default_wallpaper.jpg");
     if !path.exists() {
         std::fs::create_dir_all(&directory).ok()?;
-        std::fs::write(&path, DEFAULT_WALLPAPER).ok()?;
+        let staging_path = path.with_extension(format!("{}.part", std::process::id()));
+        std::fs::write(&staging_path, DEFAULT_WALLPAPER).ok()?;
+        std::fs::rename(staging_path, &path).ok()?;
     }
     Some(path)
 }

@@ -5,14 +5,17 @@ use serde_json::Value;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::core::{config, i18n};
+use crate::core::{assets, config, gsettings, i18n};
 use crate::panels::background::Backdrop;
 use crate::panels::regionselector::ppm;
 use crate::platform::greeter::appearance::{self, Appearance, Keyboard, set_setting};
 use crate::platform::greeter::passwd::Account;
 use crate::platform::greeter::storage::{self, ExportReader};
 use crate::platform::hyprland::hypr;
+use crate::theming::switchwall;
+use crate::theming::templates::{self, RenderContext};
 use crate::ui::theme;
+use material_colors::color::Rgb;
 
 const DIRECTORY: &str = "proscenio-greeter";
 const HYPRLAND_FILE: &str = "hyprland.lua";
@@ -28,7 +31,11 @@ fn find_runtime_directory() -> io::Result<PathBuf> {
 
 pub(super) fn isolate_settings() -> io::Result<()> {
     let root = find_runtime_directory()?;
-    for (variable, name) in [("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "state")] {
+    for (variable, name) in [
+        ("XDG_CONFIG_HOME", "config"),
+        ("XDG_DATA_HOME", "data"),
+        ("XDG_STATE_HOME", "state"),
+    ] {
         let path = root.join(name);
         std::fs::create_dir_all(&path)?;
         unsafe { std::env::set_var(variable, path) };
@@ -77,7 +84,11 @@ impl UserAppearance {
         set_setting(&mut settings, "/lock/showLockedText", Value::Bool(false));
         config::replace_root(&settings);
         i18n::reload();
-        let palette_text = serde_json::to_string(&self.appearance.palette)?;
+        let palette_text = if self.appearance.palette.is_empty() {
+            render_default_palette(gsettings::prefers_dark())
+        } else {
+            serde_json::to_string(&self.appearance.palette)?
+        };
         std::fs::write(theme::palette_path(), palette_text)?;
 
         let mut hyprland_lua = self.appearance.to_hyprland_lua();
@@ -94,62 +105,78 @@ impl UserAppearance {
         Ok(())
     }
 
-    pub(super) fn create_backdrop(&self, connector: &str, screen: (f64, f64)) -> Backdrop {
-        let image = self
-            .appearance
-            .find_wallpaper(connector)
-            .and_then(|wallpaper| Some((wallpaper, self.load_texture(&wallpaper.file)?)));
-        let mut backdrop = Backdrop {
-            texture: None,
-            blur_texture: None,
-            path: String::new(),
-            size: (0.0, 0.0),
-            origin: (0.0, 0.0),
-            is_safety_enforced: false,
-            is_pending: false,
-            clock_random_position: None,
+    pub(super) fn create_backdrop(&self, connector: &str, screen: (f64, f64)) -> Option<Backdrop> {
+        let wallpapers = self.appearance.wallpapers.as_ref()?;
+        let Some(wallpaper) = appearance::find_wallpaper(wallpapers, connector) else {
+            return Some(create_centered_backdrop(screen, screen));
         };
-        let Some((wallpaper, texture)) = image else {
-            return backdrop;
-        };
+        let texture = load_texture(self.reader.as_ref()?, &wallpaper.file)?;
         let (screen_width, screen_height) = screen;
         let scale =
             (screen_width / wallpaper.width).max(screen_height / wallpaper.height) * wallpaper.zoom;
         let (width, height) = (wallpaper.width * scale, wallpaper.height * scale);
-        backdrop.size = (width, height);
-        backdrop.origin = (
+        let mut backdrop = create_centered_backdrop((width, height), screen);
+        set_texture(&mut backdrop, texture, wallpaper.is_blurred);
+        Some(backdrop)
+    }
+}
+
+fn render_default_palette(is_dark: bool) -> String {
+    templates::render_palette(&RenderContext::new(
+        Rgb::from_u32(assets::DEFAULT_WALLPAPER_SOURCE_COLOR),
+        switchwall::DEFAULT_SCHEME,
+        is_dark,
+        "",
+    ))
+}
+
+pub(super) fn create_centered_backdrop(
+    (width, height): (f64, f64),
+    (screen_width, screen_height): (f64, f64),
+) -> Backdrop {
+    Backdrop {
+        texture: None,
+        blur_texture: None,
+        path: String::new(),
+        size: (width, height),
+        origin: (
             ((screen_width - width) / 2.0).round(),
             ((screen_height - height) / 2.0).round(),
-        );
-        if wallpaper.is_blurred {
-            backdrop.blur_texture = Some(texture);
-        } else {
-            backdrop.texture = Some(texture);
-        }
-        backdrop
+        ),
+        is_safety_enforced: false,
+        is_pending: false,
+        clock_random_position: None,
     }
+}
 
-    fn load_texture(&self, file: &str) -> Option<gdk::Texture> {
-        let bytes = self
-            .reader
-            .as_ref()?
-            .read(file, storage::IMAGE_LIMIT_BYTES as u64)
-            .inspect_err(|error| eprintln!("greeter: no wallpaper: {error}"))
-            .ok()?;
-        let frame = ppm::parse(bytes)?;
-        let sides = 1..=IMAGE_SIDE_LIMIT;
-        if !sides.contains(&frame.width) || !sides.contains(&frame.height) {
-            return None;
-        }
-        let texture = gdk::MemoryTexture::new(
-            frame.width as i32,
-            frame.height as i32,
-            gdk::MemoryFormat::R8g8b8,
-            &glib::Bytes::from_owned(frame.pixels),
-            frame.width * RGB_BYTES,
-        );
-        Some(texture.upcast())
+pub(super) fn set_texture(backdrop: &mut Backdrop, texture: gdk::Texture, is_blurred: bool) {
+    if is_blurred {
+        backdrop.blur_texture = Some(texture);
+    } else {
+        backdrop.texture = Some(texture);
     }
+}
+
+fn load_texture(reader: &ExportReader, file: &str) -> Option<gdk::Texture> {
+    let bytes = reader
+        .read(file, storage::IMAGE_LIMIT_BYTES as u64)
+        .inspect_err(|error| eprintln!("greeter: no wallpaper: {error}"))
+        .ok()?;
+    let sides = 1..=IMAGE_SIDE_LIMIT;
+    let Some(frame) = ppm::parse(bytes)
+        .filter(|frame| sides.contains(&frame.width) && sides.contains(&frame.height))
+    else {
+        eprintln!("greeter: no wallpaper: {file} is broken");
+        return None;
+    };
+    let texture = gdk::MemoryTexture::new(
+        frame.width as i32,
+        frame.height as i32,
+        gdk::MemoryFormat::R8g8b8,
+        &glib::Bytes::from_owned(frame.pixels),
+        frame.width * RGB_BYTES,
+    );
+    Some(texture.upcast())
 }
 
 #[cfg(test)]
@@ -158,10 +185,27 @@ mod tests {
     use crate::platform::greeter::appearance::Wallpaper;
     use crate::platform::greeter::passwd::parse_accounts;
     use crate::platform::greeter::storage::ExportWriter;
+    use crate::theming::colors;
+    use std::collections::BTreeMap;
     use std::os::unix::fs::MetadataExt;
 
     #[test]
-    fn an_exported_wallpaper_covers_the_screen_and_a_broken_one_leaves_it_empty() {
+    fn the_default_palette_has_every_color_of_the_shell_in_the_wanted_mode() {
+        for is_dark in [true, false] {
+            let palette: BTreeMap<String, String> =
+                serde_json::from_str(&render_default_palette(is_dark)).unwrap();
+            assert!(
+                palette
+                    .values()
+                    .all(|color| colors::parse_hex(color).is_some())
+            );
+            let background = colors::parse_hex(&palette["background"]).unwrap();
+            assert_eq!(background.green < 128, is_dark);
+        }
+    }
+
+    #[test]
+    fn only_a_missing_or_broken_export_gives_no_backdrop() {
         let root =
             std::env::temp_dir().join(format!("proscenio-greeter-runtime-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -169,9 +213,10 @@ mod tests {
         let account = parse_accounts(&format!("mia:x:{uid}:{uid}::/home/mia:/bin/sh"))
             .pop()
             .unwrap();
-        let missing_backdrop =
-            UserAppearance::read_from(&root, &account).create_backdrop("DP-1", (100.0, 100.0));
-        assert!(missing_backdrop.blur_texture.is_none());
+        let create_backdrop = |connector: &str| {
+            UserAppearance::read_from(&root, &account).create_backdrop(connector, (100.0, 100.0))
+        };
+        assert!(create_backdrop("DP-1").is_none());
 
         let wallpaper = |monitor: &str, digit: &str| Wallpaper {
             monitor: monitor.to_owned(),
@@ -181,29 +226,41 @@ mod tests {
             zoom: 1.5,
             is_blurred: true,
         };
+        let wallpapers = [wallpaper("DP-1", "a"), wallpaper("DP-2", "b")];
         let appearance = Appearance {
-            wallpapers: vec![wallpaper("DP-1", "a"), wallpaper("DP-2", "b")],
+            wallpapers: Some(wallpapers.to_vec()),
             ..Appearance::default()
         };
         let writer = ExportWriter::open(&root, "mia").unwrap();
+        writer.write(appearance::FILE, b"{").unwrap();
+        assert!(create_backdrop("DP-1").is_none());
         let appearance_text = appearance.to_json();
         let files: [(&str, &[u8]); 3] = [
             (appearance::FILE, appearance_text.as_bytes()),
-            (&appearance.wallpapers[0].file, b"P6\n2 1\n255\nabcdef"),
-            (&appearance.wallpapers[1].file, b"P6\n20000 9\n255\nabcdef"),
+            (&wallpapers[0].file, b"P6\n2 1\n255\nabcdef"),
+            (&wallpapers[1].file, b"P6\n20000 9\n255\nabcdef"),
         ];
         for (name, bytes) in files {
             writer.write(name, bytes).unwrap();
         }
-        let user_appearance = UserAppearance::read_from(&root, &account);
-        let backdrop = user_appearance.create_backdrop("DP-1", (100.0, 100.0));
+        let backdrop = create_backdrop("DP-1").unwrap();
         assert_eq!(backdrop.size, (300.0, 150.0));
         assert_eq!(backdrop.origin, (-100.0, -25.0));
         let texture = backdrop.blur_texture.unwrap();
         assert_eq!((texture.width(), texture.height()), (2, 1));
         assert!(backdrop.texture.is_none());
-        let broken_backdrop = user_appearance.create_backdrop("DP-2", (100.0, 100.0));
-        assert!(broken_backdrop.blur_texture.is_none());
+        assert!(create_backdrop("DP-2").is_none());
+
+        let plain_appearance = Appearance {
+            wallpapers: Some(Vec::new()),
+            ..Appearance::default()
+        };
+        let plain_text = plain_appearance.to_json();
+        writer
+            .write(appearance::FILE, plain_text.as_bytes())
+            .unwrap();
+        let plain_backdrop = create_backdrop("DP-1").unwrap();
+        assert!(plain_backdrop.texture.is_none() && plain_backdrop.blur_texture.is_none());
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

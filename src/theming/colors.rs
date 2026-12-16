@@ -757,6 +757,20 @@ fn with_newline(mut text: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::assets;
+
+    #[test]
+    fn the_stated_size_and_color_are_those_of_the_default_wallpaper() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/images/default_wallpaper.jpg");
+        let (_, width, height) = Pixbuf::file_info(&path).unwrap();
+        assert_eq!((width, height), assets::DEFAULT_WALLPAPER_SIZE);
+        let options = parse(&[]).unwrap();
+        assert_eq!(
+            image_source(&path, options.size).unwrap(),
+            Rgb::from_u32(assets::DEFAULT_WALLPAPER_SOURCE_COLOR)
+        );
+    }
 
     #[test]
     fn a_picture_s_transparent_pixels_do_not_pick_its_color() {

@@ -57,8 +57,8 @@ name is in `/var/lib/proscenio/greeter-state/last-user`.
 `/var/lib/proscenio/greeter-state/` is the home of the screen and its Hyprland. Only the `greeter` user
 can open it. It holds the account that logged in last, the Hyprland settings of the selected user and
 the caches of the programs, such as compiled shaders, with Hyprland's crash reports in
-`.cache/hyprland/`. The settings and colors in use are copied to `$XDG_RUNTIME_DIR/proscenio-greeter/`,
-which goes with the `greeter` user's runtime folder.
+`.cache/hyprland/`. The settings and colors in use and the built-in wallpaper are copied to
+`$XDG_RUNTIME_DIR/proscenio-greeter/`, which goes with the `greeter` user's runtime folder.
 
 ## Session
 
@@ -92,9 +92,24 @@ picture over 64 MiB, which is about 22 million pixels, are left out too.
 
 The screen trusts none of it. It reads regular files that belong to that user and follows no links,
 takes at most 256 KiB of `appearance.json` and 64 MiB of a wallpaper, and drops every value outside its
-expected range. Without a usable folder it shows the built-in colors on a plain background, with the
-keyboard from `/etc/vconsole.conf` and each monitor in its preferred mode. The fonts have to be
-installed for the whole system; a font in the user's home is replaced by a fallback.
+expected range. The fonts have to be installed for the whole system; a font in the user's home is
+replaced by a fallback.
+
+An account that has not logged in yet, or whose `appearance.json` cannot be used, gets the look of a
+first start: the built-in wallpaper, blurred and zoomed by the default settings, the colors that
+[Colors](colors.md) generates from it, the keyboard from `/etc/vconsole.conf` and each monitor in its
+preferred mode. The colors are dark when the system's default for `color-scheme` in
+`org.gnome.desktop.interface` is `prefer-dark`, and light otherwise. A file in
+`/usr/share/glib-2.0/schemas` ending in `.gschema.override` sets that default, and
+`glib-compile-schemas /usr/share/glib-2.0/schemas` applies it:
+
+```ini
+[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+```
+
+The built-in wallpaper also stands in when the list of wallpapers or the exported picture is missing or
+broken. The background stays plain only for an account whose list of wallpapers is empty.
 
 A monitor that the session turns off lights up here, so that a computer started without its other
 monitors still shows the screen.

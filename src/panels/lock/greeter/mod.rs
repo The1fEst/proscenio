@@ -1,3 +1,4 @@
+mod fallback;
 mod login;
 mod runtime;
 
@@ -15,7 +16,7 @@ use super::wallpaper::LockWallpaper;
 use super::{Context, Target};
 use crate::core::config::{self, Config};
 use crate::core::process;
-use crate::panels::background;
+use crate::panels::background::{self, Backdrop};
 use crate::platform::dbus::sleep;
 use crate::platform::greeter::greetd::{Connection, Request, SOCKET_VARIABLE, Secret};
 use crate::platform::greeter::lastuser;
@@ -27,6 +28,7 @@ use crate::services::hardware::xkb::Xkb;
 use crate::services::session;
 use crate::ui::theme::{SharedTheme, Theme};
 use crate::ui::widgets::display::text;
+use fallback::{DefaultWallpaper, TextureKey};
 use login::{Action, Conversation};
 use runtime::UserAppearance;
 
@@ -35,7 +37,13 @@ const APP_ID: &str = "dev.fEst.Proscenio.Greeter";
 const NAMESPACE: &str = "proscenio:greeter";
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 const REBUILD_DELAY: Duration = Duration::from_millis(100);
+const WALLPAPER_WAIT: Duration = Duration::from_millis(300);
 const RETIRE_DELAY: Duration = Duration::from_millis(200);
+
+fn read_monitor_size(monitor: &gdk::Monitor) -> (f64, f64) {
+    let area = monitor.geometry();
+    (area.width() as f64, area.height() as f64)
+}
 
 pub fn run() -> glib::ExitCode {
     if std::env::var_os(SOCKET_VARIABLE).is_none() {
@@ -99,10 +107,12 @@ struct LoginScreen {
     accounts: Vec<Account>,
     account_index: Cell<usize>,
     appearance: RefCell<UserAppearance>,
+    default_wallpaper: Rc<DefaultWallpaper>,
     surfaces: RefCell<Vec<Rc<Surface>>>,
     has_drawn: Cell<bool>,
     first_frame_timer: RefCell<Option<glib::SourceId>>,
     rebuild_timer: RefCell<Option<glib::SourceId>>,
+    rebuild_task: RefCell<Option<glib::JoinHandle<()>>>,
     connection: RefCell<Option<Connection>>,
     conversation: RefCell<Option<Conversation>>,
 }
@@ -143,10 +153,12 @@ impl LoginScreen {
             accounts,
             account_index: Cell::new(account_index),
             appearance: RefCell::new(appearance),
+            default_wallpaper: Rc::default(),
             surfaces: RefCell::new(Vec::new()),
             has_drawn: Cell::new(false),
             first_frame_timer: RefCell::new(None),
             rebuild_timer: RefCell::new(None),
+            rebuild_task: RefCell::new(None),
             connection: RefCell::new(Some(connection)),
             conversation: RefCell::new(None),
         });
@@ -225,6 +237,9 @@ impl LoginScreen {
         if let Some(timer) = self.rebuild_timer.take() {
             timer.remove();
         }
+        if let Some(task) = self.rebuild_task.take() {
+            task.abort();
+        }
         let screen = Rc::downgrade(self);
         let timer = glib::timeout_add_local_once(REBUILD_DELAY, move || {
             if let Some(screen) = screen.upgrade() {
@@ -242,19 +257,70 @@ impl LoginScreen {
     }
 
     fn rebuild(self: &Rc<Self>) {
-        let monitors: Vec<gdk::Monitor> = gdk::Display::default()
-            .map(|display| {
-                display
-                    .monitors()
-                    .iter::<gdk::Monitor>()
-                    .flatten()
-                    .filter(|monitor| monitor.is_valid() && monitor.geometry().width() > 0)
-                    .collect()
+        let monitors = self.read_monitor_backdrops();
+        let default_keys: Vec<TextureKey> = monitors
+            .iter()
+            .filter(|(_, backdrop)| backdrop.is_none())
+            .map(|(monitor, _)| self.default_wallpaper.load(read_monitor_size(monitor)))
+            .collect();
+        let screen = self.clone();
+        let task = glib::spawn_future_local(async move {
+            let loads = screen.default_wallpaper.wait_for_loads(&default_keys);
+            let is_loaded = glib::future_with_timeout(WALLPAPER_WAIT, loads)
+                .await
+                .is_ok();
+            screen.replace_surfaces(&monitors);
+            if !is_loaded {
+                screen.default_wallpaper.wait_for_loads(&default_keys).await;
+                screen.show_default_wallpaper(&monitors);
+            }
+        });
+        if let Some(previous_task) = self.rebuild_task.replace(Some(task)) {
+            previous_task.abort();
+        }
+    }
+
+    fn read_monitor_backdrops(&self) -> Vec<(gdk::Monitor, Option<Backdrop>)> {
+        let Some(display) = gdk::Display::default() else {
+            return Vec::new();
+        };
+        display
+            .monitors()
+            .iter::<gdk::Monitor>()
+            .flatten()
+            .filter(|monitor| monitor.is_valid() && monitor.geometry().width() > 0)
+            .map(|monitor| {
+                let backdrop = self
+                    .appearance
+                    .borrow()
+                    .create_backdrop(&crate::connector(&monitor), read_monitor_size(&monitor));
+                (monitor, backdrop)
             })
-            .unwrap_or_default();
+            .collect()
+    }
+
+    fn show_default_wallpaper(&self, monitors: &[(gdk::Monitor, Option<Backdrop>)]) {
+        for (monitor, backdrop) in monitors {
+            if backdrop.is_none() && monitor.is_valid() {
+                let backdrop = self
+                    .default_wallpaper
+                    .create_backdrop(read_monitor_size(monitor));
+                background::set_static_backdrop(&crate::connector(monitor), backdrop);
+            }
+        }
+    }
+
+    fn replace_surfaces(self: &Rc<Self>, monitors: &[(gdk::Monitor, Option<Backdrop>)]) {
         let surfaces: Vec<Rc<Surface>> = monitors
             .iter()
-            .map(|monitor| self.create_surface(monitor))
+            .filter(|(monitor, _)| monitor.is_valid())
+            .map(|(monitor, backdrop)| {
+                let backdrop = backdrop.clone().unwrap_or_else(|| {
+                    self.default_wallpaper
+                        .create_backdrop(read_monitor_size(monitor))
+                });
+                self.create_surface(monitor, backdrop)
+            })
             .collect();
         if let Some(timer) = self.first_frame_timer.take() {
             timer.remove();
@@ -285,14 +351,8 @@ impl LoginScreen {
         self.first_frame_timer.replace(Some(timer));
     }
 
-    fn create_surface(self: &Rc<Self>, monitor: &gdk::Monitor) -> Rc<Surface> {
-        let area = monitor.geometry();
-        let connector = crate::connector(monitor);
-        let backdrop = self
-            .appearance
-            .borrow()
-            .create_backdrop(&connector, (area.width() as f64, area.height() as f64));
-        background::set_static_backdrop(&connector, backdrop);
+    fn create_surface(self: &Rc<Self>, monitor: &gdk::Monitor, backdrop: Backdrop) -> Rc<Surface> {
+        background::set_static_backdrop(&crate::connector(monitor), backdrop);
         let sources = SurfaceSources {
             theme: &self.theme,
             context: &self.context,

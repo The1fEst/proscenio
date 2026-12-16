@@ -109,6 +109,10 @@ fn list_outputs() -> [(&'static str, PathBuf); 9] {
     ]
 }
 
+pub fn render_palette(context: &RenderContext) -> String {
+    context.render(assets::PALETTE_TEMPLATE)
+}
+
 pub fn write(context: &RenderContext) {
     for (template, path) in list_outputs() {
         if let Some(folder) = path.parent() {

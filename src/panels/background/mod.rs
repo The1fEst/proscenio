@@ -432,11 +432,11 @@ impl Background {
         if source_width <= 0 || source_height <= 0 {
             return;
         }
-        let (screen_width, screen_height) = self.screen;
-        let cover = (screen_width / source_width as f64).max(screen_height / source_height as f64);
-        let scale = cover * self.config.workspace_zoom;
-        let width = (source_width as f64 * scale).round() as i32;
-        let height = (source_height as f64 * scale).round() as i32;
+        let size = compute_image_size(
+            (source_width, source_height),
+            self.screen,
+            self.config.workspace_zoom,
+        );
         let is_vertical = self.config.parallax_vertical
             || (self.config.parallax_auto_vertical && source_height > source_width);
 
@@ -444,7 +444,7 @@ impl Background {
         let background = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let path = PathBuf::from(&wallpaper);
-            let texture = crate::ui::image::texture(path, (width, height)).await;
+            let texture = crate::ui::image::texture(path, size).await;
             let Some(background) = background.upgrade() else {
                 return;
             };
@@ -624,6 +624,19 @@ pub fn mix_veil_color(theme: &Theme) -> gdk::RGBA {
     mix(theme.colors.col_layer0, theme.colors.col_primary, VEIL)
 }
 
+pub fn compute_image_size(
+    (source_width, source_height): (i32, i32),
+    (screen_width, screen_height): (f64, f64),
+    zoom: f64,
+) -> (i32, i32) {
+    let cover = (screen_width / source_width as f64).max(screen_height / source_height as f64);
+    let scale = cover * zoom;
+    (
+        (source_width as f64 * scale).round() as i32,
+        (source_height as f64 * scale).round() as i32,
+    )
+}
+
 pub fn read_blur_sigma() -> Option<f64> {
     let radius = config::value_f64("/lock/blur/radius", LOCK_BLUR_RADIUS);
     if !config::value_bool("/lock/blur/enable", true) || radius <= 0.0 {
@@ -707,6 +720,13 @@ fn look(snapshot: &Snapshot, monitor: &str, chunk: i32) -> View {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_image_covers_the_screen_before_the_zoom() {
+        let screen = (1000.0, 1000.0);
+        assert_eq!(compute_image_size((400, 200), screen, 1.0), (2000, 1000));
+        assert_eq!(compute_image_size((200, 400), screen, 1.5), (1500, 3000));
+    }
 
     #[test]
     fn the_view_comes_from_the_shared_snapshot() {

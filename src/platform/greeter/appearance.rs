@@ -364,7 +364,7 @@ pub struct Appearance {
     pub palette: BTreeMap<String, String>,
     pub monitors: Vec<MonitorLayout>,
     pub keyboard: Keyboard,
-    pub wallpapers: Vec<Wallpaper>,
+    pub wallpapers: Option<Vec<Wallpaper>>,
 }
 
 impl Default for Appearance {
@@ -374,7 +374,7 @@ impl Default for Appearance {
             palette: BTreeMap::new(),
             monitors: Vec::new(),
             keyboard: Keyboard::default(),
-            wallpapers: Vec::new(),
+            wallpapers: None,
         }
     }
 }
@@ -382,13 +382,6 @@ impl Default for Appearance {
 impl Appearance {
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let value: Value = serde_json::from_slice(bytes).ok()?;
-        let items = |key: &str| {
-            value
-                .get(key)
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default()
-        };
         Some(Appearance {
             settings: select_settings(value.get("settings").unwrap_or(&Value::Null)),
             palette: value
@@ -401,19 +394,21 @@ impl Appearance {
                     Some((role.clone(), color.to_owned()))
                 })
                 .collect(),
-            monitors: items("monitors")
-                .iter()
+            monitors: value
+                .get("monitors")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
                 .take(MONITOR_LIMIT)
                 .filter_map(MonitorLayout::parse)
                 .collect(),
             keyboard: Keyboard::from_options(|option| {
                 Some(value.get("keyboard")?.get(option)?.as_str()?.to_owned())
             }),
-            wallpapers: items("wallpapers")
-                .iter()
-                .take(WALLPAPER_LIMIT)
-                .filter_map(Wallpaper::parse)
-                .collect(),
+            wallpapers: value
+                .get("wallpapers")
+                .and_then(Value::as_array)
+                .and_then(|items| parse_wallpapers(items)),
         })
     }
 
@@ -423,7 +418,9 @@ impl Appearance {
             "palette": self.palette,
             "monitors": self.monitors.iter().map(MonitorLayout::to_json).collect::<Vec<_>>(),
             "keyboard": self.keyboard.options,
-            "wallpapers": self.wallpapers.iter().map(Wallpaper::to_json).collect::<Vec<_>>(),
+            "wallpapers": self.wallpapers.as_ref().map(|wallpapers| {
+                wallpapers.iter().map(Wallpaper::to_json).collect::<Vec<_>>()
+            }),
         })
         .to_string()
     }
@@ -432,13 +429,22 @@ impl Appearance {
         let monitor_rules: String = self.monitors.iter().map(MonitorLayout::to_lua).collect();
         monitor_rules + &self.keyboard.to_lua()
     }
+}
 
-    pub fn find_wallpaper(&self, monitor: &str) -> Option<&Wallpaper> {
-        self.wallpapers
-            .iter()
-            .find(|wallpaper| wallpaper.monitor == monitor)
-            .or(self.wallpapers.first())
-    }
+fn parse_wallpapers(items: &[Value]) -> Option<Vec<Wallpaper>> {
+    let wallpapers: Vec<Wallpaper> = items
+        .iter()
+        .take(WALLPAPER_LIMIT)
+        .filter_map(Wallpaper::parse)
+        .collect();
+    (items.is_empty() || !wallpapers.is_empty()).then_some(wallpapers)
+}
+
+pub fn find_wallpaper<'a>(wallpapers: &'a [Wallpaper], monitor: &str) -> Option<&'a Wallpaper> {
+    wallpapers
+        .iter()
+        .find(|wallpaper| wallpaper.monitor == monitor)
+        .or(wallpapers.first())
 }
 
 fn is_plain(text: &str, limit: usize, punctuation: &str) -> bool {
@@ -500,14 +506,14 @@ mod tests {
                     ("kb_options", "grp:alt_shift_toggle".to_owned()),
                 ]),
             },
-            wallpapers: vec![Wallpaper {
+            wallpapers: Some(vec![Wallpaper {
                 monitor: "DP-1".to_owned(),
                 file: create_image_name("a"),
                 width: 2739.0,
                 height: 1541.0,
                 zoom: 1.07,
                 is_blurred: true,
-            }],
+            }]),
         }
     }
 
@@ -588,20 +594,31 @@ mod tests {
             appearance.keyboard.options,
             BTreeMap::from([("kb_variant", "dvorak".to_owned())])
         );
-        assert_eq!(appearance.wallpapers.len(), 1);
-        assert_eq!(appearance.wallpapers[0].file, create_image_name("b"));
+        let wallpapers = appearance.wallpapers.unwrap();
+        assert_eq!(wallpapers.len(), 1);
+        assert_eq!(wallpapers[0].file, create_image_name("b"));
     }
 
     #[test]
-    fn anything_but_json_gives_no_appearance_and_wrong_shapes_an_empty_one() {
+    fn broken_parts_of_an_export_leave_the_others_usable() {
         assert_eq!(Appearance::parse(b""), None);
         assert_eq!(Appearance::parse(b"\xff\xfe"), None);
-        for text in ["[]", "7", r#"{"settings":[],"monitors":{},"palette":"x"}"#] {
+        for text in [
+            "[]",
+            "7",
+            r#"{"settings":[],"monitors":{},"palette":"x","wallpapers":"none"}"#,
+        ] {
             assert_eq!(
                 Appearance::parse(text.as_bytes()),
                 Some(Appearance::default()),
                 "{text}"
             );
+        }
+        for (wallpapers, parsed_wallpapers) in [("[]", Some(Vec::new())), ("[7]", None)] {
+            let text = format!(r#"{{"keyboard":{{"kb_layout":"ru"}},"wallpapers":{wallpapers}}}"#);
+            let appearance = Appearance::parse(text.as_bytes()).unwrap();
+            assert!(appearance.keyboard.has_layout(), "{text}");
+            assert_eq!(appearance.wallpapers, parsed_wallpapers, "{text}");
         }
     }
 
@@ -633,13 +650,10 @@ mod tests {
 
     #[test]
     fn an_unknown_monitor_shows_the_first_wallpaper() {
-        let appearance = create_appearance();
+        let wallpapers = create_appearance().wallpapers.unwrap();
         for monitor in ["DP-1", "HDMI-A-1"] {
-            assert_eq!(
-                appearance.find_wallpaper(monitor),
-                appearance.wallpapers.first()
-            );
+            assert_eq!(find_wallpaper(&wallpapers, monitor), wallpapers.first());
         }
-        assert_eq!(Appearance::default().find_wallpaper("DP-1"), None);
+        assert_eq!(find_wallpaper(&[], "DP-1"), None);
     }
 }
