@@ -62,7 +62,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Integration',
-      items: ['shortcuts', 'ipc', 'polkit', 'keyring-prompt'],
+      items: ['shortcuts', 'ipc', 'polkit', 'keyring-prompt', 'encrypted-home'],
     },
     {
       type: 'category',

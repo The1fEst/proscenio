@@ -16,6 +16,12 @@ pub fn find_by_name(name: &CStr) -> io::Result<Option<Account>> {
     })
 }
 
+pub fn find_by_uid(uid: u32) -> io::Result<Option<Account>> {
+    look_up(|entry, buffer, size, result| unsafe {
+        libc::getpwuid_r(uid, entry, buffer, size, result)
+    })
+}
+
 fn look_up(
     query: impl Fn(*mut libc::passwd, *mut c_char, usize, *mut *mut libc::passwd) -> c_int,
 ) -> io::Result<Option<Account>> {
@@ -55,12 +61,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_lookup_finds_root_and_misses_unknown_users() {
+    fn both_lookups_find_root_and_miss_unknown_users() {
         let root = Account {
             name: "root".to_owned(),
             home_directory: "/root".to_owned(),
         };
-        assert_eq!(find_by_name(c"root").unwrap(), Some(root));
+        assert_eq!(find_by_name(c"root").unwrap(), Some(root.clone()));
+        assert_eq!(find_by_uid(0).unwrap(), Some(root));
         assert_eq!(find_by_name(c"no-such-user-here").unwrap(), None);
     }
 }

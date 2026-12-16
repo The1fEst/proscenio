@@ -6,8 +6,9 @@ description: What proscenio needs to build and run, where the binary and the pol
 
 # Building and installing
 
-proscenio is the shell binary and a package helper, `proscenio-packages`. It needs Hyprland to run,
-a few libraries to build, and, for some features, programs it calls on demand.
+proscenio is the shell binary, a package helper, `proscenio-packages`, and the PAM module and helper
+of the [encrypted home](encrypted-home.md). It needs Hyprland to run, a few libraries to build, and,
+for some features, programs it calls on demand.
 
 ## Building
 
@@ -18,21 +19,23 @@ a few libraries to build, and, for some features, programs it calls on demand.
 | gtk4-layer-shell | 1.3 or newer |
 | libpulse | the PulseAudio client library; a PipeWire session serves it through `pipewire-pulse` |
 | libwayland-client | loaded when the shell starts, not linked |
+| libpam | linked by the shell and the PAM module |
 | libalpm | from pacman; linked by `proscenio-packages` only, so the shell starts whatever libalpm is installed |
 
 ```bash
 cargo build --release --workspace
 ```
 
-The binaries land in `target/release/proscenio` and `target/release/proscenio-packages`. The
-workspace's third member, `protocol`, holds the messages the two exchange. The release profile links with LTO into a single
+The binaries land in `target/release/` as `proscenio`, `proscenio-packages` and
+`proscenio-encrypted-home`, and the PAM module as `libpam_proscenio_home.so`. The workspace member
+`protocol` holds the messages the first two exchange. The release profile links with LTO into a single
 codegen unit, aborts on panic and strips symbols. `cargo build --profile profiling` builds the same
 code with line tables kept, for a profiler.
 
 ## Installing
 
 On Arch Linux, `packaging/PKGBUILD` builds the package `fEst-proscenio` from `main` on GitHub; it
-installs both binaries and the polkit policy. It depends on `hyprland`, which the shell talks to; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
+installs the binaries, the PAM module, the systemd drop-in and the polkit policy. It depends on `hyprland`, which the shell talks to; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
 and `bibata-cursor-theme-bin`, the themes the first-launch defaults apply; and on `hyprpm`, `git`,
 `gcc`, `make` and `pkgconf`, which build the [title bars](title-bars.md#installing) plugin:
 
@@ -48,6 +51,16 @@ The shell's own update runs the same two steps in `~/.cache/proscenio/package` (
 sudo install -m755 target/release/proscenio /usr/bin/proscenio
 sudo install -Dm755 target/release/proscenio-packages /usr/lib/proscenio/proscenio-packages
 sudo install -m644 packaging/dev.fEst.Proscenio.policy /usr/share/polkit-1/actions/
+```
+
+For an [encrypted home](encrypted-home.md), also install its module, helper and drop-in:
+
+```bash
+sudo install -Dm755 target/release/libpam_proscenio_home.so /usr/lib/security/pam_proscenio_home.so
+sudo install -Dm755 target/release/proscenio-encrypted-home /usr/lib/proscenio/proscenio-encrypted-home
+sudo install -Dm644 packaging/user-encrypted-home.conf \
+  /usr/lib/systemd/system/user@.service.d/proscenio-encrypted-home.conf
+sudo systemctl daemon-reload
 ```
 
 The policy defines the polkit action `dev.fEst.Proscenio.system`, which names `/usr/bin/proscenio` as

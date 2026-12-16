@@ -31,6 +31,7 @@ depends=(
 )
 optdepends=(
   'org.freedesktop.secrets: encrypted personal files, unlocking the keyring with the session'
+  'tpm2-tss: encrypted home'
 )
 makedepends=(
   'cargo'
@@ -77,6 +78,12 @@ package() {
   install -Dm755 target/release/proscenio "$pkgdir/usr/bin/proscenio"
   install -Dm755 target/release/proscenio-packages \
     "$pkgdir/usr/lib/proscenio/proscenio-packages"
+  install -Dm755 target/release/proscenio-encrypted-home \
+    "$pkgdir/usr/lib/proscenio/proscenio-encrypted-home"
+  install -Dm755 target/release/libpam_proscenio_home.so \
+    "$pkgdir/usr/lib/security/pam_proscenio_home.so"
+  install -Dm644 packaging/user-encrypted-home.conf \
+    "$pkgdir/usr/lib/systemd/system/user@.service.d/proscenio-encrypted-home.conf"
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
   install -Dm644 -t "$pkgdir/usr/share/fonts/proscenio" "$srcdir"/*.ttf
