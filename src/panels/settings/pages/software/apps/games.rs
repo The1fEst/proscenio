@@ -366,6 +366,14 @@ pub fn build(context: &Context) -> Rc<Page> {
             }
         }
     }));
+    page.keep(context.services.steam_game_detector.subscribe({
+        let editor = Rc::downgrade(&editor);
+        move || {
+            if let Some(editor) = editor.upgrade() {
+                editor.notify();
+            }
+        }
+    }));
     page.keep(rows);
     page.keep(editor);
     page

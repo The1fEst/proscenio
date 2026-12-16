@@ -150,7 +150,7 @@ fn read_game(client: &Value, monitors: &[Value]) -> Game {
     }
 }
 
-fn is_game(client: &Value) -> bool {
+pub fn is_game(client: &Value) -> bool {
     let has_tag = client
         .get("tags")
         .and_then(Value::as_array)

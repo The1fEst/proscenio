@@ -32,6 +32,7 @@ use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
 use crate::services::hyprland::hyprstate::HyprState;
 use crate::services::hyprland::screencolor::ScreenColor;
+use crate::services::hyprland::steamgames::SteamGameDetector;
 use crate::services::hyprland::urgentwindows::UrgentWindows;
 use crate::services::hyprland::workspacegroups::WorkspaceGroupWriter;
 use crate::services::media::audio::Audio;
@@ -70,6 +71,7 @@ pub struct Services {
     pub hypr: HyprState,
     pub fullscreen: Fullscreen,
     pub games: Games,
+    pub steam_game_detector: SteamGameDetector,
     _game_inhibitor: std::rc::Rc<GameInhibitor>,
     pub urgent_windows: UrgentWindows,
     pub cursor_hider: CursorHider,
@@ -120,6 +122,7 @@ impl Services {
         let audio = Audio::new();
         let device_usage = DeviceUsage::new(&events, &hypr, audio.clone());
         let games = Games::new(&hypr);
+        let steam_game_detector = SteamGameDetector::new(&hypr);
         let game_inhibitor = GameInhibitor::new(&games);
         let encrypted_store = EncryptedStore::new(
             std::sync::Arc::new(SecretService::new(session.clone())),
@@ -173,6 +176,7 @@ impl Services {
             xkb: Xkb::new(&events),
             fullscreen: Fullscreen::new(&hypr),
             games,
+            steam_game_detector,
             _game_inhibitor: game_inhibitor,
             urgent_windows: UrgentWindows::new(&events),
             cursor_hider: CursorHider::new(&events, &hypr),

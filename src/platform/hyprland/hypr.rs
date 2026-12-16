@@ -68,6 +68,13 @@ pub fn move_to_workspace(address: &str, workspace: i32) {
     ));
 }
 
+pub fn move_to_special_workspace(address: &str, workspace: &str, should_follow: bool) {
+    request(&format!(
+        "dispatch hl.dsp.window.move({{ workspace = {}, follow = {should_follow}, window = \"address:{address}\" }})",
+        lua_string(workspace)
+    ));
+}
+
 pub fn move_window(address: &str, x: f64, y: f64) {
     request(&format!(
         "dispatch hl.dsp.window.move({{ x = \"{x}\", y = \"{y}\", window = \"address:{address}\" }})"

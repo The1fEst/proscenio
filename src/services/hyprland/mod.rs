@@ -10,5 +10,6 @@ pub mod idleoptions;
 pub mod lockkeys;
 pub mod screencast;
 pub mod screencolor;
+pub mod steamgames;
 pub mod urgentwindows;
 pub mod workspacegroups;

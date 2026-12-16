@@ -190,10 +190,19 @@ on. A games workspace that already exists stays on its display until it is creat
 **Treat as a game** and **Do not treat as a game** each list window classes with a remove button
 ("None" stands in while a list is empty), and take a class the way **Add a rule** on the Window rules
 subpage does: a field with a box under it that lists the classes of the windows open now, and **Add**.
-A class matches only itself, and a class in both lists is not treated as a game. Switching
-**Recognize games** off keeps both lists and every other row's setting; the file keeps all its
-lines, each with `enabled = false`, and switching it on again restores them. Every change to
-the window rules reloads Hyprland.
+A class matches only itself, and a class in both lists is not treated as a game.
+
+While **Recognize games** is on, the shell examines each open window once. A window whose process
+has `SteamAppId` set to a nonzero number in its environment, and whose executable lies in a folder
+named `steamapps` or `compatibilitytools.d`, is a Steam game: the shell adds its class to **Treat as
+a game** and reloads Hyprland, which tags the window at once. The window moves to the games
+workspace at once, hidden with **Open in the background** and shown without it, while **Send games
+to their own workspace** is on. **Game content and tearing** marks it from the next launch. A class
+in **Do not treat as a game** is never added. A class removed from **Treat as a game** returns the
+next time a Steam game with that class is open, unless it is in **Do not treat as a game**.
+Switching **Recognize games** off keeps both lists and every other row's setting; the file keeps all
+its lines, each with `enabled = false`, and switching it on again restores them. Every change to the
+window rules reloads Hyprland.
 
 **Apps the close shortcut leaves open** lists window classes the same way and does not depend on
 **Recognize games**. While the active window's class is in the list, the key that closes the active

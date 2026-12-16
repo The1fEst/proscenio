@@ -131,9 +131,10 @@ cells back into focus for as long as the pointer stays; leaving blurs them again
 
 With **Show games in the bar** (`bar.workspaces.showGames`, off by default), the row ends with one
 more 26 px cell, 4 px from the last workspace, while at least one game window is open: a gamepad icon
-on a circle in the same color as the occupied band. A game is a window with the Hyprland tag `proscenio-game`, which the [Games
-page](settings-apps.md#games) gives to game windows. Hyprland announces no tag changes, so a tag set
-by hand counts from the next window, workspace or focus change.
+on a circle in the same color as the occupied band. A game is a window with the Hyprland tag
+`proscenio-game`, which the [Games page](settings-apps.md#games) gives to game windows, Steam games
+included. Hyprland announces no tag changes, so a tag set by hand counts from the next window,
+workspace or focus change.
 
 While the screen shows `special:proscenio-games`, the circle fills with the primary color over
 200 ms, the way the active workspace is marked. The hover indicator reaches this cell too. An open
