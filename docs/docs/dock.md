@@ -148,7 +148,8 @@ leaves both.
 The popup waits until every card has its first picture. A window whose capture fails three times
 gets a card without a picture, so it never holds the popup back. After the first picture, each card
 asks for the window's next frame, at the rate described under
-[How windows are captured](#how-windows-are-captured). Capturing stops when the popup has faded out.
+[How windows are captured](#how-windows-are-captured). After three failed captures in a row, a card
+tries again only every second. Capturing stops when the popup has faded out.
 
 ## How windows are captured
 
@@ -173,6 +174,15 @@ a dock preview is set up, which gives the GPU path another try.
 
 **A window with no positive size gets no capture.** Hyprland reports a negative width or height as a
 huge unsigned number; such a frame gets no buffer at all, and its capture counts as failed.
+
+**A window that no longer exists gets no capture either.** Hyprland 0.57.2 ignores a request for
+such a window, so the capturer sends a `wl_display.sync` after every request. When the answer to
+that arrives before any event of the frame, the capture counts as failed, and the frame is dropped
+without a `destroy` request, which Hyprland would treat as a fatal protocol error.
+
+**A stopped request** is released at once unless an answer is still due: the first event of its
+frame, or the result of its buffer import. Then it stays until that answer or, for a missing window,
+the one to the sync arrives, and nothing more is copied for it.
 
 **The rate** is the same for the previews and the overview. The first frame of a picture is taken
 at once, and Hyprland copies it without waiting. Every later request is answered when Hyprland next

@@ -11,7 +11,7 @@ use crate::core::config::Config;
 use crate::core::scope::Scope;
 use crate::platform::hyprland::hypr::{self, Events};
 use crate::platform::system::appicon;
-use crate::platform::wayland::capture::Capture;
+use crate::platform::wayland::capture::{Capture, MAX_FAILURES};
 use crate::ui::anim::{EMPHASIZED_DECEL, EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::theme::SharedTheme;
 use crate::ui::widgets::display::paint::Paint;
@@ -25,7 +25,6 @@ const PADDING: i32 = 10;
 const MOVE_MILLIS: f64 = 400.0;
 const FAST_MILLIS: f64 = 200.0;
 const LAST_WORKSPACE: i32 = 100;
-const MAX_FAILURES: u32 = 3;
 const QUIET_EVENTS: [&str; 3] = ["openlayer", "closelayer", "screencast"];
 
 pub struct Grid {

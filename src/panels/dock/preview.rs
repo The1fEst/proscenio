@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use super::taskbar::focus_window;
 use crate::platform::hyprland::hypr;
-use crate::platform::wayland::capture::Capture;
+use crate::platform::wayland::capture::{Capture, MAX_FAILURES, choose_retry_delay};
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::theme::{SharedTheme, pixel_size, rounding, transparentize};
 use crate::ui::widgets::display::paint::Paint;
@@ -32,7 +32,6 @@ const MINIMIZED_OPACITY: f64 = 0.5;
 const PREVIEW_RADIUS: f32 = rounding::SMALL as f32;
 const SETTLE: Duration = Duration::from_millis(100);
 const FADE_MILLIS: f64 = 200.0;
-const GIVE_UP: u32 = 3;
 
 #[derive(Clone, PartialEq)]
 pub struct Target {
@@ -53,7 +52,7 @@ struct Card {
 
 impl Card {
     fn is_ready(&self) -> bool {
-        self.failures.get() >= GIVE_UP || self.texture.borrow().is_some()
+        self.failures.get() >= MAX_FAILURES || self.texture.borrow().is_some()
     }
 }
 
@@ -416,7 +415,11 @@ impl Preview {
             picture,
             texture,
             is_alive: Cell::new(true),
-            failures: Cell::new(if self.capture.is_none() { GIVE_UP } else { 0 }),
+            failures: Cell::new(if self.capture.is_none() {
+                MAX_FAILURES
+            } else {
+                0
+            }),
         })
     }
 
@@ -454,6 +457,7 @@ fn follow(capture: &Rc<Capture>, card: Rc<Card>, preview: std::rc::Weak<Preview>
                 card.picture.set_size_request(width, height);
                 card.texture.replace(Some(texture));
                 card.picture.queue_draw();
+                card.failures.set(0);
             }
             None => card.failures.set(card.failures.get() + 1),
         }
@@ -463,8 +467,12 @@ fn follow(capture: &Rc<Capture>, card: Rc<Card>, preview: std::rc::Weak<Preview>
         {
             preview.apply();
         }
-        glib::idle_add_local_once(move || {
-            if card.is_alive.get() {
+        let delay = choose_retry_delay(card.failures.get());
+        let card = Rc::downgrade(&card);
+        glib::timeout_add_local_once(delay, move || {
+            if let Some(card) = card.upgrade()
+                && card.is_alive.get()
+            {
                 follow(&next, card, preview);
             }
         });
