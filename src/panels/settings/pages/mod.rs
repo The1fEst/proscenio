@@ -325,7 +325,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 49] = [
+pub const SUBPAGES: [Subpage; 50] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -350,6 +350,11 @@ pub const SUBPAGES: [Subpage; 49] = [
         id: "games",
         title: "Games",
         parent: "apps",
+    },
+    Subpage {
+        id: "notificationapps",
+        title: "Applications",
+        parent: "notifications",
     },
     Subpage {
         id: "shortcuts",
@@ -659,6 +664,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "hiddennetwork" => connectivity::wifi::hiddennetwork::build(context),
         "hotspot" => connectivity::wifi::hotspot::build(context),
         "notifications" => software::notifications::build(context),
+        "notificationapps" => software::notifications::applications::build(context),
         "search" => software::search::build(context),
         "privacy" => administration::privacy::build(context),
         "capture" => administration::privacy::capture::build(context),
@@ -718,6 +724,7 @@ mod tests {
             assert!(index_of(subpage.id).is_none(), "{}", subpage.id);
         }
         assert_eq!(ancestors("capture"), ["privacy"]);
+        assert_eq!(ancestors("notificationapps"), ["notifications"]);
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
         assert!(is_within("ipv4", "connection"));
         assert!(is_within("connection", "connection"));

@@ -1790,5 +1790,7 @@
   "Nowhere": "Nowhere",
   "Over games": "Over games",
   "Over fullscreen windows": "Over fullscreen windows",
-  "Keep the screen on while a game is on screen": "Keep the screen on while a game is on screen"
+  "Keep the screen on while a game is on screen": "Keep the screen on while a game is on screen",
+  "Every app": "Every app",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Pop up, keep, sound and urgency for each app that has sent a notification"
 }

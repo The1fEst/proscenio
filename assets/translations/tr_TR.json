@@ -1790,5 +1790,7 @@
   "Nowhere": "Hiçbir yerde",
   "Over games": "Oyunların üzerinde",
   "Over fullscreen windows": "Tam ekran pencerelerin üzerinde",
-  "Keep the screen on while a game is on screen": "Ekranda bir oyun varken ekranı açık tut"
+  "Keep the screen on while a game is on screen": "Ekranda bir oyun varken ekranı açık tut",
+  "Every app": "Tüm uygulamalar",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Bildirim göndermiş her uygulama için açılır pencere, saklama, ses ve aciliyet"
 }

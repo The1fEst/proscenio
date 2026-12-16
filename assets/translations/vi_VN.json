@@ -1790,5 +1790,7 @@
   "Nowhere": "Không đâu cả",
   "Over games": "Khi có trò chơi",
   "Over fullscreen windows": "Khi có cửa sổ toàn màn hình",
-  "Keep the screen on while a game is on screen": "Giữ màn hình bật khi có trò chơi trên màn hình"
+  "Keep the screen on while a game is on screen": "Giữ màn hình bật khi có trò chơi trên màn hình",
+  "Every app": "Mọi ứng dụng",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Cửa sổ bật lên, giữ lại, âm thanh và mức khẩn cấp cho từng ứng dụng đã gửi thông báo"
 }

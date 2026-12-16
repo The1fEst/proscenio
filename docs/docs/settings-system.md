@@ -20,7 +20,7 @@ The rest talk to system services over D-Bus or edit files of their own, as each 
 
 ## Notifications
 
-![The Notifications page with Do not disturb, the popup settings and the list of apps](/img/screenshots/settings-notifications.webp)
+![The Notifications page with Do not disturb, the popup settings and the Applications row](/img/screenshots/settings-notifications.webp)
 
 | Control | Key | Default | Range |
 |---|---|---|---|
@@ -46,10 +46,11 @@ time of their own. The display box lists the monitors as "model (connector)", is
 
 ### Applications
 
-Every application that has sent a notification gets a card with its icon, its name, an urgency
-choice and three switches. The server remembers each application name it has seen in
+The **Applications** section holds one link row, **Every app**, that opens the **Applications**
+subpage. Every application that has sent a notification gets a card there with its icon, its name,
+an urgency choice and three switches. The server remembers each application name it has seen in
 `~/.local/state/proscenio/states.json`, under `notificationApps`, and a new name adds its card to the
-open page. Until then the section reads "Apps show up here once they have sent a notification".
+open subpage. Until then the subpage reads "Apps show up here once they have sent a notification".
 
 | Switch | Off adds the app name to | Effect |
 |---|---|---|

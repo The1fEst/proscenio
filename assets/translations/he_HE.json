@@ -1790,5 +1790,7 @@
   "Nowhere": "בשום מקום",
   "Over games": "מעל משחקים",
   "Over fullscreen windows": "מעל חלונות במסך מלא",
-  "Keep the screen on while a game is on screen": "השאר את המסך דלוק בזמן שמשחק מוצג על המסך"
+  "Keep the screen on while a game is on screen": "השאר את המסך דלוק בזמן שמשחק מוצג על המסך",
+  "Every app": "כל היישומים",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "חלון קופץ, שמירה, צליל ודחיפות לכל יישום ששלח התראה"
 }

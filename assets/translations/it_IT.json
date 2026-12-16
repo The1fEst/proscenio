@@ -1790,5 +1790,7 @@
   "Nowhere": "Da nessuna parte",
   "Over games": "Sopra i giochi",
   "Over fullscreen windows": "Sopra le finestre a schermo intero",
-  "Keep the screen on while a game is on screen": "Mantieni lo schermo acceso mentre un gioco è sullo schermo"
+  "Keep the screen on while a game is on screen": "Mantieni lo schermo acceso mentre un gioco è sullo schermo",
+  "Every app": "Tutte le app",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Popup, conservazione, suono e urgenza per ogni app che ha inviato una notifica"
 }

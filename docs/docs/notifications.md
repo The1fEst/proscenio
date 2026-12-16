@@ -161,8 +161,8 @@ notifications = false # play a sound when a notification pops up
 ```
 
 These are on the **Notifications** page of the [settings window](settings.md): **Do not disturb**,
-**Hide popups while sharing the screen**, **Stays on screen for (ms)** (1000 to 60000), **Always on one display** with its monitor list, and a
-pair of switches per app.
+**Hide popups while sharing the screen**, **Stays on screen for (ms)** (1000 to 60000), **Always on one display** with its monitor list, and the
+**Applications** subpage with a set of switches per app.
 
 ### Timeouts
 

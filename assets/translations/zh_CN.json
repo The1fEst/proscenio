@@ -1790,5 +1790,7 @@
   "Nowhere": "不隐藏",
   "Over games": "在游戏上方",
   "Over fullscreen windows": "在全屏窗口上方",
-  "Keep the screen on while a game is on screen": "游戏显示在屏幕上时保持屏幕常亮"
+  "Keep the screen on while a game is on screen": "游戏显示在屏幕上时保持屏幕常亮",
+  "Every app": "所有应用",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "为每个发送过通知的应用设置弹出、保留、声音和紧急程度"
 }

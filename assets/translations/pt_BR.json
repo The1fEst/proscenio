@@ -1790,5 +1790,7 @@
   "Nowhere": "Em lugar nenhum",
   "Over games": "Sobre jogos",
   "Over fullscreen windows": "Sobre janelas em tela cheia",
-  "Keep the screen on while a game is on screen": "Manter a tela ligada enquanto um jogo estiver na tela"
+  "Keep the screen on while a game is on screen": "Manter a tela ligada enquanto um jogo estiver na tela",
+  "Every app": "Todos os apps",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Pop-up, manter, som e urgência de cada app que já enviou uma notificação"
 }

@@ -1790,5 +1790,7 @@
   "Nowhere": "どこでも隠さない",
   "Over games": "ゲームの上",
   "Over fullscreen windows": "全画面ウィンドウの上",
-  "Keep the screen on while a game is on screen": "ゲームが画面に表示されている間は画面を点けたままにする"
+  "Keep the screen on while a game is on screen": "ゲームが画面に表示されている間は画面を点けたままにする",
+  "Every app": "すべてのアプリ",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "通知を送信したアプリごとのポップアップ、保持、サウンド、緊急度"
 }

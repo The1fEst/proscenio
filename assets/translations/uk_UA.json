@@ -1790,5 +1790,7 @@
   "Nowhere": "Ніде",
   "Over games": "Поверх ігор",
   "Over fullscreen windows": "Поверх повноекранних вікон",
-  "Keep the screen on while a game is on screen": "Не вимикати екран, поки на екрані гра"
+  "Keep the screen on while a game is on screen": "Не вимикати екран, поки на екрані гра",
+  "Every app": "Усі застосунки",
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Спливання, зберігання, звук і терміновість для кожного застосунку, що надсилав сповіщення"
 }
