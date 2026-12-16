@@ -18,6 +18,7 @@ use crate::core::{config, persistent};
 use crate::platform::dbus::fprint::Reader;
 use crate::platform::dbus::lockhint;
 use crate::platform::dbus::sleep::SleepWatcher;
+use crate::platform::greeter::passwd;
 use crate::platform::hyprland::hypr;
 use crate::platform::security::pam;
 use crate::platform::wayland::locknotify::LockNotifier;
@@ -26,7 +27,7 @@ use crate::services::Services;
 use crate::ui::theme::SharedTheme;
 use keyring::unlock_keyring;
 use palette::LockPalette;
-use surfaces::{Surface, SurfaceCallbacks, SurfaceSources, display_name};
+use surfaces::{Surface, SurfaceCallbacks, SurfaceSources};
 use wallpaper::LockWallpaper;
 
 const PAM_SERVICE: &str = "login";
@@ -837,7 +838,10 @@ impl Lock {
     }
 
     fn create_surface(self: &Rc<Self>, monitor: &gdk::Monitor) -> Rc<Surface> {
-        self.context.display_name.replace(display_name());
+        let user_name = glib::user_name().to_string_lossy().into_owned();
+        self.context
+            .display_name
+            .replace(passwd::read_display_name(&user_name));
         let sources = SurfaceSources {
             theme: &self.palette.theme,
             context: &self.context,

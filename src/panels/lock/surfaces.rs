@@ -206,22 +206,6 @@ fn frame_time(widget: &impl IsA<gtk4::Widget>) -> i64 {
         .unwrap_or_else(glib::monotonic_time)
 }
 
-pub(super) fn display_name() -> String {
-    let user = glib::user_name().to_string_lossy().into_owned();
-    std::fs::read_to_string("/etc/passwd")
-        .ok()
-        .and_then(|passwd| {
-            passwd.lines().find_map(|line| {
-                let mut fields = line.split(':');
-                (fields.next()? == user).then_some(())?;
-                let gecos = fields.nth(3)?;
-                let name = gecos.split(',').next()?.trim().to_owned();
-                (!name.is_empty()).then_some(name)
-            })
-        })
-        .unwrap_or(user)
-}
-
 fn look(
     toggled: fn(&Theme) -> gdk::RGBA,
     hover: fn(&Theme) -> gdk::RGBA,
