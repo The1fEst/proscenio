@@ -1,4 +1,4 @@
-use crate::platform::hyprland::workspacekeys::find_block;
+use crate::platform::hyprland::workspacekeys::with_block;
 
 pub const EVENT: &str = "proscenio-lock-key";
 const BEGIN_LINE: &str = "-- proscenio lock keys";
@@ -18,26 +18,7 @@ fn render_block() -> String {
 }
 
 pub fn with_lock_keys(text: &str) -> String {
-    let lines: Vec<&str> = text.lines().collect();
-    let block = render_block();
-    let (before_lines, after_lines) = match find_block(&lines, BEGIN_LINE, END_LINE) {
-        Some(range) => (&lines[..range.start], &lines[range.end..]),
-        None => (&lines[..0], lines.as_slice()),
-    };
-    let mut new_text = String::new();
-    for line in before_lines {
-        new_text.push_str(line);
-        new_text.push('\n');
-    }
-    new_text.push_str(&block);
-    for line in after_lines
-        .iter()
-        .skip_while(|line| before_lines.is_empty() && line.trim().is_empty())
-    {
-        new_text.push_str(line);
-        new_text.push('\n');
-    }
-    new_text
+    with_block(text, BEGIN_LINE, END_LINE, Some(&render_block()))
 }
 
 #[cfg(test)]

@@ -81,6 +81,28 @@ pub fn find_block(lines: &[&str], begin_line: &str, end_line: &str) -> Option<Ra
     Some(begin..end + 1)
 }
 
+pub fn with_block(text: &str, begin_line: &str, end_line: &str, block: Option<&str>) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let (before_lines, after_lines) = match find_block(&lines, begin_line, end_line) {
+        Some(range) => (&lines[..range.start], &lines[range.end..]),
+        None => (&lines[..0], lines.as_slice()),
+    };
+    let mut new_text = String::new();
+    for line in before_lines {
+        new_text.push_str(line);
+        new_text.push('\n');
+    }
+    new_text.push_str(block.unwrap_or_default());
+    for line in after_lines
+        .iter()
+        .skip_while(|line| before_lines.is_empty() && line.trim().is_empty())
+    {
+        new_text.push_str(line);
+        new_text.push('\n');
+    }
+    new_text
+}
+
 pub fn with_keys(text: &str, size: i32, starts: &[(String, i32)]) -> String {
     let lines: Vec<&str> = text.lines().collect();
     let block_range = find_block(&lines, BEGIN_LINE, END_LINE);

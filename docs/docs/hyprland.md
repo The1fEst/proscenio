@@ -180,7 +180,7 @@ files at start writes nothing while any of them cannot be read.
 | `devices.lua` | Per-device input settings |
 | `apps.lua` | Window rules |
 | `games.lua` | The game rules |
-| `binds.lua` | The workspace number and arrow binds, the lock key binds, then the changed shortcuts; see [Workspace groups](#workspace-groups) and [Lock keys](#lock-keys) |
+| `binds.lua` | The workspace number and arrow binds, the lock key binds, the game key binds while games are on, then the changed shortcuts; see [Workspace groups](#workspace-groups), [Lock keys](#lock-keys) and [Game keys](#game-keys) |
 | `other.lua` | Anything that belongs to no page |
 
 ### Options
@@ -340,6 +340,33 @@ the block once when it starts. A missing block is written at the top of the file
 is replaced where it stands, and Hyprland reloads only when the text changed. The block carries no
 description, so the Shortcuts page neither lists it nor drops it. The code is in
 `src/platform/hyprland/lockkeys.rs` and `src/services/hyprland/lockkeys.rs`.
+
+### Game keys
+
+While **Recognize games** is on, `binds.lua` holds a third block, between the lines
+`-- proscenio game keys` and `-- end proscenio game keys`, that binds the two game
+[shortcuts](shortcuts.md#games):
+
+```lua
+-- proscenio game keys
+pcall(unbind or hl.unbind, "SUPER + G")
+hl.bind("SUPER + G", hl.dsp.global("proscenio:gamesToggle"), { description = "Workspace: Toggle games" })
+hl.bind("SUPER + ALT + G", hl.dsp.global("proscenio:gameMarkToggle"), { description = "Window: Mark as a game" })
+-- end proscenio game keys
+```
+
+The settings files load after every other config file, so the `unbind` removes whatever the
+defaults and the custom files bound to Super + G before the block, a leftover `gamesToggle` bind
+included, and the block's bind is the only one left. The `unbind` of the `shortcut` library only
+touches keys that were bound through it and does nothing when none is bound. Super + Alt + G is not
+unbound. The block comes before the `shortcut` lines, so a key changed or removed on the Shortcuts page
+applies to the block's binds, and stays when games are switched off and on again.
+
+Every write of `games.lua` also writes the block: it is added when **Recognize games** is on and
+removed when it is off, a missing block is written at the top of the file, a different one is
+replaced where it stands, and Hyprland reloads once, only when a file changed. The shell does this
+once when it starts, so a `binds.lua` written earlier gains the block. The code is in
+`src/platform/hyprland/gamekeys.rs` and `src/platform/hyprland/gamerules.rs`.
 
 ### Monitor rules
 

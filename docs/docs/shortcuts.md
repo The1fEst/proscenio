@@ -6,7 +6,9 @@ description: The global shortcuts proscenio registers with Hyprland through hypr
 
 # Global shortcuts
 
-proscenio binds no keys itself. At start, it registers its actions with Hyprland through the
+proscenio writes the binds of the [workspace keys](hyprland.md#workspace-groups), the
+[lock keys](hyprland.md#lock-keys) and, while games are on, the [game keys](hyprland.md#game-keys)
+into Hyprland's config, and no others. At start, it registers its actions with Hyprland through the
 `hyprland-global-shortcuts-v1` protocol, under the app ID `proscenio`, and Hyprland's config decides
 which keys fire them. Hyprland lists what is registered:
 
@@ -129,8 +131,8 @@ general {
 
 | Name | Does |
 |---|---|
-| `gamesToggle` | Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
-| `gameMarkToggle` | Marks the focused window as a game: its class joins **Treat as a game** and the window moves to the games workspace, shown even when games open in the background. On a game, removes its class from the list (into **Do not treat as a game** when the built-in rules or the Steam recognition would add it again) and returns the window to the workspace shown on its monitor. With games off or without their own workspace, opens the [games settings](settings-apps.md#games). Does nothing without a focused window, for the shell's own windows or while the session is locked |
+| `gamesToggle` | Bound to Super + G while games are on. Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
+| `gameMarkToggle` | Bound to Super + Alt + G while games are on. Marks the focused window as a game: its class joins **Treat as a game** and the window moves to the games workspace, shown even when games open in the background. On a game, removes its class from the list (into **Do not treat as a game** when the built-in rules or the Steam recognition would add it again) and returns the window to the workspace shown on its monitor. With games off or without their own workspace, opens the [games settings](settings-apps.md#games). Does nothing without a focused window, for the shell's own windows or while the session is locked |
 
 ### Session and input
 

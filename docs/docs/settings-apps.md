@@ -167,7 +167,7 @@ Everything starts off.
 
 | Row | Effect |
 |---|---|
-| Recognize games | Writes the rules that tag game windows. Every other row, and both lists, are usable only while it is on. |
+| Recognize games | Writes the rules that tag game windows, and the [game keys](hyprland.md#game-keys) Super + G (`gamesToggle`) and Super + Alt + G (`gameMarkToggle`), which exist only while it is on. Every other row, and both lists, are usable only while it is on. |
 | Send games to their own workspace | Opens game windows on the special workspace `special:proscenio-games`. |
 | Open in the background | Opens the games workspace without showing it; usable while games have their own workspace. |
 | Display | **Automatic**, **Main display**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |

@@ -158,14 +158,18 @@ fn line(description: &str, keys: &[Option<String>; 2]) -> String {
     )
 }
 
-fn names(text: &str) -> Vec<String> {
+pub(super) fn names(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| line.trim().strip_prefix(CALL))
         .filter_map(|rest| read_lua_string(rest).map(|(name, _)| name))
         .collect()
 }
 
-fn with_shortcut(text: &str, description: &str, keys: Option<&[Option<String>; 2]>) -> String {
+pub(super) fn with_shortcut(
+    text: &str,
+    description: &str,
+    keys: Option<&[Option<String>; 2]>,
+) -> String {
     let start = format!("{CALL}{}", lua_string(description));
     let mut remaining_lines: Vec<String> = text
         .lines()
