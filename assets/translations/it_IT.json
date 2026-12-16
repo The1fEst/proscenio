@@ -1582,8 +1582,6 @@
   "Open folder": "Apri cartella",
   "Notify after a screenshot": "Notifica dopo una schermata",
   "Custom name": "Nome personalizzato",
-  "Privacy indicators over fullscreen windows": "Indicatori di privacy sopra le finestre a schermo intero",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "Mostra un punto dove si trova la barra per ogni microfono, condivisione dello schermo o fotocamera in uso",
   "New window": "Nuova finestra",
   "Close all windows": "Chiudi tutte le finestre",
   "Empty trash": "Svuota il cestino",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "App che la scorciatoia di chiusura lascia aperte",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Solo la scorciatoia di chiusura le salta. Il dock, la panoramica e la barra del titolo le chiudono comunque",
   "Hide the on-screen display over games": "Nascondi i popup di sistema sopra i giochi",
-  "Hide notifications over games": "Nascondi le notifiche sopra i giochi"
+  "Hide notifications over games": "Nascondi le notifiche sopra i giochi",
+  "Hide privacy indicators": "Nascondi gli indicatori di privacy",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "I puntini compaiono dove si trova la barra mentre una finestra a schermo intero la copre. I chip nella barra restano",
+  "Nowhere": "Da nessuna parte",
+  "Over games": "Sopra i giochi",
+  "Over fullscreen windows": "Sopra le finestre a schermo intero"
 }

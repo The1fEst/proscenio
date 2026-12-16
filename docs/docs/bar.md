@@ -370,11 +370,15 @@ While a fullscreen window covers the bar of a screen, a dot in each active kind'
 corner where the chips sit: top left for a horizontal bar at the top, bottom left for one at the
 bottom, top left or top right for a vertical bar on the left or right. The dots are a layer surface
 on the `overlay` layer (namespace `proscenio:privacyDots`) with no input region and an exclusive
-zone of -1, which places them against the screen edges whatever the bar still reserves. They take
-no clicks or focus. They show only on screens whose bar is covered, and appear
-and disappear with the chips. With `bar.privacyDotsInFullscreen` off (`true` by default), the
-surface is not created and nothing shows over fullscreen windows; the chips in the bar are
-unaffected.
+zone of -1, which places them against the screen edges whatever the bar still reserves. They take no
+clicks or focus. They show only on screens whose bar is covered, and appear and disappear with the
+chips. `bar.hidePrivacyDots` (default `"nowhere"`) says where they stay hidden: `"nowhere"`,
+`"games"` for a screen that has a [game on screen](settings-apps.md#games), or `"fullscreen"` for
+every screen a fullscreen window covers, where the surface is not created. The chips in the bar are
+unaffected. A config file that has no `bar.hidePrivacyDots` reads the older
+`bar.privacyDotsInFullscreen`: `false` means `"fullscreen"`, anything else `"nowhere"`. Choosing in
+the settings window writes `bar.hidePrivacyDots` and removes `bar.privacyDotsInFullscreen` from the
+file. A value that is none of the three counts as absent.
 
 | Kind | Detected by | Rows in the privacy section |
 |---|---|---|
@@ -545,7 +549,7 @@ Every key lives in `~/.config/proscenio/config.toml`. A dotted key is a TOML tab
 | `bar.showBackground` | `false` | Appearance → Bar → Show background |
 | `bar.floatStyleShadow` | `true` | Appearance → Bar → Shadow when floating |
 | `bar.verbose` | `true` | Appearance → Bar → Verbose |
-| `bar.privacyDotsInFullscreen` | `true` | Appearance → Bar → Privacy indicators over fullscreen windows |
+| `bar.hidePrivacyDots` | `"nowhere"` | Appearance → Bar → Hide privacy indicators; also on Apps → Games |
 | `bar.screenList` | `[]` | Appearance → Bar → Monitors |
 | `bar.autoHide.enable` | `false` | Appearance → Bar → Automatically hide |
 | `bar.autoHide.pushWindows` | `false` | Appearance → Bar → Push windows away |

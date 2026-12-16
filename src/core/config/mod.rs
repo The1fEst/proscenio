@@ -23,6 +23,8 @@ pub const OSD_AUDIO_OUTPUT: &str = "/osd/audioOutput";
 pub const OSD_POWER_PROFILE: &str = "/osd/powerProfile";
 pub const GAMES_HIDE_OSD: &str = "/games/hideOsd";
 pub const GAMES_HIDE_NOTIFICATIONS: &str = "/games/hideNotifications";
+pub const PRIVACY_DOTS_HIDE_SCOPE: &str = "/bar/hidePrivacyDots";
+pub const LEGACY_PRIVACY_DOTS_IN_FULLSCREEN: &str = "/bar/privacyDotsInFullscreen";
 pub const TIME_FORMAT: &str = "hh:mm";
 pub const DATE_FORMAT: &str = "ddd, dd/MM";
 pub const DOCK_PINNED_APPS: [&str; 3] = ["org.kde.dolphin", "brave-origin", "kitty"];
@@ -47,6 +49,37 @@ pub const SLIDESHOW_INTERVAL_RANGE_MINUTES: (i64, i64) = (1, 1440);
 pub enum SlideshowOrder {
     Shuffle,
     Name,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PrivacyDotsHideScope {
+    Nowhere,
+    Games,
+    Fullscreen,
+}
+
+impl PrivacyDotsHideScope {
+    pub fn key(self) -> &'static str {
+        match self {
+            PrivacyDotsHideScope::Nowhere => "nowhere",
+            PrivacyDotsHideScope::Games => "games",
+            PrivacyDotsHideScope::Fullscreen => "fullscreen",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        [Self::Nowhere, Self::Games, Self::Fullscreen]
+            .into_iter()
+            .find(|scope| scope.key() == key)
+    }
+
+    pub fn hides(self, is_game_on_screen: bool) -> bool {
+        match self {
+            PrivacyDotsHideScope::Nowhere => false,
+            PrivacyDotsHideScope::Games => is_game_on_screen,
+            PrivacyDotsHideScope::Fullscreen => true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -160,7 +193,7 @@ pub struct Config {
     pub corner_clickless_end: bool,
     pub corner_vertical_offset: i32,
     pub verbose: bool,
-    pub should_show_privacy_dots_in_fullscreen: bool,
+    pub privacy_dots_hide_scope: PrivacyDotsHideScope,
     pub workspaces_shown: i32,
     pub workspaces_show_app_icons: bool,
     pub workspaces_always_show_numbers: bool,

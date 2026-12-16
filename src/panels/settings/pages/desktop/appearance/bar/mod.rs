@@ -5,7 +5,7 @@ use gtk4::prelude::*;
 use serde_json::Value;
 use std::rc::Rc;
 
-use crate::core::config;
+use crate::core::config::{self, PrivacyDotsHideScope};
 use crate::core::i18n::tr;
 use crate::panels::settings::content::{Choice, Context, Page};
 use crate::panels::settings::pages::quick::{add_screen_rounding, bar_position, corner_style};
@@ -42,6 +42,36 @@ fn pinned_title() -> &'static str {
     } else {
         "Pinned items"
     }
+}
+
+pub fn add_privacy_dots_choice(page: &Page, parent: &gtk4::Box) {
+    let build_choice =
+        |label: &str, scope: PrivacyDotsHideScope| choice(label, "", Value::from(scope.key()));
+    let selection = page.selection_of(
+        parent,
+        vec![
+            build_choice(&tr("Nowhere"), PrivacyDotsHideScope::Nowhere),
+            build_choice(&tr("Over games"), PrivacyDotsHideScope::Games),
+            build_choice(
+                &tr("Over fullscreen windows"),
+                PrivacyDotsHideScope::Fullscreen,
+            ),
+        ],
+        &[
+            config::PRIVACY_DOTS_HIDE_SCOPE,
+            config::LEGACY_PRIVACY_DOTS_IN_FULLSCREEN,
+        ],
+        || Value::from(config::current().privacy_dots_hide_scope.key()),
+        |value| {
+            config::store_value(config::PRIVACY_DOTS_HIDE_SCOPE, value);
+            config::store_value(config::LEGACY_PRIVACY_DOTS_IN_FULLSCREEN, Value::Null);
+        },
+    );
+    page.track(
+        config::PRIVACY_DOTS_HIDE_SCOPE,
+        Value::from(PrivacyDotsHideScope::Nowhere.key()),
+        &selection.root,
+    );
 }
 
 pub fn build(context: &Context) -> Rc<Page> {
@@ -163,17 +193,12 @@ pub fn build(context: &Context) -> Rc<Page> {
         &verbose_switch.button,
         &tr("Shows the date next to the clock and the utility buttons"),
     );
-    let privacy_dots_switch = page.config_switch(
+    let privacy_dots_section = page.subsection(
         &looks_section,
-        "privacy_tip",
-        &tr("Privacy indicators over fullscreen windows"),
-        "/bar/privacyDotsInFullscreen",
-        true,
+        &tr("Hide privacy indicators"),
+        &tr("The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay"),
     );
-    page.tip(
-        &privacy_dots_switch.button,
-        &tr("Shows a dot where the bar sits for each microphone, screen share or camera in use"),
-    );
+    add_privacy_dots_choice(&page, &privacy_dots_section);
     let monitors_section = page.subsection(
         &looks_section,
         &tr("Monitors"),

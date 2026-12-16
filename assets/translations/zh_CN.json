@@ -1582,8 +1582,6 @@
   "Open folder": "打开文件夹",
   "Notify after a screenshot": "截图后发送通知",
   "Custom name": "自定义名称",
-  "Privacy indicators over fullscreen windows": "全屏窗口上的隐私指示器",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "每有一个正在使用的麦克风、屏幕共享或摄像头，就在栏所在的位置显示一个圆点",
   "New window": "新建窗口",
   "Close all windows": "关闭所有窗口",
   "Empty trash": "清空回收站",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "关闭快捷键不会关闭的应用",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "只有关闭快捷键会跳过这些应用。程序坞、概览和标题栏仍可关闭它们",
   "Hide the on-screen display over games": "在游戏上方隐藏屏幕显示",
-  "Hide notifications over games": "在游戏上方隐藏通知"
+  "Hide notifications over games": "在游戏上方隐藏通知",
+  "Hide privacy indicators": "隐藏隐私指示器",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "全屏窗口遮住栏时，圆点会显示在栏所在的位置。栏中的指示块保持不变",
+  "Nowhere": "不隐藏",
+  "Over games": "在游戏上方",
+  "Over fullscreen windows": "在全屏窗口上方"
 }

@@ -1582,8 +1582,6 @@
   "Open folder": "Відкрити теку",
   "Notify after a screenshot": "Сповіщати після знімка екрана",
   "Custom name": "Власна назва",
-  "Privacy indicators over fullscreen windows": "Індикатори приватності над повноекранними вікнами",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "Показує крапку на місці панелі для кожного мікрофона, демонстрації екрана чи камери, що використовуються",
   "New window": "Нове вікно",
   "Close all windows": "Закрити всі вікна",
   "Empty trash": "Очистити смітник",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "Застосунки, які комбінація закриття залишає відкритими",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Їх пропускає лише комбінація закриття. Док, огляд і заголовок вікна, як і раніше, закривають їх",
   "Hide the on-screen display over games": "Ховати екранний дисплей поверх ігор",
-  "Hide notifications over games": "Ховати сповіщення поверх ігор"
+  "Hide notifications over games": "Ховати сповіщення поверх ігор",
+  "Hide privacy indicators": "Ховати індикатори приватності",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Точки показуються там, де розташована панель, поки її закриває повноекранне вікно. Значки в панелі залишаються",
+  "Nowhere": "Ніде",
+  "Over games": "Поверх ігор",
+  "Over fullscreen windows": "Поверх повноекранних вікон"
 }

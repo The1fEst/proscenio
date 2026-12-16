@@ -1582,8 +1582,6 @@
   "Open folder": "Abrir pasta",
   "Notify after a screenshot": "Notificar após uma captura de tela",
   "Custom name": "Nome personalizado",
-  "Privacy indicators over fullscreen windows": "Indicadores de privacidade sobre janelas em tela cheia",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "Mostra um ponto onde fica a barra para cada microfone, compartilhamento de tela ou câmera em uso",
   "New window": "Nova janela",
   "Close all windows": "Fechar todas as janelas",
   "Empty trash": "Esvaziar a lixeira",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "Apps que o atalho de fechar deixa abertos",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Só o atalho de fechar os ignora. O dock, a visão geral e a barra de título continuam fechando-os",
   "Hide the on-screen display over games": "Ocultar a exibição na tela sobre jogos",
-  "Hide notifications over games": "Ocultar notificações sobre jogos"
+  "Hide notifications over games": "Ocultar notificações sobre jogos",
+  "Hide privacy indicators": "Ocultar indicadores de privacidade",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Os pontos aparecem onde fica a barra enquanto uma janela em tela cheia a cobre. Os chips da barra permanecem",
+  "Nowhere": "Em lugar nenhum",
+  "Over games": "Sobre jogos",
+  "Over fullscreen windows": "Sobre janelas em tela cheia"
 }

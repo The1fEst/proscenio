@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use super::{
     BLUETOOTH_MEDIA_BUTTONS, CHEATSHEET_SUPER_KEY, Config, CornerStyle, DARK_MODE_DARK_FROM,
     DARK_MODE_LIGHT_FROM, DATE_FORMAT, DOCK_PINNED_APPS, NIGHT_FROM, NIGHT_TO,
-    NIGHT_TRANSITION_MINUTES, RegionOptions, SLIDESHOW_INTERVAL_MINUTES,
+    NIGHT_TRANSITION_MINUTES, PrivacyDotsHideScope, RegionOptions, SLIDESHOW_INTERVAL_MINUTES,
     SLIDESHOW_INTERVAL_RANGE_MINUTES, ScheduleMode, SlideshowOrder, TIME_FORMAT,
 };
 use crate::core::paths;
@@ -227,7 +227,7 @@ impl Config {
                 .and_then(Value::as_i64)
                 .unwrap_or(0) as i32,
             verbose: flag(&bar, "verbose", true),
-            should_show_privacy_dots_in_fullscreen: flag(&bar, "privacyDotsInFullscreen", true),
+            privacy_dots_hide_scope: parse_privacy_dots_hide_scope(&bar),
             workspaces_shown: bar
                 .pointer("/workspaces/shown")
                 .and_then(Value::as_i64)
@@ -538,6 +538,19 @@ fn flag(node: &Value, key: &str, default: bool) -> bool {
     node.get(key).and_then(Value::as_bool).unwrap_or(default)
 }
 
+fn parse_privacy_dots_hide_scope(bar: &Value) -> PrivacyDotsHideScope {
+    bar.get("hidePrivacyDots")
+        .and_then(Value::as_str)
+        .and_then(PrivacyDotsHideScope::parse)
+        .unwrap_or_else(|| {
+            if flag(bar, "privacyDotsInFullscreen", true) {
+                PrivacyDotsHideScope::Nowhere
+            } else {
+                PrivacyDotsHideScope::Fullscreen
+            }
+        })
+}
+
 fn parse_schedule_mode(node: Option<&Value>) -> ScheduleMode {
     match node.and_then(Value::as_str) {
         Some("sun") => ScheduleMode::Sun,
@@ -751,12 +764,60 @@ mod tests {
     }
 
     #[test]
-    fn privacy_dots_over_fullscreen_windows_are_on_unless_switched_off() {
-        assert!(Config::parse(&json!({})).should_show_privacy_dots_in_fullscreen);
-        let enabled_root = json!({ "bar": { "privacyDotsInFullscreen": true } });
-        assert!(Config::parse(&enabled_root).should_show_privacy_dots_in_fullscreen);
-        let disabled_root = json!({ "bar": { "privacyDotsInFullscreen": false } });
-        assert!(!Config::parse(&disabled_root).should_show_privacy_dots_in_fullscreen);
+    fn privacy_dots_are_hidden_where_the_new_key_says_else_as_the_old_switch_did() {
+        let parse = |bar: Value| Config::parse(&json!({ "bar": bar })).privacy_dots_hide_scope;
+        let cases = [
+            (json!({}), PrivacyDotsHideScope::Nowhere),
+            (
+                json!({ "hidePrivacyDots": "games" }),
+                PrivacyDotsHideScope::Games,
+            ),
+            (
+                json!({ "hidePrivacyDots": "fullscreen" }),
+                PrivacyDotsHideScope::Fullscreen,
+            ),
+            (
+                json!({ "hidePrivacyDots": "nowhere", "privacyDotsInFullscreen": false }),
+                PrivacyDotsHideScope::Nowhere,
+            ),
+            (
+                json!({ "privacyDotsInFullscreen": true }),
+                PrivacyDotsHideScope::Nowhere,
+            ),
+            (
+                json!({ "privacyDotsInFullscreen": false }),
+                PrivacyDotsHideScope::Fullscreen,
+            ),
+            (
+                json!({ "hidePrivacyDots": "everywhere", "privacyDotsInFullscreen": false }),
+                PrivacyDotsHideScope::Fullscreen,
+            ),
+            (
+                json!({ "hidePrivacyDots": 3 }),
+                PrivacyDotsHideScope::Nowhere,
+            ),
+        ];
+        for (bar, expected) in cases {
+            assert_eq!(parse(bar.clone()), expected, "{bar}");
+        }
+    }
+
+    #[test]
+    fn privacy_dots_hide_over_games_or_over_every_fullscreen_window_as_chosen() {
+        for (scope, is_game_on_screen, expected) in [
+            (PrivacyDotsHideScope::Nowhere, true, false),
+            (PrivacyDotsHideScope::Nowhere, false, false),
+            (PrivacyDotsHideScope::Games, true, true),
+            (PrivacyDotsHideScope::Games, false, false),
+            (PrivacyDotsHideScope::Fullscreen, true, true),
+            (PrivacyDotsHideScope::Fullscreen, false, true),
+        ] {
+            assert_eq!(
+                scope.hides(is_game_on_screen),
+                expected,
+                "{scope:?} {is_game_on_screen}"
+            );
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ use std::rc::{Rc, Weak};
 use crate::core::config::{self, CLOSE_SHORTCUT_KEPT_CLASSES};
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
+use crate::panels::settings::pages::desktop::appearance::bar::add_privacy_dots_choice;
 use crate::panels::settings::pages::software::apps::windowrules::{
     build_class_add_button, build_class_card, build_class_field,
 };
@@ -81,6 +82,7 @@ struct Rows {
     bar_switch: Rc<ConfigSwitch>,
     hide_osd_switch: Rc<ConfigSwitch>,
     hide_notifications_switch: Rc<ConfigSwitch>,
+    privacy_dots_section: gtk4::Box,
     lists: [gtk4::Box; 2],
 }
 
@@ -114,7 +116,7 @@ impl Rows {
         self.bar_switch.set_enabled(is_enabled);
         self.hide_osd_switch.set_enabled(is_enabled);
         self.hide_notifications_switch.set_enabled(is_enabled);
-        for list in &self.lists {
+        for list in std::iter::once(&self.privacy_dots_section).chain(&self.lists) {
             let root = Page::subsection_root(list);
             root.set_sensitive(is_enabled);
             root.set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
@@ -267,6 +269,12 @@ pub fn build(context: &Context) -> Rc<Page> {
         config::GAMES_HIDE_NOTIFICATIONS,
         false,
     );
+    let privacy_dots_section = page.subsection(
+        &games_section,
+        &tr("Hide privacy indicators"),
+        &tr("The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay"),
+    );
+    add_privacy_dots_choice(&page, &privacy_dots_section);
     let class_tip = tr(
         "The application is matched by its window class, which is what hyprctl clients calls class",
     );
@@ -283,6 +291,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         bar_switch,
         hide_osd_switch,
         hide_notifications_switch,
+        privacy_dots_section,
         lists: [
             add_list(
                 &page,

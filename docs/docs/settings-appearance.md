@@ -380,11 +380,14 @@ rounded corners.
 | Show background | `bar.showBackground` | off |
 | Shadow when floating | `bar.floatStyleShadow` | on, live only with the background shown and the Float style |
 | Verbose | `bar.verbose` | on |
-| Privacy indicators over fullscreen windows | `bar.privacyDotsInFullscreen` | on |
+| Hide privacy indicators | `bar.hidePrivacyDots` | Nowhere |
 
 **Verbose** shows the date next to the clock, and the utility buttons.
-**Privacy indicators over fullscreen windows** shows the [privacy dots](bar.md) where the bar sits
-while a fullscreen window covers it; the chips in the bar stay either way.
+**Hide privacy indicators** chooses where the [privacy dots](bar.md) that show where the bar sits while
+a fullscreen window covers it stay hidden: **Nowhere**, **Over games** or **Over fullscreen windows**.
+The chips in the bar stay in every case. The same choice is on [Apps → Games](settings-apps.md#games),
+where it is usable only while **Recognize games** is on; it does not depend on that switch here, and
+without recognized games **Over games** hides nothing. Both write `bar.hidePrivacyDots`.
 
 **Monitors** has a switch per monitor, labeled with its model and connector name. They write
 `bar.screenList`, the connectors that get a bar; an empty list, which is also what turning every

@@ -1582,8 +1582,6 @@
   "Open folder": "Открыть папку",
   "Notify after a screenshot": "Уведомлять после снимка экрана",
   "Custom name": "Своё название",
-  "Privacy indicators over fullscreen windows": "Индикаторы приватности над полноэкранными окнами",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "Показывает точку на месте панели для каждого используемого микрофона, демонстрации экрана или камеры",
   "New window": "Новое окно",
   "Close all windows": "Закрыть все окна",
   "Empty trash": "Очистить корзину",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "Приложения, которые не закрываются сочетанием клавиш",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Не действует только сочетание клавиш. Док, обзор и кнопка в заголовке окна закрывают их как обычно",
   "Hide the on-screen display over games": "Скрывать экранное отображение поверх игр",
-  "Hide notifications over games": "Скрывать уведомления поверх игр"
+  "Hide notifications over games": "Скрывать уведомления поверх игр",
+  "Hide privacy indicators": "Скрывать индикаторы приватности",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Точки показываются там, где находится панель, пока её закрывает полноэкранное окно. Значки в панели остаются",
+  "Nowhere": "Нигде",
+  "Over games": "Поверх игр",
+  "Over fullscreen windows": "Поверх полноэкранных окон"
 }

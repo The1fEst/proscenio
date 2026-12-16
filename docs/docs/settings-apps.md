@@ -175,6 +175,7 @@ Everything starts off.
 | Show games in the bar | Ends the bar's workspace row with a [gamepad cell](workspaces.md#the-games-cell) while a game window is open; a click on it [switches to a game](workspaces.md#switching-to-a-game). Stored as `bar.workspaces.showGames` in `config.toml`, apart from the window rules. |
 | Hide the on-screen display over games | Does not show the [on-screen display](osd.md#where-and-for-how-long) on a monitor that has a game on screen. Stored as `games.hideOsd` in `config.toml`, off by default, apart from the window rules. |
 | Hide notifications over games | Shows no [notification popup](notifications.md#popups) while a game is on screen on the monitor that shows popups. Stored as `games.hideNotifications` in `config.toml`, off by default, apart from the window rules. |
+| Hide privacy indicators | Chooses where the [privacy dots](bar.md#privacy-indicator) stay hidden: **Nowhere**, **Over games** or **Over fullscreen windows**. The same choice is on [Appearance → Bar](settings-appearance.md#appearance). Stored as `bar.hidePrivacyDots` in `config.toml`, **Nowhere** by default. |
 
 A game is on screen on a monitor while that monitor shows the workspace the game window is on, the
 games workspace included. Focus does not matter, and a game on a workspace no monitor shows is not on

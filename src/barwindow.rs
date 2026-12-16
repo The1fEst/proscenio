@@ -6,7 +6,7 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 
 use crate::connector;
-use crate::core::config::Config;
+use crate::core::config::{Config, PrivacyDotsHideScope};
 use crate::core::scope::Scope;
 use crate::panels::bar;
 use crate::services::Services;
@@ -190,12 +190,13 @@ pub fn open_bar(
     window.add_controller(hover);
 
     let reserve = reserve::Reserve::new(app, monitor, edge, RESERVE_NAMESPACE);
-    let privacy_dots = config
-        .should_show_privacy_dots_in_fullscreen
+    let privacy_dots = (config.privacy_dots_hide_scope != PrivacyDotsHideScope::Fullscreen)
         .then(|| bar::privacydots::PrivacyDots::new(app, monitor, config, &services.device_usage));
     let show: Rc<dyn Fn()> = Rc::new({
         let states = services.states.clone();
         let fullscreen = services.fullscreen.clone();
+        let games = services.games.clone();
+        let hide_scope = config.privacy_dots_hide_scope;
         let connector = connector(monitor);
         let window = window.clone();
         move || {
@@ -204,7 +205,7 @@ pub fn open_bar(
                 reserve.hold(window.exclusive_zone());
                 window.set_visible(false);
                 if let Some(privacy_dots) = &privacy_dots {
-                    privacy_dots.set_covered(true);
+                    privacy_dots.set_covered(!hide_scope.hides(games.is_on_screen(&connector)));
                 }
                 return;
             }
@@ -219,6 +220,12 @@ pub fn open_bar(
         let show = show.clone();
         move || show()
     }));
+    if config.privacy_dots_hide_scope == PrivacyDotsHideScope::Games {
+        scope.keep(services.games.subscribe({
+            let show = show.clone();
+            move || show()
+        }));
+    }
 
     let super_show_timer: Rc<RefCell<Option<gtk4::glib::SourceId>>> = Rc::new(RefCell::new(None));
     scope.keep(services.states.subscribe({

@@ -1582,8 +1582,6 @@
   "Open folder": "フォルダを開く",
   "Notify after a screenshot": "スクリーンショットの後に通知する",
   "Custom name": "カスタム名",
-  "Privacy indicators over fullscreen windows": "全画面ウィンドウ上のプライバシーインジケーター",
-  "Shows a dot where the bar sits for each microphone, screen share or camera in use": "使用中のマイク、画面共有、カメラごとに、バーのある位置にドットを表示します",
   "New window": "新しいウィンドウ",
   "Close all windows": "すべてのウィンドウを閉じる",
   "Empty trash": "ごみ箱を空にする",
@@ -1786,5 +1784,10 @@
   "Apps the close shortcut leaves open": "閉じるショートカットで閉じないアプリ",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "スキップされるのは閉じるショートカットだけです。ドック、概要、タイトルバーからは引き続き閉じられます",
   "Hide the on-screen display over games": "ゲームの上では画面表示を隠す",
-  "Hide notifications over games": "ゲームの上では通知を隠す"
+  "Hide notifications over games": "ゲームの上では通知を隠す",
+  "Hide privacy indicators": "プライバシーインジケーターを隠す",
+  "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "全画面ウィンドウがバーを覆っている間、バーのある位置にドットが表示されます。バーのチップはそのまま残ります",
+  "Nowhere": "どこでも隠さない",
+  "Over games": "ゲームの上",
+  "Over fullscreen windows": "全画面ウィンドウの上"
 }
