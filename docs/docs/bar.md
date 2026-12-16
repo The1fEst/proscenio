@@ -530,7 +530,8 @@ From top to bottom:
 
 The vertical bar has no weather, utility buttons, recording indicator, WireGuard indicator or scroll
 hints. Screen width does not shorten it, and its tray never folds into the overflow menu. Hug corners
-sit on its inner side at both ends, popups open beside it, and the special workspace pill reads `S`.
+sit on its inner side at both ends, popups open beside it, and the
+[special workspace pill](workspaces.md#the-special-workspace) reads `S`.
 
 ## Settings reference
 

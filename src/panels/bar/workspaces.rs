@@ -798,7 +798,11 @@ fn special_pill(
         SPECIAL_TEXT_SIZE,
         "wght=450",
     )));
-    layout.set_text(if look.vertical { "S" } else { &state.special });
+    layout.set_text(&if look.vertical {
+        "S".to_owned()
+    } else {
+        format_special_label(&state.special)
+    });
     let (text_width, text_height) = layout.pixel_size();
 
     motion.special_length.to(if look.vertical {
@@ -838,6 +842,13 @@ fn special_pill(
     let _ = cr.pop_group_to_source();
     let _ = cr.paint_with_alpha(blur);
     let _ = cr.restore();
+}
+
+fn format_special_label(name: &str) -> String {
+    name.strip_prefix("proscenio-")
+        .unwrap_or(name)
+        .replace(['-', '_'], " ")
+        .to_uppercase()
 }
 
 fn box_blur(surface: &mut cairo::ImageSurface, radius: i32) {
@@ -921,6 +932,19 @@ fn set_source(cr: &cairo::Context, color: RGBA) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_special_workspace_label_is_upper_case_without_the_proscenio_prefix() {
+        for (name, label) in [
+            ("proscenio-games", "GAMES"),
+            ("magic", "MAGIC"),
+            ("my-notes", "MY NOTES"),
+            ("scratch_pad", "SCRATCH PAD"),
+            ("proscenio", "PROSCENIO"),
+        ] {
+            assert_eq!(format_special_label(name), label);
+        }
+    }
 
     #[test]
     fn a_blur_pass_fades_content_at_the_edge_into_transparency() {

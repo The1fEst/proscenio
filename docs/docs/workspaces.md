@@ -122,7 +122,9 @@ the on-secondary-container color in dark mode and the on-primary color in light 
 
 While the screen has a special workspace open, the regular cells blur, darken and shrink slightly,
 and a primary-colored pill with the special workspace's name takes their place, without its
-`special:` prefix. On a vertical bar the pill reads `S`. Pointing at the row brings the regular
+`special:` prefix, in upper case, with dashes and underscores shown as spaces and a leading
+`proscenio-` dropped: `special:proscenio-games` reads `GAMES`, `special:my-notes` reads `MY NOTES`.
+On a vertical bar the pill reads `S`. Pointing at the row brings the regular
 cells back into focus for as long as the pointer stays; leaving blurs them again.
 
 ## Input
