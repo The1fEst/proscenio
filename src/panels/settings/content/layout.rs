@@ -8,35 +8,18 @@ use crate::ui::widgets::display::loading::LoadingIndicator;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
+use crate::ui::widgets::layout::linkrow::{self, LINK_HEIGHT, strip_height};
 use crate::ui::widgets::layout::row::Row;
 use crate::ui::widgets::overlay::tooltip::Tooltip;
 
 const SECTION_HEADER_SPACING: i32 = 6;
-const SECTION_CONTENT_SPACING: i32 = 4;
 const SUBSECTION_TOP: i32 = 4;
 const SUBSECTION_SPACING: i32 = 2;
 const SUBSECTION_LABEL_START: i32 = 2;
 const ROW_GAP: i32 = 4;
-const LINK_HEIGHT: i32 = 56;
-const LINK_PADDING: i32 = 12;
-const LINK_SPACING: i32 = 12;
 const NOTICE_SPACING: i32 = 8;
 const BUSY_SIZE: i32 = 18;
 const BUSY_MARGIN: i32 = 4;
-
-/// The QML symbol loader gives its item a width and no height, so a row sizes to its
-/// text and the symbol hangs across the middle of it.
-fn strip_height(child: &impl IsA<gtk4::Widget>) -> gtk4::Widget {
-    let width = child.measure(gtk4::Orientation::Horizontal, -1).1;
-    let slot = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-    slot.set_size_request(width, 0);
-    let overlay = gtk4::Overlay::new();
-    overlay.set_child(Some(&slot));
-    child.set_valign(gtk4::Align::Center);
-    overlay.add_overlay(child);
-    overlay.set_valign(gtk4::Align::Center);
-    overlay.upcast()
-}
 
 impl Page {
     pub fn section(&self, icon: &str, title: &str) -> gtk4::Box {
@@ -67,8 +50,7 @@ impl Page {
             header.append(&Centered::new(&title_label));
             section.append(&header);
         }
-        let content = gtk4::Box::new(gtk4::Orientation::Vertical, SECTION_CONTENT_SPACING);
-        content.add_css_class(GROUP_CLASS);
+        let content = linkrow::build_group();
         section.append(&content);
         column.append(&section);
         content
@@ -243,40 +225,13 @@ impl Page {
         has_chevron: bool,
         action: impl Fn() + 'static,
     ) -> (RippleButton, gtk4::Label) {
-        let button = RippleButton::new(&self.theme);
-        button.set_radius(rounding::SMALL as f64);
-        button.set_look(Look {
-            background: |theme| theme.colors.col_layer2,
-            ..Look::default()
-        });
-        button.set_size_request(-1, LINK_HEIGHT);
-        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, LINK_SPACING);
-        if !icon.is_empty() {
+        let symbol = (!icon.is_empty()).then(|| {
             let symbol = text::symbol(icon, pixel_size::LARGER as f64);
             text::set_color(&symbol, "colOnSecondaryContainer");
-            row.append(&strip_height(&Centered::integral(&symbol)));
-        }
-        let lines = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        lines.set_hexpand(true);
-        lines.set_valign(gtk4::Align::Center);
-        let title_label = text::styled(title);
-        text::set_color(&title_label, "colOnLayer2");
-        title_label.set_xalign(0.0);
-        title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        lines.append(&Centered::filling_width(&title_label));
-        let detail = text::styled_sized(subtitle, pixel_size::SMALLER);
-        text::set_color(&detail, "colSubtext");
-        detail.set_xalign(0.0);
-        detail.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        detail.set_visible(!subtitle.is_empty());
-        lines.append(&Centered::filling_width(&detail));
-        row.append(&lines);
-        if has_chevron {
-            let chevron = text::symbol("chevron_right", pixel_size::LARGER as f64);
-            text::set_color(&chevron, "colSubtext");
-            row.append(&strip_height(&Centered::integral(&chevron)));
-        }
-        button.set_content(&row, LINK_PADDING, 0);
+            symbol
+        });
+        let (button, detail) =
+            linkrow::build_link_row(&self.theme, symbol.as_ref(), title, subtitle, has_chevron);
         button.connect_clicked(move |_| action());
         parent.add(&button);
         (button, detail)

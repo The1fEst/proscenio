@@ -27,8 +27,8 @@ use crate::ui::widgets::input::textfield::{Style, TextField};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::column::Column;
 use crate::ui::widgets::overlay::windowdialog::{
-    PADDING, Place, WindowDialog, button, button_row, list_item, progress, section_header,
-    separator, separator_place, spacer, title,
+    PADDING, Place, WindowDialog, action_button, button, button_row, list_item, progress,
+    section_header, separator, separator_place, spacer, title,
 };
 
 const LIST_TOP: f64 = -15.0;
@@ -242,19 +242,6 @@ fn device_symbol(icon: &str) -> &'static str {
     } else {
         "bluetooth"
     }
-}
-
-fn action_button(theme: &SharedTheme, label: &str, look: Look, color: &str) -> RippleButton {
-    let ripple_button = button(theme, label);
-    ripple_button.set_look(look);
-    if let Some(text) = ripple_button
-        .child()
-        .and_then(|holder| holder.first_child())
-        .and_downcast::<gtk4::Label>()
-    {
-        text::set_color(&text, color);
-    }
-    ripple_button
 }
 
 fn bluetooth(context: &Context) -> Rc<WindowDialog> {

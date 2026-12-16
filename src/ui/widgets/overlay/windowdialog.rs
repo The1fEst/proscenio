@@ -691,6 +691,19 @@ pub fn button(theme: &SharedTheme, text: &str) -> RippleButton {
     button
 }
 
+pub fn action_button(theme: &SharedTheme, label: &str, look: Look, color: &str) -> RippleButton {
+    let ripple_button = button(theme, label);
+    ripple_button.set_look(look);
+    if let Some(text) = ripple_button
+        .child()
+        .and_then(|holder| holder.first_child())
+        .and_downcast::<gtk4::Label>()
+    {
+        text::set_color(&text, color);
+    }
+    ripple_button
+}
+
 pub fn list_item(theme: &SharedTheme, is_active: bool) -> RippleButton {
     let button = RippleButton::new(theme);
     button.set_radius(0.0);

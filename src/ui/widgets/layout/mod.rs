@@ -4,6 +4,7 @@ pub mod fixedheight;
 pub mod fixedwidth;
 pub mod flow;
 pub mod group;
+pub mod linkrow;
 pub mod row;
 pub mod trimmedbin;
 pub mod viewport;
