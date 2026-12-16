@@ -1789,5 +1789,6 @@
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Les points s'affichent à l'emplacement de la barre tant qu'une fenêtre plein écran la recouvre. Les pastilles de la barre restent",
   "Nowhere": "Nulle part",
   "Over games": "Sur les jeux",
-  "Over fullscreen windows": "Sur les fenêtres plein écran"
+  "Over fullscreen windows": "Sur les fenêtres plein écran",
+  "Keep the screen on while a game is on screen": "Garder l'écran allumé tant qu'un jeu est affiché"
 }

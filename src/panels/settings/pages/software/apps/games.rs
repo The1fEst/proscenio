@@ -82,6 +82,7 @@ struct Rows {
     bar_switch: Rc<ConfigSwitch>,
     hide_osd_switch: Rc<ConfigSwitch>,
     hide_notifications_switch: Rc<ConfigSwitch>,
+    keep_screen_on_switch: Rc<ConfigSwitch>,
     privacy_dots_section: gtk4::Box,
     lists: [gtk4::Box; 2],
 }
@@ -116,6 +117,7 @@ impl Rows {
         self.bar_switch.set_enabled(is_enabled);
         self.hide_osd_switch.set_enabled(is_enabled);
         self.hide_notifications_switch.set_enabled(is_enabled);
+        self.keep_screen_on_switch.set_enabled(is_enabled);
         for list in std::iter::once(&self.privacy_dots_section).chain(&self.lists) {
             let root = Page::subsection_root(list);
             root.set_sensitive(is_enabled);
@@ -269,6 +271,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         config::GAMES_HIDE_NOTIFICATIONS,
         false,
     );
+    let keep_screen_on_switch = page.config_switch(
+        &games_section,
+        "coffee",
+        &tr("Keep the screen on while a game is on screen"),
+        config::GAMES_KEEP_SCREEN_ON,
+        false,
+    );
     let privacy_dots_section = page.subsection(
         &games_section,
         &tr("Hide privacy indicators"),
@@ -291,6 +300,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         bar_switch,
         hide_osd_switch,
         hide_notifications_switch,
+        keep_screen_on_switch,
         privacy_dots_section,
         lists: [
             add_list(

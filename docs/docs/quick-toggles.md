@@ -195,6 +195,12 @@ it; one restarted after the end finds it released. A click on the tile releases 
 it is off holds it with no end. One timer is armed for the end and is checked again after the
 computer resumes from sleep. The `inhibit` target of the [IPC](ipc.md) does the same from a script.
 
+**Keep the screen on while a game is on screen** on [Apps → Games](settings-apps.md#games) holds a
+second inhibitor of its own, `systemd-inhibit --what=idle:sleep --who=proscenio --why="Game on screen" cat`.
+It starts when the first game is on screen on any monitor and ends when none is, and it neither changes
+nor shows this toggle, nor is saved in `states.json`. Its `cat` reads a pipe from the shell too, so it
+ends when the shell exits or crashes.
+
 ### Power Profile
 
 Steps through power-profiles-daemon's profiles: Power Saver, Balanced, Performance and back to Power

@@ -22,6 +22,7 @@ pub const OSD_MICROPHONE: &str = "/osd/microphone";
 pub const OSD_AUDIO_OUTPUT: &str = "/osd/audioOutput";
 pub const OSD_POWER_PROFILE: &str = "/osd/powerProfile";
 pub const GAMES_HIDE_OSD: &str = "/games/hideOsd";
+pub const GAMES_KEEP_SCREEN_ON: &str = "/games/keepScreenOn";
 pub const GAMES_HIDE_NOTIFICATIONS: &str = "/games/hideNotifications";
 pub const PRIVACY_DOTS_HIDE_SCOPE: &str = "/bar/hidePrivacyDots";
 pub const LEGACY_PRIVACY_DOTS_IN_FULLSCREEN: &str = "/bar/privacyDotsInFullscreen";

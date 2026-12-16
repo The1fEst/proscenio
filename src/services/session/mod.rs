@@ -7,6 +7,7 @@ pub mod darkmode;
 pub mod deadline;
 pub mod deadlineipc;
 pub mod forecast;
+pub mod gameinhibitor;
 pub mod location;
 pub mod notes;
 mod schedule;
@@ -69,6 +70,18 @@ const KELVIN_STEP: f64 = 10.0;
 const DAY_SECONDS: i32 = 24 * 60 * 60;
 const INHIBIT: [&str; 2] = ["idle", "inhibit"];
 const INHIBIT_UNTIL: [&str; 2] = ["idle", "inhibitUntil"];
+
+pub fn start_inhibitor(reason: &str) -> Option<process::Running> {
+    let mut command = process::quiet(&[
+        "systemd-inhibit",
+        "--what=idle:sleep",
+        "--who=proscenio",
+        &format!("--why={reason}"),
+        "cat",
+    ]);
+    command.stdin(std::process::Stdio::piped());
+    process::start(command)
+}
 
 fn temperature_at(now: i32, night: &Night) -> Option<i32> {
     let start = night.from - night.transition;
@@ -405,15 +418,7 @@ impl Session {
     pub fn keep_awake(&self, hold: Hold) {
         let mut inhibitor = self.inhibitor.borrow_mut();
         if inhibitor.is_none() {
-            let mut command = process::quiet(&[
-                "systemd-inhibit",
-                "--what=idle:sleep",
-                "--who=proscenio",
-                "--why=Keep awake",
-                "cat",
-            ]);
-            command.stdin(std::process::Stdio::piped());
-            *inhibitor = process::start(command);
+            *inhibitor = start_inhibitor("Keep awake");
         }
         let is_held = inhibitor.is_some();
         drop(inhibitor);

@@ -61,6 +61,13 @@ impl Games {
             .any(|game| game.is_visible_on(monitor))
     }
 
+    pub fn is_any_on_screen(&self) -> bool {
+        self.games
+            .borrow()
+            .iter()
+            .any(|game| game.visible_monitor.is_some())
+    }
+
     pub fn list(&self) -> Vec<Game> {
         self.games.borrow().clone()
     }
@@ -71,6 +78,12 @@ impl Games {
             games: Rc::new(RefCell::new(games)),
             listeners: Rc::default(),
         }
+    }
+
+    #[cfg(test)]
+    pub fn replace_all(&self, games: Vec<Game>) {
+        self.games.replace(games);
+        self.listeners.notify();
     }
 
     pub fn fetch(&self) -> Vec<Game> {

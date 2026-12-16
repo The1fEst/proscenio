@@ -1789,5 +1789,6 @@
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Точки показуються там, де розташована панель, поки її закриває повноекранне вікно. Значки в панелі залишаються",
   "Nowhere": "Ніде",
   "Over games": "Поверх ігор",
-  "Over fullscreen windows": "Поверх повноекранних вікон"
+  "Over fullscreen windows": "Поверх повноекранних вікон",
+  "Keep the screen on while a game is on screen": "Не вимикати екран, поки на екрані гра"
 }

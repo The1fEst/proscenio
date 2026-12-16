@@ -1789,5 +1789,6 @@
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Titik muncul di tempat bilah berada saat jendela layar penuh menutupinya. Chip di bilah tetap tampil",
   "Nowhere": "Tidak di mana pun",
   "Over games": "Di atas game",
-  "Over fullscreen windows": "Di atas jendela layar penuh"
+  "Over fullscreen windows": "Di atas jendela layar penuh",
+  "Keep the screen on while a game is on screen": "Biarkan layar menyala selama ada game di layar"
 }

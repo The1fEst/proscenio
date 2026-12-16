@@ -47,6 +47,7 @@ use crate::services::session::Session;
 use crate::services::session::agenda::Agenda;
 use crate::services::session::background::BackgroundTasks;
 use crate::services::session::darkmode::DarkModeSchedule;
+use crate::services::session::gameinhibitor::GameInhibitor;
 use crate::services::session::location::Location;
 use crate::services::session::notes::Notes;
 use crate::services::session::states::States;
@@ -61,6 +62,7 @@ pub struct Services {
     pub hypr: HyprState,
     pub fullscreen: Fullscreen,
     pub games: Games,
+    _game_inhibitor: std::rc::Rc<GameInhibitor>,
     pub urgent_windows: UrgentWindows,
     pub cursor_hider: CursorHider,
     _close_guard: CloseGuard,
@@ -109,6 +111,7 @@ impl Services {
         let audio = Audio::new();
         let device_usage = DeviceUsage::new(&events, &hypr, audio.clone());
         let games = Games::new(&hypr);
+        let game_inhibitor = GameInhibitor::new(&games);
         let notifications = Notifications::new(
             config,
             session.clone(),
@@ -130,6 +133,7 @@ impl Services {
             xkb: Xkb::new(&events),
             fullscreen: Fullscreen::new(&hypr),
             games,
+            _game_inhibitor: game_inhibitor,
             urgent_windows: UrgentWindows::new(&events),
             cursor_hider: CursorHider::new(&events, &hypr),
             _close_guard: CloseGuard::new(&events, &config.close_shortcut_kept_classes),

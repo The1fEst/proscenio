@@ -1789,5 +1789,6 @@
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Noktalar, tam ekran bir pencere çubuğu kapatırken çubuğun bulunduğu yerde görünür. Çubuktaki çipler kalır",
   "Nowhere": "Hiçbir yerde",
   "Over games": "Oyunların üzerinde",
-  "Over fullscreen windows": "Tam ekran pencerelerin üzerinde"
+  "Over fullscreen windows": "Tam ekran pencerelerin üzerinde",
+  "Keep the screen on while a game is on screen": "Ekranda bir oyun varken ekranı açık tut"
 }

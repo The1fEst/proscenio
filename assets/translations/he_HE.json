@@ -1789,5 +1789,6 @@
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "הנקודות מופיעות במקום שבו הסרגל נמצא כל עוד חלון במסך מלא מכסה אותו. השבבים בסרגל נשארים",
   "Nowhere": "בשום מקום",
   "Over games": "מעל משחקים",
-  "Over fullscreen windows": "מעל חלונות במסך מלא"
+  "Over fullscreen windows": "מעל חלונות במסך מלא",
+  "Keep the screen on while a game is on screen": "השאר את המסך דלוק בזמן שמשחק מוצג על המסך"
 }
