@@ -45,9 +45,11 @@ thread_local! {
 pub struct Backdrop {
     pub texture: Option<gdk::Texture>,
     pub blur_texture: Option<gdk::Texture>,
+    pub path: String,
     pub size: (f64, f64),
     pub origin: (f64, f64),
     pub is_safety_enforced: bool,
+    pub is_pending: bool,
     pub clock_random_position: Option<(f64, f64)>,
 }
 
@@ -83,6 +85,7 @@ fn notify_backdrop(connector: &str) {
 
 struct Image {
     texture: gdk::Texture,
+    path: String,
     width: f64,
     height: f64,
     is_vertical: bool,
@@ -102,6 +105,7 @@ struct Background {
     source: RefCell<String>,
     image: RefCell<Option<Image>>,
     blur_texture: RefCell<Option<gdk::Texture>>,
+    pending_count: Cell<u32>,
     x: Rc<anim::Motion>,
     y: Rc<anim::Motion>,
     margins: Cell<[i32; 4]>,
@@ -168,6 +172,7 @@ pub fn open(
         source: RefCell::new(String::new()),
         image: RefCell::new(None),
         blur_texture: RefCell::new(None),
+        pending_count: Cell::new(0),
         is_placed: Cell::new(false),
         is_sidebar_open: Cell::new(false),
         is_safety_enforced: Cell::new(false),
@@ -326,6 +331,11 @@ impl Background {
                 .as_ref()
                 .map(|image| image.texture.clone()),
             blur_texture: self.blur_texture.borrow().clone(),
+            path: self
+                .image
+                .borrow()
+                .as_ref()
+                .map_or_else(String::new, |image| image.path.clone()),
             size: self
                 .image
                 .borrow()
@@ -333,6 +343,7 @@ impl Background {
                 .map_or((0.0, 0.0), |image| (image.width, image.height)),
             origin: (self.x.target().round(), self.y.target().round()),
             is_safety_enforced: self.is_safety_enforced.get(),
+            is_pending: self.pending_count.get() > 0,
             clock_random_position: self.clock.random_position(),
         }
     }
@@ -429,13 +440,16 @@ impl Background {
         let is_vertical = self.config.parallax_vertical
             || (self.config.parallax_auto_vertical && source_height > source_width);
 
+        self.pending_count.set(self.pending_count.get() + 1);
         let background = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let path = PathBuf::from(&wallpaper);
-            let Some(texture) = crate::ui::image::texture(path, (width, height)).await else {
+            let texture = crate::ui::image::texture(path, (width, height)).await;
+            let Some(background) = background.upgrade() else {
                 return;
             };
-            let Some(background) = background.upgrade() else {
+            background.finish_pending();
+            let Some(texture) = texture else {
                 return;
             };
             if *background.source.borrow() != wallpaper {
@@ -445,6 +459,7 @@ impl Background {
                 width: texture.width() as f64,
                 height: texture.height() as f64,
                 texture,
+                path: wallpaper,
                 is_vertical,
             }));
             background.is_placed.set(false);
@@ -455,31 +470,43 @@ impl Background {
         });
     }
 
+    fn finish_pending(&self) {
+        self.pending_count.set(self.pending_count.get() - 1);
+        notify_backdrop(&self.monitor);
+    }
+
     fn reblur(self: &Rc<Self>) {
         self.blur_texture.replace(None);
         notify_backdrop(&self.monitor);
-        let wallpaper = self.source.borrow().clone();
-        let Some(size) = self
-            .image
-            .borrow()
-            .as_ref()
-            .map(|image| (image.width as i32, image.height as i32))
-        else {
+        let Some((image_path, size)) = self.image.borrow().as_ref().map(|image| {
+            (
+                image.path.clone(),
+                (image.width as i32, image.height as i32),
+            )
+        }) else {
             return;
         };
         let Some(sigma) = read_blur_sigma() else {
             return;
         };
+        self.pending_count.set(self.pending_count.get() + 1);
         let background = Rc::downgrade(self);
         glib::spawn_future_local(async move {
-            let path = PathBuf::from(&wallpaper);
-            let Some(texture) = crate::ui::image::blurred_texture(path, size, sigma).await else {
-                return;
-            };
+            let path = PathBuf::from(&image_path);
+            let texture = crate::ui::image::blurred_texture(path, size, sigma).await;
             let Some(background) = background.upgrade() else {
                 return;
             };
-            if *background.source.borrow() != wallpaper || read_blur_sigma() != Some(sigma) {
+            background.finish_pending();
+            let Some(texture) = texture else {
+                return;
+            };
+            let is_current = background
+                .image
+                .borrow()
+                .as_ref()
+                .is_some_and(|image| image.path == image_path);
+            if !is_current || read_blur_sigma() != Some(sigma) {
                 return;
             }
             background.blur_texture.replace(Some(texture));
@@ -614,11 +641,15 @@ pub fn is_video(path: &str) -> bool {
 }
 
 pub fn is_safety_required(config: &Config, wallpaper: &str, network: &str) -> bool {
+    has_safety_keyword(config, wallpaper)
+        && contains_any(&network.to_lowercase(), &config.safety_networks)
+}
+
+pub fn has_safety_keyword(config: &Config, wallpaper: &str) -> bool {
     let wallpaper = wallpaper.to_lowercase();
     config.safety_wallpaper
         && !is_video(&wallpaper)
         && contains_any(&wallpaper, &config.safety_files)
-        && contains_any(&network.to_lowercase(), &config.safety_networks)
 }
 
 fn contains_any(text: &str, keywords: &[String]) -> bool {

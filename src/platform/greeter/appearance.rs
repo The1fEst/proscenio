@@ -6,6 +6,7 @@ use crate::platform::hyprland::hyprconfig::lua_string;
 
 pub const FILE: &str = "appearance.json";
 pub const SIZE_LIMIT_BYTES: u64 = 256 * 1024;
+pub const CLOCK_ENABLE: &str = "/background/widgets/clock/enable";
 pub const QUOTE_TEXT: &str = "/background/widgets/clock/quote/text";
 pub const QUOTE_ENABLE: &str = "/background/widgets/clock/quote/enable";
 const WALLPAPER_LIMIT: usize = 16;
@@ -144,7 +145,7 @@ const SETTINGS: [(&str, SettingKind); 47] = [
         "/background/widgets/clock/digital/vertical",
         SettingKind::Flag,
     ),
-    ("/background/widgets/clock/enable", SettingKind::Flag),
+    (CLOCK_ENABLE, SettingKind::Flag),
     (
         "/background/widgets/clock/placementStrategy",
         SettingKind::Text(32),
@@ -262,7 +263,7 @@ impl MonitorLayout {
     }
 }
 
-const KEYBOARD_OPTIONS: [(&str, &str); 5] = [
+pub const KEYBOARD_OPTIONS: [(&str, &str); 5] = [
     ("kb_layout", "XKBLAYOUT"),
     ("kb_variant", "XKBVARIANT"),
     ("kb_options", "XKBOPTIONS"),

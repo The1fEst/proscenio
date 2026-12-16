@@ -17,7 +17,6 @@ use crate::ui::theme;
 const DIRECTORY: &str = "proscenio-greeter";
 const HYPRLAND_FILE: &str = "hyprland.lua";
 const CONSOLE_PATH: &str = "/etc/vconsole.conf";
-const IMAGE_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
 const IMAGE_SIDE_LIMIT: usize = 16384;
 const RGB_BYTES: usize = 3;
 
@@ -103,9 +102,11 @@ impl UserAppearance {
         let mut backdrop = Backdrop {
             texture: None,
             blur_texture: None,
+            path: String::new(),
             size: (0.0, 0.0),
             origin: (0.0, 0.0),
             is_safety_enforced: false,
+            is_pending: false,
             clock_random_position: None,
         };
         let Some((wallpaper, texture)) = image else {
@@ -132,7 +133,7 @@ impl UserAppearance {
         let bytes = self
             .reader
             .as_ref()?
-            .read(file, IMAGE_LIMIT_BYTES)
+            .read(file, storage::IMAGE_LIMIT_BYTES as u64)
             .inspect_err(|error| eprintln!("greeter: no wallpaper: {error}"))
             .ok()?;
         let frame = ppm::parse(bytes)?;

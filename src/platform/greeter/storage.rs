@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub const ROOT: &str = "/var/lib/proscenio/greeter";
 pub const STATE_ROOT: &str = "/var/lib/proscenio/greeter-state";
+pub const IMAGE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 const DIRECTORY_MODE: u32 = 0o755;
 const FILE_MODE: u32 = 0o644;
 const O_NONBLOCK: i32 = 0o4000;

@@ -58,6 +58,43 @@ The session is the `Exec` line of `/usr/share/wayland-sessions/hyprland.desktop`
 `XDG_CURRENT_DESKTOP` and `XDG_SESSION_DESKTOP` from its `DesktopNames`. Without a usable entry it is
 `start-hyprland`. There is no menu for other sessions.
 
+## Appearance
+
+The session shell writes what the screen needs to `/var/lib/proscenio/greeter/<user>/`, a folder that
+belongs to that user. It does so three seconds after the last change to the settings, the colors, the
+wallpaper or the monitors, and writes only the files whose content differs. Nothing is written while
+`/var/lib/proscenio/greeter` does not exist; the shell looks for it when it starts.
+
+Everyone on the computer can read that folder, before any login and whether or not the home is
+encrypted:
+
+| In it | What |
+|---|---|
+| `<sha256>.ppm` | The wallpaper of the lock screen as it is shown there, blurred when `lock.blur.enable` is on, once per different picture |
+| `appearance.json`, `settings` | The fonts, the transparency, the time and date formats, the interface language, the battery level that counts as low, `requirePasswordToPower`, the lock screen's blur and text shapes, and the clock's style and place |
+| `appearance.json`, `palette` | The lock screen's colors |
+| `appearance.json`, `monitors` | Each monitor's connector, mode, position, scale and rotation |
+| `appearance.json`, `keyboard` | The keyboard layouts, variants, options, model and rules |
+
+The clock's quote is in the settings only while `background.widgets.clock.enable` and
+`background.widgets.clock.quote.enable` are on. The wallpaper's path is never written. A wallpaper
+whose path contains a keyword of the [work safety](background.md#work-safety) setting is left out on
+every network while that setting is on, though its colors stay in the palette. A video wallpaper and a
+picture over 64 MiB, which is about 22 million pixels, are left out too.
+
+The screen trusts none of it. It reads regular files that belong to that user and follows no links,
+takes at most 256 KiB of `appearance.json` and 64 MiB of a wallpaper, and drops every value outside its
+expected range. Without a usable folder it shows the built-in colors on a plain background, with the
+keyboard from `/etc/vconsole.conf` and each monitor in its preferred mode. The fonts have to be
+installed for the whole system; a font in the user's home is replaced by a fallback.
+
+A monitor that the session turns off lights up here, so that a computer started without its other
+monitors still shows the screen.
+
+The folder is created with the sticky bit, like `/tmp`, so a user can change their own export only.
+To stop the export, delete `/var/lib/proscenio/greeter` and its line in
+`/etc/tmpfiles.d/proscenio-greeter.conf`, then restart the shell.
+
 ## Setting it up
 
 The package installs these files in `/usr/share/proscenio/greeter` and enables none of them:
@@ -83,6 +120,8 @@ systemctl enable greetd.service
 ```
 
 Name the display manager in use instead of `sddm.service`, if it is another one.
+
+The session shell exports its appearance the next time it starts.
 
 Keep `lock.launchOnStartup` off, its default, or the session asks for the password a second time.
 

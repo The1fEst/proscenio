@@ -28,6 +28,7 @@ struct Source {
 #[derive(Clone)]
 pub(super) struct Picture {
     pub(super) texture: gdk::Texture,
+    pub(super) path: String,
     pub(super) size: (f64, f64),
     pub(super) is_blurred: bool,
     pub(super) source_color: Option<Rgb>,
@@ -200,6 +201,7 @@ impl LockWallpaper {
             wallpaper.has_failed.set(false);
             wallpaper.picture.replace(Some(Picture {
                 texture,
+                path: source.path.clone(),
                 size: (width as f64, height as f64),
                 is_blurred: source.sigma.is_some(),
                 source_color,

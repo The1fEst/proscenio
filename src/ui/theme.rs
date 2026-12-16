@@ -82,6 +82,10 @@ macro_rules! palette {
                 out
             }
 
+            pub fn roles(&self) -> Vec<(&'static str, RGBA)> {
+                vec![$((stringify!($key), self.$key),)*]
+            }
+
             pub fn set(&mut self, key: &str, color: RGBA) {
                 match key {
                     $(stringify!($key) => self.$key = color,)*
@@ -283,11 +287,7 @@ colors! {
 
 impl Colors {
     fn compute(m3: &M3, config: &Config, background_transparency: f32) -> Self {
-        let content = if config.transparency_automatic {
-            0.9
-        } else {
-            config.content_transparency
-        };
+        let content = find_content_transparency(config);
         let col_layer0_base = mix(
             m3.background,
             m3.primary,
@@ -547,6 +547,10 @@ impl Theme {
         }
     }
 
+    pub fn background_transparency(&self) -> f32 {
+        self.background_transparency
+    }
+
     pub fn css_variables(&self) -> String {
         format!("{}{}", self.colors.variables(), self.m3.variables())
     }
@@ -609,6 +613,14 @@ fn read_wallpaper_vibrancy(config: &Config) -> Option<f32> {
         .ok()
         .and_then(average)
         .map(|color| (hsl_saturation(color) + hsl_lightness(color)) / 2.0)
+}
+
+pub fn find_content_transparency(config: &Config) -> f32 {
+    if config.transparency_automatic {
+        0.9
+    } else {
+        config.content_transparency
+    }
 }
 
 fn transparency_for(vibrancy: Option<f32>, manual_transparency: f32, is_dark_mode: bool) -> f32 {

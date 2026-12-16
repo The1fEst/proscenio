@@ -50,9 +50,13 @@ pub fn parse(mut bytes: Vec<u8>) -> Option<Frame> {
 
 pub fn write(path: &Path, frame: &Frame) -> io::Result<()> {
     let mut writer = BufWriter::new(File::create(path)?);
-    write!(writer, "P6\n{} {}\n255\n", frame.width, frame.height)?;
-    writer.write_all(&frame.pixels)?;
+    encode(&mut writer, frame)?;
     writer.flush()
+}
+
+pub fn encode(writer: &mut impl Write, frame: &Frame) -> io::Result<()> {
+    write!(writer, "P6\n{} {}\n255\n", frame.width, frame.height)?;
+    writer.write_all(&frame.pixels)
 }
 
 #[cfg(test)]

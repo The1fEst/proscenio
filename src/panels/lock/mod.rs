@@ -1,3 +1,4 @@
+mod exporter;
 pub mod greeter;
 mod keyring;
 mod palette;
@@ -26,6 +27,7 @@ use crate::platform::wayland::locknotify::LockNotifier;
 use crate::platform::wayland::sessionlock::SessionLock;
 use crate::services::Services;
 use crate::ui::theme::SharedTheme;
+use exporter::GreeterExporter;
 use keyring::unlock_keyring;
 use palette::LockPalette;
 use surfaces::{Surface, SurfaceCallbacks, SurfaceSources};
@@ -158,6 +160,7 @@ pub struct Lock {
     unlock_timer: RefCell<Option<glib::SourceId>>,
     sleep_watcher: RefCell<Option<Rc<SleepWatcher>>>,
     sleep_timer: RefCell<Option<glib::SourceId>>,
+    _exporter: Option<Rc<GreeterExporter>>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -207,8 +210,10 @@ fn should_lock_at_start(
 impl Lock {
     pub fn new(theme: &SharedTheme, services: &Rc<Services>) -> Rc<Self> {
         let wallpaper = LockWallpaper::new(Some(&services.net));
+        let palette = LockPalette::new(theme, &wallpaper);
         let lock = Rc::new(Lock {
-            palette: LockPalette::new(theme, &wallpaper),
+            _exporter: GreeterExporter::start(&palette, &wallpaper, &services.events),
+            palette,
             services: services.clone(),
             instance: RefCell::new(None),
             context: Rc::new(Context {

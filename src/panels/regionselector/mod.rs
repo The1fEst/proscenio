@@ -5,7 +5,7 @@ pub(in crate::panels) mod ppm;
 mod renderer;
 pub mod screenshot;
 mod scroll;
-mod stitch;
+pub(in crate::panels) mod stitch;
 mod targets;
 
 use gtk4::gdk;
