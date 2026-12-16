@@ -27,9 +27,9 @@ The list comes from `dock.pinnedApps` and from Hyprland's list of windows:
   regular expressions in `dock.ignoredAppRegexes` gets no button; the match ignores case.
 - Up to three dots under an icon count the app's windows: short bars for one to three windows, small
   squares for more. They take the accent color while one of the app's windows has the focus.
-- Hyprland keeps no minimized state, so the dock calls a window minimized while it sits on a special
-  workspace that no monitor shows, such as a window moved to `special:minimized` or the hidden
-  scratchpad. Its dot is a 1 px outline instead of a filled bar, drawn after the filled ones and
+- Hyprland keeps no minimized state, so the dock calls a window minimized while it sits on
+  `special:minimized` and no monitor shows that workspace. A window on any other workspace, special or
+  not, is never minimized. Its dot is a 1 px outline instead of a filled bar, drawn after the filled ones and
   keeping the last of the three places when there are more windows than places, and its preview card
   is half transparent. The accent color follows the windows that are not minimized. Focusing a
   window on `special:minimized` (from the button, the context menu or its card) moves it

@@ -77,15 +77,14 @@ pub(super) fn is_monitor_idle(windows: &WindowList, connector: &str) -> bool {
     })
 }
 
-fn is_minimized(client: &Value, shown_special_workspaces: &[String]) -> bool {
-    client.pointer("/workspace/type").and_then(Value::as_str) == Some("special")
-        && !client
-            .pointer("/workspace/name")
-            .and_then(Value::as_str)
-            .is_some_and(|name| shown_special_workspaces.iter().any(|shown| shown == name))
-}
-
 const MINIMIZED_WORKSPACE: &str = "special:minimized";
+
+fn is_minimized(client: &Value, shown_special_workspaces: &[String]) -> bool {
+    client.pointer("/workspace/name").and_then(Value::as_str) == Some(MINIMIZED_WORKSPACE)
+        && !shown_special_workspaces
+            .iter()
+            .any(|name| name == MINIMIZED_WORKSPACE)
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum FocusAction {
@@ -309,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_on_a_special_workspace_that_no_monitor_shows_is_minimized() {
+    fn only_a_window_on_the_hidden_minimized_workspace_is_minimized() {
         let client = |address: &str, workspace_type: &str, workspace: &str| {
             serde_json::json!({
                 "address": address,
@@ -345,6 +344,22 @@ mod tests {
             [
                 ("0x1".to_owned(), false),
                 ("0x2".to_owned(), true),
+                ("0x3".to_owned(), false)
+            ]
+        );
+        assert_eq!(
+            minimized_states(Some(Vec::new())),
+            [
+                ("0x1".to_owned(), false),
+                ("0x2".to_owned(), true),
+                ("0x3".to_owned(), false)
+            ]
+        );
+        assert_eq!(
+            minimized_states(Some(vec!["special:minimized".to_owned()])),
+            [
+                ("0x1".to_owned(), false),
+                ("0x2".to_owned(), false),
                 ("0x3".to_owned(), false)
             ]
         );
