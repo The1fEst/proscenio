@@ -6,9 +6,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use super::menuitems::{MenuItem, build_items};
-use super::taskbar::{DotStyle, SEPARATOR, Window, choose_dot_styles, focus_window, targets};
+use super::taskbar::{DotStyle, SEPARATOR, Window, choose_dot_styles, targets};
 use super::{Dock, ELEVATION, GAPS_OUT, MOVE_MILLIS, Metrics, ROW_PADDING, refresh_docks};
 use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::windowfocus::focus_window;
 use crate::platform::system::desktop;
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::theme::{SharedTheme, rounding};

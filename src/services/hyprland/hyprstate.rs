@@ -43,7 +43,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    fn fetch() -> Self {
+    pub fn fetch() -> Self {
         let list = |command: &str| match hypr::json(command) {
             Some(Value::Array(items)) => Some(items),
             _ => None,
@@ -98,7 +98,7 @@ impl HyprState {
         self.inner.listeners.add(listener)
     }
 
-    fn refresh(&self) {
+    pub fn refresh(&self) {
         if self.inner.is_fetching.replace(true) {
             self.inner.is_stale.set(true);
             return;

@@ -12,6 +12,7 @@ pub mod keybinds;
 pub mod lockkeys;
 pub mod monitorrules;
 pub mod settingsmigration;
+pub mod windowfocus;
 pub mod windowrules;
 pub mod workspacegroups;
 pub mod workspacekeys;

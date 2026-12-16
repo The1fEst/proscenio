@@ -1,7 +1,7 @@
 ---
 title: Workspaces
 sidebar_label: Workspaces
-description: The workspace indicator in the middle of the bar, what its pills, dots, numbers and app icons mean, how it shows the special workspace and running games, and how to click, scroll and hold Super on it.
+description: The workspace indicator in the middle of the bar, what its pills, dots, numbers and app icons mean, how it shows the special workspace and running games, how to click, scroll and hold Super on it, and how to switch to a game.
 ---
 
 # Workspaces
@@ -138,13 +138,61 @@ by hand counts from the next window, workspace or focus change.
 While the screen shows `special:proscenio-games`, the circle fills with the primary color over
 200 ms, the way the active workspace is marked. The hover indicator reaches this cell too. An open
 special workspace does not blur or cover it: the name pill stays within the workspace cells, and a
-name too long for them is cut off with an ellipsis.
+name too long for them is cut off with an ellipsis. A click on it
+[switches to a game](#switching-to-a-game).
+
+## Switching to a game
+
+The `gamesToggle` [shortcut](shortcuts.md#games), its [IPC](ipc.md) twin `games toggle` and a click
+on the games cell do the same. The shortcut and the IPC function also work while the bar shows no
+games cell.
+
+| Games open | What happens |
+|---|---|
+| none | nothing |
+| one or several, and one of them has the focus on a special workspace | that workspace hides |
+| one, otherwise | the game is shown and focused |
+| several, otherwise | the game picker opens |
+
+From inside one of several games on a special workspace, using the shortcut twice hides the games
+and then opens the picker with the last focused game selected.
+
+Showing a game focuses its window wherever it is. A game on a special workspace opens there on the
+monitor that workspace belongs to. A special workspace lying over a game on a regular workspace is
+hidden first, and a minimized game moves to the active workspace of the focused monitor.
+
+### The game picker
+
+The picker is a dialog in the middle of the focused monitor, over a dimmed screen, with one card per
+game: a live picture of the window, the application's icon and the window's title. The icon stands
+in for the picture until the first frame arrives and after three failed captures in a row, which are
+retried every second. A picture is 300 px wide, and narrower when the cards would take more than
+90 % of the screen's width, down to 80 px.
+
+The cards are ordered by when the games last had the focus, and the latest one without the focus is
+selected at first. A game that opens meanwhile gets a card at the end, a game that closes loses its
+card, and the picker closes with the last one.
+
+| Input | Action |
+|---|---|
+| Right, Tab | selects the next card, wrapping around |
+| Left, Shift + Tab | selects the previous one |
+| Enter | shows the selected game |
+| Click on a card | shows that game |
+| Escape, a click outside, `gamesToggle` again | closes the picker |
+
+Locking the session and disconnecting the picker's monitor close it too. While the session is
+locked, `gamesToggle` does nothing.
+
+The code is in `src/panels/gamepicker.rs` and the layer namespace is `proscenio:gamePicker`. The
+window, its focus grab and its [captures](dock.md#how-windows-are-captured) exist only while the
+picker is open.
 
 ## Input
 
 | Input | Action |
 |---|---|
-| Left click | focuses the workspace under the pointer |
+| Left click | focuses the workspace under the pointer; on the games cell, [switches to a game](#switching-to-a-game), a double click counting once |
 | Right click | opens or closes the [overview](overview.md) |
 | Back button (button 8) | toggles the special workspace named `special` |
 | Wheel down | the next workspace on this monitor, empty ones included (`r+1`) |

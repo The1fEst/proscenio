@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::panels::dock::preview::Target;
 use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::windowfocus::MINIMIZED_WORKSPACE;
 use crate::services::hyprland::fullscreen::is_on_shown_workspace;
 
 pub(super) const SEPARATOR: &str = "SEPARATOR";
@@ -77,51 +78,11 @@ pub(super) fn is_monitor_idle(windows: &WindowList, connector: &str) -> bool {
     })
 }
 
-const MINIMIZED_WORKSPACE: &str = "special:minimized";
-
 fn is_minimized(client: &Value, shown_special_workspaces: &[String]) -> bool {
     client.pointer("/workspace/name").and_then(Value::as_str) == Some(MINIMIZED_WORKSPACE)
         && !shown_special_workspaces
             .iter()
             .any(|name| name == MINIMIZED_WORKSPACE)
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum FocusAction {
-    Focus,
-    Restore,
-}
-
-fn choose_focus_action(client: &Value) -> FocusAction {
-    let workspace_name = client.pointer("/workspace/name").and_then(Value::as_str);
-    if workspace_name == Some(MINIMIZED_WORKSPACE) {
-        FocusAction::Restore
-    } else {
-        FocusAction::Focus
-    }
-}
-
-pub(super) fn focus_window(address: &str) {
-    let is_window =
-        |client: &&Value| client.get("address").and_then(Value::as_str) == Some(address);
-    let restore_workspace_id = hypr::json("clients")
-        .as_ref()
-        .and_then(Value::as_array)
-        .and_then(|clients| clients.iter().find(is_window))
-        .filter(|client| choose_focus_action(client) == FocusAction::Restore)
-        .and_then(|_| hypr::json("monitors"))
-        .and_then(|monitors| {
-            monitors
-                .as_array()?
-                .iter()
-                .find(|monitor| monitor.get("focused").and_then(Value::as_bool) == Some(true))?
-                .pointer("/activeWorkspace/id")?
-                .as_i64()
-        });
-    if let Some(id) = restore_workspace_id {
-        hypr::move_to_workspace(address, id as i32);
-    }
-    hypr::focus_window(address);
 }
 
 pub(super) fn collect_entries(
@@ -421,20 +382,6 @@ mod tests {
             make_special_workspace("special:games"),
             true
         )));
-    }
-
-    #[test]
-    fn only_a_window_on_the_minimized_workspace_is_restored_when_focused() {
-        let action = |workspace: &str| {
-            choose_focus_action(&serde_json::json!({"workspace": {"name": workspace}}))
-        };
-        assert_eq!(action("special:minimized"), FocusAction::Restore);
-        assert_eq!(action("special:magic"), FocusAction::Focus);
-        assert_eq!(action("2"), FocusAction::Focus);
-        assert_eq!(
-            choose_focus_action(&serde_json::json!({})),
-            FocusAction::Focus
-        );
     }
 
     #[test]

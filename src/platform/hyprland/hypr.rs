@@ -11,6 +11,8 @@ use std::rc::Rc;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::hyprland::hyprconfig::lua_string;
 
+pub const SPECIAL_PREFIX: &str = "special:";
+
 pub fn socket_dir() -> Option<PathBuf> {
     let runtime = env::var_os("XDG_RUNTIME_DIR")?;
     let signature = env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
@@ -50,6 +52,13 @@ pub fn focus_monitor(name: &str) {
     request(&format!(
         "dispatch hl.dsp.focus({{ monitor = {} }})",
         lua_string(name)
+    ));
+}
+
+pub fn toggle_special_workspace(name: &str) {
+    request(&format!(
+        "dispatch hl.dsp.workspace.toggle_special({})",
+        lua_string(name.strip_prefix(SPECIAL_PREFIX).unwrap_or(name))
     ));
 }
 

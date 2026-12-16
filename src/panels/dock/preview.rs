@@ -8,8 +8,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::taskbar::focus_window;
 use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::windowfocus::focus_window;
 use crate::platform::wayland::capture::{Capture, MAX_FAILURES, choose_retry_delay};
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::theme::{SharedTheme, pixel_size, rounding, transparentize};

@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::rc::Rc;
 
+use crate::core::actions;
 use crate::core::config::Config;
 use crate::core::scope::Scope;
 use crate::platform::hyprland::{gamerules, hypr};
@@ -50,7 +51,7 @@ struct State {
 
 impl State {
     fn is_games_workspace_shown(&self) -> bool {
-        gamerules::WORKSPACE.strip_prefix("special:") == Some(self.special.as_str())
+        gamerules::WORKSPACE.strip_prefix(hypr::SPECIAL_PREFIX) == Some(self.special.as_str())
     }
 }
 
@@ -79,6 +80,10 @@ impl Look {
         } else {
             (along, across)
         }
+    }
+
+    fn is_games_cell(&self, state: &State, index: i32) -> bool {
+        state.has_games && index == self.shown
     }
 
     fn count_cells(&self, state: &State) -> i32 {
@@ -188,13 +193,20 @@ pub fn build(
     click.connect_pressed({
         let state = state.clone();
         let motion = motion.clone();
-        move |gesture, _, x, y| {
+        let look = look.clone();
+        move |gesture, press_count, x, y| {
             motion.is_pressed.set(true);
             if let Some(area) = gesture.widget() {
                 area.queue_draw();
             }
-            let state = state.borrow();
             let index = (along(x, y) / BUTTON).floor() as i32;
+            if look.is_games_cell(&state.borrow(), index) {
+                if press_count == 1 {
+                    actions::run("gamesToggle");
+                }
+                return;
+            }
+            let state = state.borrow();
             if !(0..shown).contains(&index) {
                 return;
             }
@@ -216,7 +228,7 @@ pub fn build(
     let back_gesture = gtk4::GestureClick::new();
     back_gesture.set_button(8);
     back_gesture.connect_pressed(|_, _, _, _| {
-        hypr::request("dispatch hl.dsp.workspace.toggle_special(\"special\")");
+        hypr::toggle_special_workspace("special");
     });
     area.add_controller(back_gesture);
 
@@ -292,7 +304,11 @@ pub fn build(
             let look = look.clone();
             let games = services.games.clone();
             move || {
-                state.borrow_mut().has_games = !games.is_empty();
+                let has_games = !games.is_empty();
+                if state.borrow().has_games == has_games {
+                    return;
+                }
+                state.borrow_mut().has_games = has_games;
                 motion.aim(&state.borrow(), &look);
                 let (width, height) = look.compute_area_size(&state.borrow());
                 area.set_size_request(width, height);
@@ -499,7 +515,7 @@ fn refresh(state: &Rc<RefCell<State>>, snapshot: &Snapshot, monitor: &str) {
             .and_then(|entry| entry.pointer("/specialWorkspace/name"))
             .and_then(Value::as_str)
             .unwrap_or_default()
-            .trim_start_matches("special:")
+            .trim_start_matches(hypr::SPECIAL_PREFIX)
             .to_owned();
     }
     if let Some(workspaces) = &snapshot.workspaces {
@@ -1114,6 +1130,9 @@ mod tests {
             assert_eq!(look.compute_area_size(&State::default()), size);
             assert_eq!(look.compute_area_size(&games_state), games_size);
             assert_eq!(look.place_games_cell(13.0, ACTIVE_SIZE), games_cell);
+            assert!(look.is_games_cell(&games_state, 10));
+            assert!(!look.is_games_cell(&games_state, 9));
+            assert!(!look.is_games_cell(&State::default(), 10));
         }
     }
 

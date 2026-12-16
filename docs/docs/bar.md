@@ -20,7 +20,7 @@ keyboard layout button and the button that opens the [sidebar](sidebar.md).
 |---|---|---|
 | Left region, from the screen edge to the center groups | brightness | toggles the [left sidebar](sidebar-left.md), also on the [privacy indicator](#privacy-indicator) |
 | Media and resources group | nothing | the media ring opens the media controls, the mixer ring the volume mixer |
-| Workspaces group | previous or next workspace | focuses the workspace |
+| Workspaces group | previous or next workspace | focuses the workspace; the [games cell](workspaces.md#the-games-cell) switches to a game |
 | Clock group | nothing | the clock opens the calendar; anywhere else toggles the sidebar |
 | Right region, from the center groups to the screen edge | volume | toggles the sidebar |
 

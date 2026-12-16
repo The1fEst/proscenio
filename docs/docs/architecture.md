@@ -164,11 +164,12 @@ ancestors, or an `Rc` that owns them. It takes a weak reference, or asks the ges
 A panel such as the sidebar closes when you click anywhere outside it. That is Hyprland's
 `hyprland-focus-grab-v1` protocol, in `src/platform/wayland/grab.rs`.
 
-The sidebar, the left sidebar, the calendar, the media controls, the volume mixer, the cheatsheet, the overview and the
-wallpaper selector each own a `Grab`. All of them share one manager and one event queue on GTK's own Wayland
-connection. Opening a panel creates a grab holding the panel's surface, plus every persistent surface,
-and commits it. When you click outside those surfaces, Hyprland clears the grab and the panel closes
-itself. The shell reads the grab events only while a grab is held.
+The sidebar, the left sidebar, the calendar, the media controls, the volume mixer, the cheatsheet,
+the overview, the wallpaper selector and the game picker each own a `Grab`. All of them share one
+manager and one event queue on GTK's own Wayland connection. Opening a panel creates a grab holding
+the panel's surface, plus every persistent surface, and commits it. When you click outside those
+surfaces, Hyprland clears the grab and the panel closes itself. The shell reads the grab events only
+while a grab is held.
 
 The on-screen keyboard is the one persistent surface, so typing on it never closes the panel you are
 typing into. A click on the bar or on a screen corner does close an open panel.

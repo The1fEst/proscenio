@@ -20,7 +20,7 @@ use crate::core::gsettings;
 use crate::core::paths;
 use crate::panels::overview::launcher;
 use crate::panels::{
-    bluetoothagent, conflicts, displayconfirm, keyringprompt, lock, osd, osk, polkit,
+    bluetoothagent, conflicts, displayconfirm, gamepicker, keyringprompt, lock, osd, osk, polkit,
     regionselector, renderercheck, settings, wallpaperselector, welcome,
 };
 use crate::platform::dbus::{dmenu, ipc};
@@ -159,6 +159,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     );
     let wallpaper_selector =
         wallpaperselector::WallpaperSelector::new(app, &theme, &services.wallpapers);
+    let game_picker = gamepicker::GamePicker::new(app, &theme, &services);
     slideshow::start(&services.background, &services.wallpapers, {
         let selector = Rc::downgrade(&wallpaper_selector);
         move || {
@@ -267,6 +268,10 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         let wallpapers = services.wallpapers.clone();
         move || slideshow::advance(&wallpapers)
     });
+    ipc.add("games", "toggle", {
+        let picker = game_picker.clone();
+        move || picker.toggle()
+    });
     let keyboard = osk::Osk::new(app, &theme, &services.states, &services.xkb);
     let keyboard_actions: [OskAction; 3] = [
         (
@@ -338,6 +343,11 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
             let selector = wallpaper_selector.clone();
             move || selector.random()
         },
+    );
+    actions::add(
+        "gamesToggle",
+        "Hides the focused game, shows the only one or opens a picker for several",
+        move || game_picker.toggle(),
     );
     if let Some(audio) = services.audio.clone() {
         actions::add("micMuteToggle", "Toggles the microphone", move || {

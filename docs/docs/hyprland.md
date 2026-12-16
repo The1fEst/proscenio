@@ -61,6 +61,7 @@ main loop and hands each line to whoever subscribed to `Events`.
 |---|---|
 | `workspace`, `focusedmon`, `createworkspace`, `destroyworkspace`, `moveworkspace`, `changeworkspaceid`, `renameworkspace`, `activespecial`, `openwindow`, `closewindow`, `movewindow`, `activewindow`, `fullscreen`, `monitoradded`, `monitorremoved`, `configreloaded`, with their `v2` forms where they have one | The state snapshot is read again |
 | `urgent` | `src/services/hyprland/urgentwindows.rs` marks the window as wanting attention, and the [dock](dock.md) marks its app; `activewindowv2` for that window, or `closewindow`, clears the mark |
+| `windowtitle` | The state snapshot is read again when a game changes its title while the [game picker](workspaces.md#the-game-picker) is open |
 | `changefloatingmode` | With the data `ADDRESS,1`, a window just became floating: `src/services/hyprland/floatfit.rs` fits it, as described under [Floating windows](#floating-windows) |
 | `activelayout` | The keyboard layout button changes, and the [on-screen display](osd.md) shows the new layout |
 | `custom` with the data `proscenio-lock-key` | Posted by the lock key binds in [`binds.lua`](#lock-keys); the keyboard's `capsLock` and `numLock` are read from `j/devices`, and the [on-screen display](osd.md) shows a lock that changed |

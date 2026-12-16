@@ -8,6 +8,7 @@ pub mod conflicts;
 pub mod corners;
 pub mod displayconfirm;
 pub mod dock;
+pub mod gamepicker;
 pub mod keyringprompt;
 pub mod leftsidebar;
 pub mod lock;

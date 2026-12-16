@@ -153,9 +153,10 @@ tries again only every second. Capturing stops when the popup has faded out.
 
 ## How windows are captured
 
-`src/platform/wayland/capture.rs` captures windows for the previews and for the [overview](overview.md)'s
-workspace grid. It asks Hyprland for one window at a time through `hyprland-toplevel-export-v1`,
-without the cursor. The previews and the overview share one capturer, set up the first time either
+`src/platform/wayland/capture.rs` captures windows for the previews, for the
+[overview](overview.md)'s workspace grid and for the [game picker](workspaces.md#the-game-picker).
+It asks Hyprland for one window at a time through `hyprland-toplevel-export-v1`, without the cursor.
+The previews, the overview and the picker share one capturer, set up the first time one of them
 needs a window and kept until the shell exits; stopping one of them drops only its own requests.
 
 **On the GPU**, when it can. When the capturer starts, it reads the compositor's default dmabuf
@@ -169,8 +170,8 @@ the small texture is kept; the full-size buffer is released at once.
 has failed (two failed copies of the same window with no successful GPU copy in between, a rejected
 buffer or a failed import). A single failed copy does not count, since Hyprland also fails a copy
 when the window closes or resizes during it. The frame is copied into shared memory and shrunk on
-the CPU by averaging. Once fallen back, the capturer stays on `wl_shm` until the overview opens or
-a dock preview is set up, which gives the GPU path another try.
+the CPU by averaging. Once fallen back, the capturer stays on `wl_shm` until the overview or
+the picker opens or a dock preview is set up, which gives the GPU path another try.
 
 **A window with no positive size gets no capture.** Hyprland reports a negative width or height as a
 huge unsigned number; such a frame gets no buffer at all, and its capture counts as failed.
@@ -184,10 +185,11 @@ without a `destroy` request, which Hyprland would treat as a fatal protocol erro
 frame, or the result of its buffer import. Then it stays until that answer or, for a missing window,
 the one to the sync arrives, and nothing more is copied for it.
 
-**The rate** is the same for the previews and the overview. The first frame of a picture is taken
-at once, and Hyprland copies it without waiting. Every later request is answered when Hyprland next
-presents a frame on the window's monitor. The capturer sends requests for one window at fixed
-intervals of a thirtieth of a second. A late timer does not push the following requests back.
+**The rate** is the same for the previews, the overview and the picker. The first frame of a picture
+is taken at once, and Hyprland copies it without waiting. Every later request is answered when
+Hyprland next presents a frame on the window's monitor. The capturer sends requests for one window
+at fixed intervals of a thirtieth of a second. A late timer does not push the following requests
+back.
 
 ## Settings
 

@@ -125,6 +125,12 @@ general {
 | `wallpaperSelectorToggle` | The [wallpaper selector](wallpaper-selector.md) |
 | `wallpaperSelectorRandom` | Applies a random wallpaper from the selector's folder |
 
+### Games
+
+| Name | Does |
+|---|---|
+| `gamesToggle` | Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run |
+
 ### Session and input
 
 | Name | Does |
@@ -155,9 +161,9 @@ hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("proscenio ipc call mpris playPause"), 
 ```
 
 Buttons inside the shell that stand for a shortcut run the same action without going through
-Hyprland: the bar's screen snip and keyboard buttons, the screenshot and on-screen keyboard
-[quick toggles](quick-toggles.md), the dock's overview button, the launcher's `/wallpaper` action and
-the welcome window's keybinds button.
+Hyprland: the bar's games cell, screen snip and keyboard buttons, the screenshot and on-screen
+keyboard [quick toggles](quick-toggles.md), the dock's overview button, the launcher's `/wallpaper`
+action and the welcome window's keybinds button.
 
 ## Registration
 
