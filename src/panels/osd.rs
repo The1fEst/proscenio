@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use crate::core::config;
 use crate::core::i18n::tr;
+use crate::panels::dock::{GAPS_OUT, compute_plate_top};
 use crate::panels::sidebar::toggles;
 use crate::services::Services;
 use crate::services::hardware::brightness::Change;
@@ -374,6 +375,7 @@ impl Message {
 
         let root = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         root.set_halign(gtk4::Align::Center);
+        root.set_margin_bottom(ELEVATION);
         root.append(&row);
         Message { root, label }
     }
@@ -686,13 +688,16 @@ impl Osd {
         window.set_monitor(Some(monitor));
         window.set_layer(Layer::Overlay);
         let config = config::current();
-        let edge = if config.bottom {
-            Edge::Bottom
-        } else {
-            Edge::Top
-        };
-        window.set_anchor(edge, true);
-        window.set_margin(edge, config.bar_height());
+        window.set_anchor(Edge::Bottom, true);
+        window.set_margin(
+            Edge::Bottom,
+            compute_bottom_margin(
+                config.bottom,
+                config.vertical,
+                config.exclusive_zone(),
+                config.dock_enable.then_some(config.dock_icon_size),
+            ),
+        );
         window.set_exclusive_zone(-1);
 
         let hover_controller = gtk4::EventControllerMotion::new();
@@ -715,6 +720,21 @@ impl Osd {
             message,
         }
     }
+}
+
+fn compute_bottom_margin(
+    is_bar_bottom: bool,
+    is_bar_vertical: bool,
+    bar_zone: i32,
+    dock_icon_size: Option<i32>,
+) -> i32 {
+    let bar_height = if is_bar_bottom && !is_bar_vertical {
+        bar_zone
+    } else {
+        0
+    };
+    let dock_height = dock_icon_size.map_or(0, compute_plate_top);
+    bar_height + dock_height + GAPS_OUT - ELEVATION
 }
 
 fn focused_monitor() -> Option<gdk::Monitor> {
@@ -797,6 +817,19 @@ fn build_keyboard_backlight_reading(level: f64) -> Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pill_sits_one_gap_above_the_dock_or_the_bar() {
+        let margins = [
+            compute_bottom_margin(false, false, 40, Some(60)),
+            compute_bottom_margin(false, false, 40, None),
+            compute_bottom_margin(true, false, 40, None),
+            compute_bottom_margin(true, false, 45, Some(60)),
+            compute_bottom_margin(true, true, 40, Some(60)),
+            compute_bottom_margin(false, false, 40, Some(35)),
+        ];
+        assert_eq!(margins, [85, -5, 35, 130, 85, 60]);
+    }
 
     #[test]
     fn the_keyboard_backlight_shows_its_level_on_a_bar() {

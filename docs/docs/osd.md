@@ -7,9 +7,9 @@ description: The small indicator that shows volume, brightness, gamma, keyboard 
 # On-screen display
 
 When the volume, the screen brightness, the gamma, the keyboard brightness, a lock key, the keyboard
-layout, the microphone mute, the default output or the power profile changes, a small pill appears at the top of the
-screen with an icon and a name, usually with a value, and goes away after a second. The source is
-`src/panels/osd.rs`.
+layout, the microphone mute, the default output or the power profile changes, a small pill appears at
+the bottom of the screen, above the dock, with an icon and a name, usually with a value, and goes away
+after a second. The source is `src/panels/osd.rs`.
 
 ![The volume indicator at 40 percent](/img/screenshots/osd.webp)
 
@@ -82,9 +82,11 @@ under *On-screen display* (see [System settings](settings-system.md)).
 
 ## Where and for how long
 
-There is one indicator at a time, on the focused monitor. It is centered horizontally, one bar
-height from the top edge, or from the bottom edge when `bar.bottom` is on. If the focus moves to
-another monitor while it shows, it moves there.
+There is one indicator at a time, on the focused monitor. It is centered horizontally, 5 px above the
+top of the dock, the same distance the dock keeps from the edge of the screen. The position is the
+same whether the dock is shown or hidden. With the dock disabled, the indicator sits 5 px above the
+bottom edge of the screen. A horizontal bar at the bottom (`bar.bottom`) moves it up by the height
+the bar reserves. If the focus moves to another monitor while it shows, it moves there.
 
 It stays for `osd.timeout` milliseconds (default 1000), counted again from every change. The
 setting is *Stays on screen for (ms)* on the **Notifications** page of the settings app, under

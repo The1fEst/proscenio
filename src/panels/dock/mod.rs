@@ -36,7 +36,7 @@ const NAMESPACE: &str = "proscenio:dock";
 const TRIGGER_NAMESPACE: &str = "proscenio:dockTrigger";
 const RESERVE_NAMESPACE: &str = "proscenio:dockReserve";
 const ELEVATION: i32 = 10;
-const GAPS_OUT: i32 = 5;
+pub const GAPS_OUT: i32 = 5;
 const ROW_SPACING: i32 = 3;
 const ROW_PADDING: i32 = 5;
 const APP_SPACING: f64 = 2.0;
@@ -70,6 +70,14 @@ impl Metrics {
     fn height(self) -> i32 {
         self.button_height() + GAPS_OUT
     }
+
+    fn plate_top(self) -> i32 {
+        self.height() - ELEVATION
+    }
+}
+
+pub fn compute_plate_top(icon_size: i32) -> i32 {
+    Metrics { icon_size }.plate_top()
 }
 
 struct PointerControllers {
@@ -513,7 +521,7 @@ impl Dock {
     fn place(self: &Rc<Self>, should_animate: bool) {
         let height = self.metrics.height();
         self.window.set_exclusive_zone(if self.is_pinned.get() {
-            height - GAPS_OUT - (ELEVATION - GAPS_OUT)
+            self.metrics.plate_top()
         } else {
             0
         });
@@ -751,5 +759,6 @@ mod tests {
         };
         assert_eq!(sizes(35), (50, 70, 75));
         assert_eq!(sizes(60), (75, 95, 100));
+        assert_eq!(compute_plate_top(60), 90);
     }
 }
