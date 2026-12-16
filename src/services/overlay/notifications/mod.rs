@@ -1,3 +1,6 @@
+pub mod appnames;
+#[cfg(test)]
+mod fixture;
 pub mod images;
 pub mod rules;
 pub mod server;
@@ -7,7 +10,6 @@ mod store;
 use gtk4::glib::{self, Variant};
 use gtk4::prelude::*;
 use gtk4::{gdk, gio};
-use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -17,7 +19,8 @@ use self::images::{named_icon, remove_discarded_images};
 use self::sound::BurstLimiter;
 use self::store::{read_store, write_store};
 use crate::core::listeners::{Listeners, Subscription};
-use crate::core::{config, persistent, watch};
+use crate::core::{config, watch};
+use crate::services::files::encryption::{Document, EncryptedStore, FileGroup};
 use crate::services::hyprland::games::Games;
 use crate::services::media::deviceusage::DeviceUsage;
 use crate::services::session::deadline::{Deadline, Hold};
@@ -28,11 +31,12 @@ pub const FORGOTTEN_APPS: &str = "/notifications/forgottenApps";
 pub const SILENT_APPS: &str = "/notifications/silentApps";
 pub const APP_URGENCY: &str = "/notifications/appUrgency";
 pub const HIDE_WHILE_SHARING: &str = "/notifications/hideWhileSharing";
-const KNOWN_APPS: &str = "notificationApps";
 const URGENCY_CRITICAL: u8 = 2;
 const HISTORY_LIMIT: usize = 50;
 pub const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
+
+pub const FILE_GROUPS: [FileGroup; 1] = [appnames::FILE_GROUP];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reply {
@@ -146,10 +150,13 @@ pub struct Notifications {
     next_image_request: Rc<Cell<u64>>,
     recent_arrival_millis: Rc<RefCell<HashMap<String, VecDeque<i64>>>>,
     sound_limiter: Rc<BurstLimiter>,
+    app_names: Rc<RefCell<Vec<String>>>,
+    app_names_document: Rc<Document>,
 }
 
 impl Notifications {
     pub fn new(
+        store: &Rc<EncryptedStore>,
         config: &crate::core::config::Config,
         session: Option<gio::DBusConnection>,
         system: Option<&gio::DBusConnection>,
@@ -200,7 +207,10 @@ impl Notifications {
             next_image_request: Rc::new(Cell::new(glib::real_time().unsigned_abs())),
             recent_arrival_millis: Rc::default(),
             sound_limiter: Rc::default(),
+            app_names: Rc::default(),
+            app_names_document: Document::new(store, appnames::FILE_NAME),
         };
+        notifications.follow_store();
         if notifications.trim_history() {
             write_store(&notifications.list.borrow());
         }
@@ -235,6 +245,13 @@ impl Notifications {
         if has_popup && self.is_over_game() {
             self.timeout_where(|entry| entry.urgency != URGENCY_CRITICAL);
         }
+    }
+
+    fn follow_store(&self) {
+        self.app_names_document.follow({
+            let notifications = self.clone();
+            move |contents| notifications.load_app_names(&contents.unwrap_or_default())
+        });
     }
 
     fn set_sharing(&self, is_sharing: bool) {
@@ -612,28 +629,6 @@ pub fn is_app_listed(pointer: &str, app_name: &str) -> bool {
         .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(app_name)))
 }
 
-pub fn known_apps() -> Vec<String> {
-    persistent::read(&[KNOWN_APPS])
-        .and_then(|value| value.as_array().cloned())
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|name| name.as_str().map(str::to_owned))
-        .collect()
-}
-
-fn remember_app(app_name: &str) {
-    if app_name.is_empty() {
-        return;
-    }
-    let mut app_names = known_apps();
-    if app_names.iter().any(|name| name == app_name) {
-        return;
-    }
-    app_names.push(app_name.to_owned());
-    app_names.sort_by_key(|name| name.to_lowercase());
-    persistent::write(&[KNOWN_APPS], Value::from(app_names));
-}
-
 pub fn app_icon_name(app_name: &str) -> String {
     named_icon(app_name)
 }
@@ -687,31 +682,8 @@ fn store_silent(is_silent: &Cell<bool>, value: bool) {
 }
 
 #[cfg(test)]
-fn new_detached() -> Notifications {
-    Notifications {
-        list: Rc::default(),
-        unread_count: Rc::default(),
-        is_silent: Rc::default(),
-        silent_deadline: Deadline::new(SILENT_UNTIL, None, || {}),
-        unread_ids: Rc::default(),
-        next_id: Rc::new(Cell::new(1)),
-        is_inhibited: Rc::default(),
-        is_sharing: Rc::default(),
-        games: Games::new_detached(Vec::new()),
-        games_watch: Rc::default(),
-        connection: None,
-        listeners: Rc::default(),
-        timers: Rc::default(),
-        drafts: Rc::default(),
-        applied_image_requests: Rc::default(),
-        next_image_request: Rc::default(),
-        recent_arrival_millis: Rc::default(),
-        sound_limiter: Rc::default(),
-    }
-}
-
-#[cfg(test)]
 mod tests {
+    use super::fixture::new_detached;
     use super::*;
 
     #[test]

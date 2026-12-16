@@ -257,7 +257,7 @@ call [dropped as a duplicate or flood](#duplicates-and-floods).
 ## Per-app rules
 
 The Notifications page lists every app that has ever sent a notification, by app name; the names are
-kept in `~/.local/state/proscenio/states.json` under `notificationApps`. Each app has three switches
+kept in `~/.local/state/proscenio/notification-apps.json.enc`, [encrypted](files.md#encryption). Each app has three switches
 and an urgency choice:
 
 | Switch | Turned off |

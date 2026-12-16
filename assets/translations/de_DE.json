@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Über Vollbildfenstern",
   "Keep the screen on while a game is on screen": "Bildschirm anlassen, solange ein Spiel angezeigt wird",
   "Every app": "Alle Apps",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Aufpoppen, Behalten, Ton und Dringlichkeit für jede App, die eine Benachrichtigung gesendet hat"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Aufpoppen, Behalten, Ton und Dringlichkeit für jede App, die eine Benachrichtigung gesendet hat",
+  "Encrypted files could not be opened": "Verschlüsselte Dateien konnten nicht geöffnet werden",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Sie sind beschädigt, oder ihr Schlüssel ist nicht in deinem Schlüsselbund. Sie wurden mit dem Zusatz „.unreadable“ im Namen aufbewahrt, und neue Dateien wurden angelegt.",
+  "Your notes and notifications are not encrypted": "Deine Notizen und Benachrichtigungen sind nicht verschlüsselt",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Es läuft kein Schlüsselbunddienst, der den Schlüssel aufbewahrt, daher werden sie als unverschlüsselte Dateien gespeichert."
 }

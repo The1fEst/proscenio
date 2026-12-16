@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Over fullscreen windows",
   "Keep the screen on while a game is on screen": "Keep the screen on while a game is on screen",
   "Every app": "Every app",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Pop up, keep, sound and urgency for each app that has sent a notification"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Pop up, keep, sound and urgency for each app that has sent a notification",
+  "Encrypted files could not be opened": "Encrypted files could not be opened",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.",
+  "Your notes and notifications are not encrypted": "Your notes and notifications are not encrypted",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "No keyring service is running to keep the key, so they are saved as plain files."
 }

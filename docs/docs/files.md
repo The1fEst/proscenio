@@ -70,7 +70,8 @@ array of its plural forms. Where both have a string, the catalog's wins.
 | Path | What |
 |---|---|
 | `~/.local/state/proscenio/generated/` | The colors generated from the wallpaper; see [Colors from the wallpaper](colors.md) |
-| `~/.local/state/proscenio/states.json` | Timers and the stopwatch, the idle inhibitor and its end, the end of a timed Do Not Disturb, the calendar's last tab, the remembered screenshot region, the apps that have sent notifications, and the Hyprland instance proscenio last ran in |
+| `~/.local/state/proscenio/states.json` | Timers and the stopwatch, the idle inhibitor and its end, the end of a timed Do Not Disturb, the calendar's last tab, the remembered screenshot region, whether the missing keyring service has been reported, and the Hyprland instance proscenio last ran in |
+| `~/.local/state/proscenio/notification-apps.json.enc` | The names of the apps that have sent notifications, [encrypted](#encryption) |
 | `~/.local/state/proscenio/frecency.json` | How often and when each app was last started from the launcher; see [Apps](overview.md#apps) |
 | `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt` each, and `index.json` with their order and the open tab; see [Left sidebar](sidebar-left.md#what-is-kept) |
 | `~/.local/state/proscenio/shaders/<filter>.frag` | The color filter shaders the accessibility settings hand to Hyprland's `decoration:screen_shader` |
@@ -105,6 +106,69 @@ The files in `generated/`:
 | `~/.cache/proscenio/coverart/` | Album art the media controls download, named by the MD5 of its URL |
 | `~/.cache/thumbnails/<size>/<md5>.png` | Wallpaper thumbnails, in the shared freedesktop thumbnail cache (`normal`, `large`, `x-large`, `xx-large`) |
 
+## Encryption
+
+The shell encrypts the list of apps that have sent notifications. The names of encrypted files end
+in `.enc`.
+
+This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
+does not show what is in them. It does not protect them from programs running as the same user,
+which can ask the keyring for the key just as the shell does.
+
+Everything else is plain: `config.toml`, the generated colors, `states.json`, `frecency.json`, the
+notes, the notification history and its images, the album art, and the runtime files, which are in
+memory and go with the session.
+
+### The key
+
+The key is a random 256-bit key in the default collection of the keyring, the Secret Service
+`org.freedesktop.secrets` that GNOME Keyring provides, for example. Its item is labeled `proscenio
+file encryption key` and has the attributes `application=proscenio` and `purpose=file-encryption`.
+The shell creates it when there is none, and never writes it anywhere else.
+
+What the shell does depends on the keyring:
+
+| Keyring | Files |
+|---|---|
+| Unlocked | Read and written encrypted. Once open, they stay open until the shell exits, even when the keyring is locked again |
+| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. What arrives is kept in memory and merged with the stored file once the keyring is unlocked |
+| No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time. Encrypted files from before stay as they are |
+
+Opening the encrypted files never brings up a dialog: one the keyring asks for is dismissed. A
+keyring without a default collection, or one that asks for a confirmation before it stores or hands
+out the key, counts as locked until that is settled in the keyring's own program.
+
+When a keyring becomes available, the plain files are encrypted: each one is written encrypted, read
+back and compared, and only then deleted. Where an encrypted file of the same name exists, the two
+are merged.
+
+### A lost key
+
+Without the key, the files cannot be read by anyone. When the keyring is unlocked and holds no key,
+the shell renames the encrypted files to `<name>.enc.unreadable`, or `.enc.unreadable-2` and so on
+when that name is taken, shows a notification, creates a new key and starts empty. While another
+collection of the keyring is locked, the key may be in it, and the shell waits instead. A single
+file that is damaged or was exchanged for another is renamed the same way. No file that cannot be
+decrypted is deleted or overwritten. The shell does not read the renamed files again: to use them
+after restoring the old key, close the shell, remove the new key from the keyring, move away the
+`.enc` files written with it, and take `.unreadable` off the names.
+
+### File format
+
+| Bytes | Content |
+|---|---|
+| 0–7 | `PROSCENC` |
+| 8 | The format version, 1 |
+| 9–16 | The key's ID, derived from its SHA-256, which tells a damaged file from one of another key |
+| 17–40 | The nonce, random for every write |
+| 41– | The encrypted data: the SHA-256 of the plain file it was converted from, or zeros, then the contents |
+| last 16 | The Poly1305 tag |
+
+The cipher is XChaCha20-Poly1305. The header and the path of the file relative to its folder, such
+as `state/notification-apps.json`, are authenticated with it, so a file changed or moved under
+another name is refused. Files have the mode 0600, and every write goes to a `.tmp` file beside the
+target first and replaces it in one rename.
+
 ## Runtime
 
 These last only as long as the session; most are removed as soon as their job is done.
@@ -113,6 +177,7 @@ These last only as long as the session; most are removed as soon as their job is
 |---|---|
 | `$XDG_RUNTIME_DIR/proscenio/screenshot/image-<monitor>` | A monitor's full capture while a region is being chosen |
 | `$XDG_RUNTIME_DIR/proscenio/cliphist/` | Clipboard images decoded for the launcher; removed when the overview closes |
+| `$XDG_RUNTIME_DIR/proscenio/encryption.lock` | Locked while the shell creates its [encryption key](#encryption), so that only one is created |
 | `$XDG_RUNTIME_DIR/proscenio/cava.conf` | The `cava` config behind the media controls' audio wave |
 | `$XDG_RUNTIME_DIR/proscenio/micgate.png` | The icon of the microphone notification |
 | `$XDG_RUNTIME_DIR/proscenio/face.png` | A user picture cropped to a square before the account takes it |

@@ -217,7 +217,7 @@ AUR carry; and `paru` and `yay`.
 | `easyeffects` | easyeffects | the EasyEffects toggle does nothing |
 | `efibootmgr` | efibootmgr | the session screen has no **Reboot into…** button |
 | `flatpak` | flatpak | the update count leaves out Flatpak apps, and the Flatpak setting and lists do not appear |
-| `gnome-keyring-daemon` | gnome-keyring | unlocking leaves the keyring as it is |
+| `gnome-keyring-daemon` | gnome-keyring | unlocking leaves the keyring as it is, and the shell's personal files are not [encrypted](files.md#encryption) |
 | `grim`, `magick`, `wl-copy`, `satty` | grim, imagemagick, wl-clipboard, satty | screenshots and the snip actions fail |
 | `hypridle` | hypridle | the session never blanks, locks or suspends on its own |
 | `hyprlock` | hyprlock | the session always locks with proscenio's own lock screen |

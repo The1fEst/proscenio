@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Sopra le finestre a schermo intero",
   "Keep the screen on while a game is on screen": "Mantieni lo schermo acceso mentre un gioco è sullo schermo",
   "Every app": "Tutte le app",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Popup, conservazione, suono e urgenza per ogni app che ha inviato una notifica"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Popup, conservazione, suono e urgenza per ogni app che ha inviato una notifica",
+  "Encrypted files could not be opened": "Impossibile aprire i file cifrati",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Sono danneggiati oppure la loro chiave non è nel tuo portachiavi. Sono stati conservati con “.unreadable” aggiunto al nome e sono stati creati nuovi file.",
+  "Your notes and notifications are not encrypted": "Le tue note e notifiche non sono cifrate",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Nessun servizio di portachiavi è in esecuzione per custodire la chiave, quindi vengono salvate in file non cifrati."
 }

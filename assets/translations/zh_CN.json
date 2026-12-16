@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "在全屏窗口上方",
   "Keep the screen on while a game is on screen": "游戏显示在屏幕上时保持屏幕常亮",
   "Every app": "所有应用",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "为每个发送过通知的应用设置弹出、保留、声音和紧急程度"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "为每个发送过通知的应用设置弹出、保留、声音和紧急程度",
+  "Encrypted files could not be opened": "无法打开加密文件",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "文件已损坏，或其密钥不在您的密钥环中。这些文件已保留，文件名后加上了“.unreadable”，并已新建文件。",
+  "Your notes and notifications are not encrypted": "您的笔记和通知未加密",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "没有正在运行的密钥环服务来保存密钥，因此它们以普通文件保存。"
 }

@@ -49,8 +49,9 @@ time of their own. The display box lists the monitors as "model (connector)", is
 The **Applications** section holds one link row, **Every app**, that opens the **Applications**
 subpage. Every application that has sent a notification gets a card there with its icon, its name,
 an urgency choice and three switches. The server remembers each application name it has seen in
-`~/.local/state/proscenio/states.json`, under `notificationApps`, and a new name adds its card to the
-open subpage. Until then the subpage reads "Apps show up here once they have sent a notification".
+`~/.local/state/proscenio/notification-apps.json.enc`, [encrypted](files.md#encryption), and a new
+name adds its card to the open subpage. Until then the subpage reads "Apps show up here once they
+have sent a notification".
 
 | Switch | Off adds the app name to | Effect |
 |---|---|---|

@@ -53,11 +53,12 @@ pub fn build(context: &Context) -> Rc<Page> {
     let owned_items: RefCell<Vec<Box<dyn Any>>> = RefCell::new(Vec::new());
     let fill = {
         let page = Rc::downgrade(&page);
+        let notification_service = context.services.notifications.clone();
         move || {
             let Some(page) = page.upgrade() else {
                 return;
             };
-            let apps = notifications::known_apps();
+            let apps = notification_service.known_apps();
             if last_apps.borrow().as_ref() == Some(&apps) {
                 return;
             }

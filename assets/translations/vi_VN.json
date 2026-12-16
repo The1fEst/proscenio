@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Khi có cửa sổ toàn màn hình",
   "Keep the screen on while a game is on screen": "Giữ màn hình bật khi có trò chơi trên màn hình",
   "Every app": "Mọi ứng dụng",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Cửa sổ bật lên, giữ lại, âm thanh và mức khẩn cấp cho từng ứng dụng đã gửi thông báo"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Cửa sổ bật lên, giữ lại, âm thanh và mức khẩn cấp cho từng ứng dụng đã gửi thông báo",
+  "Encrypted files could not be opened": "Không thể mở các tệp đã mã hóa",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Chúng bị hỏng hoặc khóa của chúng không có trong chùm khóa của bạn. Chúng được giữ lại với “.unreadable” thêm vào tên, và các tệp mới đã được tạo.",
+  "Your notes and notifications are not encrypted": "Ghi chú và thông báo của bạn không được mã hóa",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Không có dịch vụ chùm khóa nào đang chạy để giữ khóa, nên chúng được lưu dưới dạng tệp thường."
 }

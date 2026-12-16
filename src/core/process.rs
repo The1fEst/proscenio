@@ -5,7 +5,12 @@ use std::ffi::OsStr;
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 use std::rc::Rc;
 
+use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::wayland::readable;
+
+thread_local! {
+    static RESTART_LISTENERS: Listeners = Listeners::default();
+}
 
 pub fn command<S: AsRef<OsStr>>(line: &[S]) -> Command {
     let Some((program, arguments)) = line.split_first() else {
@@ -154,8 +159,13 @@ pub fn restart_shell_on_welcome() {
     restart(command);
 }
 
+pub fn subscribe_restart(listener: impl Fn() + 'static) -> Subscription {
+    RESTART_LISTENERS.with(|listeners| listeners.add(listener))
+}
+
 fn restart(mut command: Command) {
     use std::os::unix::process::CommandExt;
+    RESTART_LISTENERS.with(Listeners::notify);
     let _ = command.args(std::env::args_os().skip(1)).exec();
 }
 

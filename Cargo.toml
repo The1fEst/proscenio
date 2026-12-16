@@ -12,6 +12,7 @@ proscenio-protocol = { path = "protocol" }
 aes = "0.9"
 bitflags = "2"
 cbc = { version = "0.2", features = ["alloc"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 crypto-bigint = "0.7"
 getrandom = "0.4"
 hkdf = "0.13"

@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Di atas jendela layar penuh",
   "Keep the screen on while a game is on screen": "Biarkan layar menyala selama ada game di layar",
   "Every app": "Semua aplikasi",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Munculkan, simpan, suara, dan urgensi untuk tiap aplikasi yang pernah mengirim notifikasi"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Munculkan, simpan, suara, dan urgensi untuk tiap aplikasi yang pernah mengirim notifikasi",
+  "Encrypted files could not be opened": "Berkas terenkripsi tidak dapat dibuka",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Berkas itu rusak atau kuncinya tidak ada di keyring Anda. Berkas itu disimpan dengan tambahan “.unreadable” pada namanya, dan berkas baru telah dibuat.",
+  "Your notes and notifications are not encrypted": "Catatan dan notifikasi Anda tidak dienkripsi",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Tidak ada layanan keyring yang berjalan untuk menyimpan kuncinya, jadi semuanya disimpan sebagai berkas biasa."
 }

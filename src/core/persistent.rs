@@ -1,6 +1,6 @@
 use serde_json::Value;
 use std::cell::OnceCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 thread_local! {
     static NEW_HYPRLAND_INSTANCE: OnceCell<bool> = const { OnceCell::new() };
@@ -53,10 +53,30 @@ pub fn write(keys: &[&str], value: Value) {
         return;
     };
     object.insert((*last).to_owned(), value);
+    write_root(&path, &root);
+}
+
+pub fn remove(key: &str) {
+    let path = path();
+    let root = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let Some(mut root) = root else {
+        return;
+    };
+    if root
+        .as_object_mut()
+        .is_some_and(|object| object.remove(key).is_some())
+    {
+        write_root(&path, &root);
+    }
+}
+
+fn write_root(path: &Path, root: &Value) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if let Ok(text) = serde_json::to_string_pretty(&root) {
+    if let Ok(text) = serde_json::to_string_pretty(root) {
         let _ = std::fs::write(path, text + "\n");
     }
 }

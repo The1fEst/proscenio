@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "全画面ウィンドウの上",
   "Keep the screen on while a game is on screen": "ゲームが画面に表示されている間は画面を点けたままにする",
   "Every app": "すべてのアプリ",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "通知を送信したアプリごとのポップアップ、保持、サウンド、緊急度"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "通知を送信したアプリごとのポップアップ、保持、サウンド、緊急度",
+  "Encrypted files could not be opened": "暗号化されたファイルを開けませんでした",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "ファイルが壊れているか、鍵がキーリングにありません。元のファイルは名前に「.unreadable」を付けて残し、新しいファイルを作成しました。",
+  "Your notes and notifications are not encrypted": "メモと通知は暗号化されていません",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "鍵を保管するキーリングサービスが動作していないため、暗号化せずに保存されます。"
 }

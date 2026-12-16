@@ -8,7 +8,7 @@ use super::rules::{load_override, resolve_urgency};
 use super::store::write_store;
 use super::{
     FORGOTTEN_APPS, NAME, Notification, Notifications, PATH, QUIET_APPS, Reply, SILENT_APPS,
-    URGENCY_CRITICAL, hint, hint_string, is_app_listed, remember_app,
+    URGENCY_CRITICAL, hint, hint_string, is_app_listed,
 };
 use crate::core::config;
 
@@ -116,7 +116,7 @@ impl Notifications {
         let is_update = self.contains(replaces_id);
         let id = self.take_id(replaces_id);
 
-        remember_app(&app_name);
+        self.remember_app(&app_name);
         let is_quiet = is_app_listed(QUIET_APPS, &app_name);
         let is_forgotten = is_app_listed(FORGOTTEN_APPS, &app_name);
         let is_muted = is_app_listed(SILENT_APPS, &app_name);
@@ -334,7 +334,8 @@ fn hint_byte(hints: &Variant, key: &str) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{new_detached, sample_group};
+    use super::super::fixture::new_detached;
+    use super::super::sample_group;
     use super::*;
     use std::collections::HashMap;
 

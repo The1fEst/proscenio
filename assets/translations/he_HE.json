@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "מעל חלונות במסך מלא",
   "Keep the screen on while a game is on screen": "השאר את המסך דלוק בזמן שמשחק מוצג על המסך",
   "Every app": "כל היישומים",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "חלון קופץ, שמירה, צליל ודחיפות לכל יישום ששלח התראה"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "חלון קופץ, שמירה, צליל ודחיפות לכל יישום ששלח התראה",
+  "Encrypted files could not be opened": "לא ניתן לפתוח קבצים מוצפנים",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "הם פגומים או שהמפתח שלהם אינו בשרשרת המפתחות שלך. הם נשמרו עם התוספת ‎“.unreadable”‎ לשמם, ונוצרו קבצים חדשים.",
+  "Your notes and notifications are not encrypted": "הפתקים וההתראות שלך אינם מוצפנים",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "לא פועל שירות שרשרת מפתחות שישמור את המפתח, ולכן הם נשמרים כקבצים לא מוצפנים."
 }

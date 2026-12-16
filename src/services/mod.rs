@@ -11,8 +11,12 @@ pub mod updates;
 use gtk4::gio;
 
 use crate::core::config::Config;
+use crate::core::process;
 use crate::platform::hyprland::hypr::Events;
+use crate::platform::security::secretservice::SecretService;
 use crate::services::files::cliphist::Cliphist;
+use crate::services::files::encryption::notices;
+use crate::services::files::encryption::{EncryptedStore, Folders};
 use crate::services::files::wallpapers::Wallpapers;
 use crate::services::hardware::battery::Battery;
 use crate::services::hardware::brightness::Light;
@@ -40,7 +44,7 @@ use crate::services::network::bluezagent::BluezAgent;
 use crate::services::network::bluezplayer::BluezPlayer;
 use crate::services::network::net::Net;
 use crate::services::network::warp::Warp;
-use crate::services::overlay::notifications::Notifications;
+use crate::services::overlay::notifications::{self, Notifications};
 use crate::services::overlay::polkit::Polkit;
 use crate::services::overlay::prompter::Prompter;
 use crate::services::session::Session;
@@ -55,7 +59,10 @@ use crate::services::session::timer::Timer;
 use crate::services::session::weather::Weather;
 use crate::services::updates::Updates;
 
+const KEYRING_RETRY_PERIOD: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub struct Services {
+    pub encrypted_store: std::rc::Rc<EncryptedStore>,
     pub background: std::rc::Rc<BackgroundTasks>,
     pub resources: std::rc::Rc<Resources>,
     pub events: Events,
@@ -112,13 +119,26 @@ impl Services {
         let device_usage = DeviceUsage::new(&events, &hypr, audio.clone());
         let games = Games::new(&hypr);
         let game_inhibitor = GameInhibitor::new(&games);
+        let encrypted_store = EncryptedStore::new(
+            std::sync::Arc::new(SecretService::new(session.clone())),
+            Folders::for_shell(),
+            notifications::FILE_GROUPS.to_vec(),
+            Some(notifications::appnames::IMPORTER),
+        );
+        process::subscribe_restart({
+            let store = encrypted_store.clone();
+            move || store.finish_writes()
+        })
+        .detach();
         let notifications = Notifications::new(
+            &encrypted_store,
             config,
             session.clone(),
             system.as_ref(),
             &device_usage,
             &games,
         );
+        notices::follow(&encrypted_store);
         let color = ScreenColor::new(&events);
         let location = Location::new(system.clone());
         let desktop_session = Session::new(config, &color, &location, system.as_ref());
@@ -166,8 +186,10 @@ impl Services {
             agenda: Agenda::new(session_for_agenda),
             timer: Timer::new(),
             mpris,
+            encrypted_store,
         };
         services.register_tasks();
+        services.encrypted_store.start();
         services
     }
 
@@ -230,6 +252,13 @@ impl Services {
                 }
             });
         }
+        background.add_every("keyring", || KEYRING_RETRY_PERIOD, {
+            let store = self.encrypted_store.clone();
+            move || {
+                store.retry();
+                Ok(())
+            }
+        });
         background.add_every("weather", Weather::period, {
             let weather = self.weather.clone();
             move || {

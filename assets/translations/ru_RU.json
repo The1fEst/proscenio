@@ -1792,5 +1792,9 @@
   "Over fullscreen windows": "Поверх полноэкранных окон",
   "Keep the screen on while a game is on screen": "Не гасить экран, пока на экране игра",
   "Every app": "Все приложения",
-  "Pop up, keep, sound and urgency for each app that has sent a notification": "Всплытие, хранение, звук и срочность для каждого приложения, приславшего уведомление"
+  "Pop up, keep, sound and urgency for each app that has sent a notification": "Всплытие, хранение, звук и срочность для каждого приложения, приславшего уведомление",
+  "Encrypted files could not be opened": "Не удалось открыть зашифрованные файлы",
+  "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Они повреждены, или их ключа нет в вашей связке ключей. Они сохранены с добавкой «.unreadable» в имени, а вместо них созданы новые файлы.",
+  "Your notes and notifications are not encrypted": "Ваши заметки и уведомления не зашифрованы",
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Служба связки ключей, которая хранила бы ключ, не запущена, поэтому они сохраняются в обычных файлах."
 }
