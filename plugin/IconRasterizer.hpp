@@ -21,4 +21,8 @@ struct SCairoSurfaceDeleter {
 
 using CairoSurfacePtr = std::unique_ptr<cairo_surface_t, SCairoSurfaceDeleter>;
 
-CairoSurfacePtr rasterizeIcon(eBarIcon icon, const SIconColor& color, int surfaceSize);
+constexpr double IDLE_STROKE_WIDTH     = 1;
+constexpr double INVERTED_STROKE_WIDTH = 1.5;
+
+CairoSurfacePtr  rasterizeIcon(eBarIcon icon, const SIconColor& color, int surfaceSize, double strokeWidth);
+CairoSurfacePtr  rasterizeDisc(const SIconColor& color, int surfaceSize);

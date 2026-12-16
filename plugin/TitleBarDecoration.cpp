@@ -547,19 +547,33 @@ void CTitleBarDecoration::renderTitleTexture(Render::CRenderContext& ctx, SP<Ren
     g_pHyprOpenGL->renderTexture(ctx, texture, TITLE_BOX, {.a = alpha});
 }
 
-static SP<Render::ITexture> resolveIconTexture(eBarButton button, eBarIcon icon, Config::INTEGER color, int deviceSize) {
-    const SIconKey KEY = {.button = button, .icon = icon, .color = color, .deviceSize = deviceSize};
+static SP<Render::ITexture> resolveIconTexture(eBarButton button, eBarIcon icon, Config::INTEGER color, int deviceSize, double strokeWidth) {
+    const SIconKey KEY = {.button = button, .icon = icon, .color = color, .deviceSize = deviceSize, .strokeWidth = strokeWidth};
 
     if (const auto IT = g_pGlobalState->iconTextures.find(KEY); IT != g_pGlobalState->iconTextures.end())
         return IT->second;
 
     const auto ICON_COLOR = toColor(color);
-    const auto SURFACE    = rasterizeIcon(icon, {.red = ICON_COLOR.r, .green = ICON_COLOR.g, .blue = ICON_COLOR.b, .alpha = ICON_COLOR.a}, deviceSize);
+    const auto SURFACE    = rasterizeIcon(icon, {.red = ICON_COLOR.r, .green = ICON_COLOR.g, .blue = ICON_COLOR.b, .alpha = ICON_COLOR.a}, deviceSize, strokeWidth);
     auto       texture    = g_pHyprRenderer->createTexture(SURFACE.get());
 
     g_pGlobalState->iconTextures.emplace(KEY, texture);
 
     return texture;
+}
+
+static SP<Render::ITexture> resolveDiscTexture(SDiscTexture& disc, const CHyprColor& color, int deviceSize) {
+    const auto     toByte = [](double channel) { return sc<uint32_t>(std::round(std::clamp(channel, 0.0, 1.0) * 255)); };
+    const uint32_t RGB    = toByte(color.r) << 16 | toByte(color.g) << 8 | toByte(color.b);
+
+    if (disc.texture && disc.rgb == RGB && disc.deviceSize == deviceSize)
+        return disc.texture;
+
+    const auto SURFACE = rasterizeDisc({.red = toByte(color.r) / 255.0, .green = toByte(color.g) / 255.0, .blue = toByte(color.b) / 255.0}, deviceSize);
+
+    disc = {.texture = g_pHyprRenderer->createTexture(SURFACE.get()), .rgb = RGB, .deviceSize = deviceSize};
+
+    return disc.texture;
 }
 
 void CTitleBarDecoration::renderButtons(Render::CRenderContext& ctx, const CBox& barBox, float scale, float alpha) {
@@ -585,23 +599,23 @@ void CTitleBarDecoration::renderButtons(Render::CRenderContext& ctx, const CBox&
         discColor.a *= alpha;
 
         if (discColor.a > 0)
-            g_pHyprOpenGL->renderRect(ctx, DISC, discColor, {.round = sc<int>(RADIUS), .roundingPower = 2.F});
+            g_pHyprOpenGL->renderTexture(ctx, resolveDiscTexture(m_discTextures[i], discColor, sc<int>(DEVICE_SIZE)), DISC, {.a = sc<float>(discColor.a)});
 
-        const auto renderIcon = [&](Config::INTEGER focusedColor, Config::INTEGER unfocusedColor, float iconAlpha) {
+        const auto renderIcon = [&](Config::INTEGER focusedColor, Config::INTEGER unfocusedColor, float iconAlpha, double strokeWidth) {
             if (iconAlpha <= 0)
                 return;
 
             if (FOCUS_ALPHA < 1)
-                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, unfocusedColor, sc<int>(DEVICE_SIZE)), DISC, {.a = iconAlpha * alpha});
+                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, unfocusedColor, sc<int>(DEVICE_SIZE), strokeWidth), DISC, {.a = iconAlpha * alpha});
 
             if (FOCUS_ALPHA > 0)
-                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, focusedColor, sc<int>(DEVICE_SIZE)), DISC, {.a = iconAlpha * FOCUS_ALPHA * alpha});
+                g_pHyprOpenGL->renderTexture(ctx, resolveIconTexture(BUTTON, ICON, focusedColor, sc<int>(DEVICE_SIZE), strokeWidth), DISC, {.a = iconAlpha * FOCUS_ALPHA * alpha});
         };
 
         const float INVERTED_ICON_ALPHA = ANIMATION.invertedIconAlpha->value();
 
-        renderIcon(CONFIG.titleColor->value(), CONFIG.inactiveTitleColor->value(), 1 - INVERTED_ICON_ALPHA);
-        renderIcon(CONFIG.barColor->value(), CONFIG.inactiveBarColor->value(), INVERTED_ICON_ALPHA);
+        renderIcon(CONFIG.titleColor->value(), CONFIG.inactiveTitleColor->value(), 1 - INVERTED_ICON_ALPHA, IDLE_STROKE_WIDTH);
+        renderIcon(CONFIG.barColor->value(), CONFIG.inactiveBarColor->value(), INVERTED_ICON_ALPHA, INVERTED_STROKE_WIDTH);
     }
 }
 
@@ -702,11 +716,16 @@ void CTitleBarDecoration::onConfigReloaded() {
 
     m_titleTexture         = nullptr;
     m_inactiveTitleTexture = nullptr;
+    clearDiscTextures();
 
     g_pDecorationPositioner->repositionDeco(this);
     updatePointer();
     syncAnimations(true);
     damageEntire();
+}
+
+void CTitleBarDecoration::clearDiscTextures() {
+    std::ranges::fill(m_discTextures, SDiscTexture{});
 }
 
 void CTitleBarDecoration::damageEntire() {

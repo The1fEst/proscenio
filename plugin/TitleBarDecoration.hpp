@@ -27,6 +27,12 @@ struct SButtonAnimation {
     PHLANIMVAR<float>      invertedIconAlpha;
 };
 
+struct SDiscTexture {
+    SP<Render::ITexture> texture;
+    uint32_t             rgb        = 0;
+    int                  deviceSize = 0;
+};
+
 class CTitleBarDecoration : public IHyprWindowDecoration {
   public:
     CTitleBarDecoration(PHLWINDOW window);
@@ -46,6 +52,7 @@ class CTitleBarDecoration : public IHyprWindowDecoration {
     bool                               isBarVisible();
     void                               updateRules();
     void                               onConfigReloaded();
+    void                               clearDiscTextures();
     void                               onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent event);
     void                               dropStalePress(uint32_t mouseButton);
     void                               updatePointer();
@@ -83,6 +90,7 @@ class CTitleBarDecoration : public IHyprWindowDecoration {
     PHLANIMVAR<CHyprColor>         m_barColor;
     PHLANIMVAR<float>              m_titleFocusAlpha;
     SButtonAnimation               m_buttonAnimations[BAR_BUTTON_COUNT];
+    SDiscTexture                   m_discTextures[BAR_BUTTON_COUNT];
 
     void                           syncAnimations(bool isInstant);
 

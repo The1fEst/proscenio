@@ -1,18 +1,18 @@
 #include "IconRasterizer.hpp"
 
 #include <algorithm>
+#include <cmath>
 
-constexpr double ICON_DESIGN_SIZE  = 18;
-constexpr double ICON_STROKE_WIDTH = 1;
+constexpr double ICON_DESIGN_SIZE = 18;
 
-CairoSurfacePtr  rasterizeIcon(eBarIcon icon, const SIconColor& color, int surfaceSize) {
+CairoSurfacePtr rasterizeIcon(eBarIcon icon, const SIconColor& color, int surfaceSize, double strokeWidth) {
     CairoSurfacePtr surface{cairo_image_surface_create(CAIRO_FORMAT_ARGB32, surfaceSize, surfaceSize)};
     auto*           cairo = cairo_create(surface.get());
 
     cairo_scale(cairo, surfaceSize / ICON_DESIGN_SIZE, surfaceSize / ICON_DESIGN_SIZE);
 
     cairo_set_source_rgba(cairo, color.red, color.green, color.blue, color.alpha);
-    cairo_set_line_width(cairo, std::max(ICON_STROKE_WIDTH, ICON_DESIGN_SIZE / surfaceSize));
+    cairo_set_line_width(cairo, std::max(strokeWidth, ICON_DESIGN_SIZE / surfaceSize));
     cairo_set_line_cap(cairo, CAIRO_LINE_CAP_ROUND);
     cairo_set_line_join(cairo, CAIRO_LINE_JOIN_MITER);
 
@@ -44,6 +44,21 @@ CairoSurfacePtr  rasterizeIcon(eBarIcon icon, const SIconColor& color, int surfa
     }
 
     cairo_stroke(cairo);
+    cairo_destroy(cairo);
+
+    cairo_surface_flush(surface.get());
+
+    return surface;
+}
+
+CairoSurfacePtr rasterizeDisc(const SIconColor& color, int surfaceSize) {
+    CairoSurfacePtr surface{cairo_image_surface_create(CAIRO_FORMAT_ARGB32, surfaceSize, surfaceSize)};
+    auto*           cairo = cairo_create(surface.get());
+
+    cairo_scale(cairo, surfaceSize / ICON_DESIGN_SIZE, surfaceSize / ICON_DESIGN_SIZE);
+    cairo_set_source_rgba(cairo, color.red, color.green, color.blue, color.alpha);
+    cairo_arc(cairo, ICON_DESIGN_SIZE / 2, ICON_DESIGN_SIZE / 2, ICON_DESIGN_SIZE / 2, 0, 2 * M_PI);
+    cairo_fill(cairo);
     cairo_destroy(cairo);
 
     cairo_surface_flush(surface.get());

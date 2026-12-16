@@ -36,6 +36,7 @@ constexpr double                     EMPTY_COVERAGE     = 0.02;
 constexpr double                     INK_AREA_TOLERANCE = 0.03;
 constexpr int                        MIRROR_TOLERANCE   = 10;
 constexpr uint8_t                    INK_ALPHA_FLOOR    = 64;
+constexpr double                     INVERTED_CLOSE_AREA = 35.2;
 
 static const std::vector<int>        SIZES         = {22, 33, 44};
 static const std::vector<int>        SAMPLED_SIZES = {36, 44, 66};
@@ -132,7 +133,7 @@ static double measureInkArea(cairo_surface_t* surface) {
 static void testIconsDrawTheirShapes() {
     for (const auto& shape : SHAPES) {
         for (const int size : SAMPLED_SIZES) {
-            const auto SURFACE = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size);
+            const auto SURFACE = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size, IDLE_STROKE_WIDTH);
             const auto LABEL   = std::format("{} at {}", shape.name, size);
 
             for (const auto& point : shape.inkedPoints)
@@ -148,8 +149,8 @@ static void testIconsDrawTheirShapes() {
 }
 
 static void testStrokeCapsAndJoins() {
-    const auto MINIMIZE_SURFACE = rasterizeIcon(BAR_ICON_MINIMIZE, {1, 1, 1, 1}, 360);
-    const auto RESTORE_SURFACE  = rasterizeIcon(BAR_ICON_RESTORE, {1, 1, 1, 1}, 360);
+    const auto MINIMIZE_SURFACE = rasterizeIcon(BAR_ICON_MINIMIZE, {1, 1, 1, 1}, 360, IDLE_STROKE_WIDTH);
+    const auto RESTORE_SURFACE  = rasterizeIcon(BAR_ICON_RESTORE, {1, 1, 1, 1}, 360, IDLE_STROKE_WIDTH);
 
     expect(sampleCoverage(MINIMIZE_SURFACE.get(), {-5.3, -2.3}) >= INKED_COVERAGE, "the cap reaches past the end of the line");
     expect(sampleCoverage(MINIMIZE_SURFACE.get(), {-5, -2.65}) <= EMPTY_COVERAGE, "the cap has no square corner");
@@ -162,7 +163,7 @@ static void testStrokeIsAtLeastOnePixel() {
     constexpr int    SIZE          = 9;
     constexpr double EXPECTED_AREA = 11.88;
 
-    const auto       SURFACE = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, SIZE);
+    const auto       SURFACE = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, SIZE, IDLE_STROKE_WIDTH);
     const double     AREA    = measureInkArea(SURFACE.get());
 
     expect(std::abs(AREA - EXPECTED_AREA) <= EXPECTED_AREA * 0.1, std::format("ink area {:.2f} px of a one-pixel stroke on a {} px surface", AREA, SIZE));
@@ -171,7 +172,7 @@ static void testStrokeIsAtLeastOnePixel() {
 static void testIconsAreSymmetric() {
     for (const auto& shape : SHAPES) {
         for (const int size : SIZES) {
-            const auto SURFACE              = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size);
+            const auto SURFACE              = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size, IDLE_STROKE_WIDTH);
             int        horizontalDifference = 0;
             int        verticalDifference   = 0;
 
@@ -194,7 +195,7 @@ static void testIconsAreSymmetric() {
 static void testIconsAreCenteredAndFit() {
     for (const auto& shape : SHAPES) {
         for (const int size : SIZES) {
-            const auto SURFACE = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size);
+            const auto SURFACE = rasterizeIcon(shape.icon, {1, 1, 1, 1}, size, IDLE_STROKE_WIDTH);
             const auto LABEL   = std::format("{} at {}", shape.name, size);
 
             expect(cairo_image_surface_get_width(SURFACE.get()) == size && cairo_image_surface_get_height(SURFACE.get()) == size, "surface is the disc size: " + LABEL);
@@ -226,7 +227,7 @@ static void testPixelsArePremultipliedBgra() {
     };
 
     for (const auto& testCase : CASES) {
-        const auto SURFACE = rasterizeIcon(BAR_ICON_CLOSE, testCase.color, 64);
+        const auto SURFACE = rasterizeIcon(BAR_ICON_CLOSE, testCase.color, 64, IDLE_STROKE_WIDTH);
         int        peakX   = 0;
         int        peakY   = 0;
 
@@ -246,7 +247,7 @@ static void testPixelsArePremultipliedBgra() {
         expect(PIXEL[2] == testCase.expectedRed, std::format("{}: byte 2 is red", testCase.name));
     }
 
-    const auto SURFACE         = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, 64);
+    const auto SURFACE         = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, 64, IDLE_STROKE_WIDTH);
     bool       isPremultiplied = true;
 
     for (int y = 0; y < 64; ++y) {
@@ -260,8 +261,63 @@ static void testPixelsArePremultipliedBgra() {
 }
 
 static void testTranslucentCrossingIsBlendedOnce() {
-    const auto SURFACE = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 0.5}, 64);
+    const auto SURFACE = rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 0.5}, 64, IDLE_STROKE_WIDTH);
     expect(std::abs(findPixel(SURFACE.get(), 32, 32)[3] - 128) <= 1, "the crossing of the close lines keeps the color's alpha");
+}
+
+static double measureExactDiscCoverage(int size, int x, int y) {
+    constexpr int SUBSAMPLES = 64;
+    const double  RADIUS     = size / 2.0;
+    int           insideCount = 0;
+
+    for (int sy = 0; sy < SUBSAMPLES; ++sy) {
+        for (int sx = 0; sx < SUBSAMPLES; ++sx) {
+            const double DX = x + (sx + 0.5) / SUBSAMPLES - RADIUS;
+            const double DY = y + (sy + 0.5) / SUBSAMPLES - RADIUS;
+            insideCount += DX * DX + DY * DY <= RADIUS * RADIUS;
+        }
+    }
+
+    return insideCount / double(SUBSAMPLES * SUBSAMPLES);
+}
+
+static void testDiscCoverageIsExact() {
+    constexpr double COVERAGE_TOLERANCE = 0.08;
+
+    for (const int size : SIZES) {
+        const auto SURFACE = rasterizeDisc({1, 1, 1, 1}, size);
+
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                const double COVERAGE = findPixel(SURFACE.get(), x, y)[3] / 255.0;
+                expect(std::abs(COVERAGE - measureExactDiscCoverage(size, x, y)) <= COVERAGE_TOLERANCE, std::format("disc coverage at ({}, {}) of {}", x, y, size));
+            }
+        }
+    }
+
+    const auto SURFACE = rasterizeDisc({1, 1, 1, 1}, 22);
+    expect(std::abs(findPixel(SURFACE.get(), 7, 0)[3] / 255.0 - 0.42) <= COVERAGE_TOLERANCE, "edge pixel of 42 % coverage");
+    expect(std::abs(findPixel(SURFACE.get(), 5, 1)[3] / 255.0 - 0.52) <= COVERAGE_TOLERANCE, "edge pixel of 52 % coverage");
+    expect(std::abs(findPixel(SURFACE.get(), 3, 2)[3] / 255.0 - 0.14) <= COVERAGE_TOLERANCE, "edge pixel of 14 % coverage");
+}
+
+static void testDiscIsPremultipliedAndOpaqueAtCenter() {
+    const auto  SURFACE = rasterizeDisc({1, 0, 0, 1}, 22);
+    const auto* CENTER  = findPixel(SURFACE.get(), 11, 11);
+
+    expect(CENTER[3] == 255 && CENTER[2] == 255 && CENTER[1] == 0 && CENTER[0] == 0, "the disc's center is opaque red");
+    expect(findPixel(SURFACE.get(), 0, 0)[3] == 0, "the disc leaves the corner empty");
+}
+
+static void testInvertedStrokeIsWider() {
+    constexpr int SIZE = 66;
+
+    const double  IDLE_AREA     = measureInkArea(rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, SIZE, IDLE_STROKE_WIDTH).get());
+    const double  INVERTED_AREA = measureInkArea(rasterizeIcon(BAR_ICON_CLOSE, {1, 1, 1, 1}, SIZE, INVERTED_STROKE_WIDTH).get());
+    const double  DESIGN_AREA   = INVERTED_AREA * std::pow(DESIGN_SIZE / SIZE, 2);
+
+    expect(std::abs(DESIGN_AREA - INVERTED_CLOSE_AREA) <= INVERTED_CLOSE_AREA * INK_AREA_TOLERANCE, std::format("inverted close ink area {:.2f}", DESIGN_AREA));
+    expect(INVERTED_AREA > IDLE_AREA * 1.4, "the inverted stroke is about 1.5 times wider");
 }
 
 int main() {
@@ -272,6 +328,9 @@ int main() {
     testIconsAreCenteredAndFit();
     testPixelsArePremultipliedBgra();
     testTranslucentCrossingIsBlendedOnce();
+    testDiscCoverageIsExact();
+    testDiscIsPremultipliedAndOpaqueAtCenter();
+    testInvertedStrokeIsWider();
 
     return reportResult("IconRasterizerTests");
 }

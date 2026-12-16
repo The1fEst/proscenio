@@ -183,6 +183,11 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_pHyprRenderer->context().m_pass.removeAllOfType("CTitleBarPassElement");
 
     g_pGlobalState->iconTextures.clear();
+    for (const auto& bar : g_pGlobalState->bars) {
+        if (bar)
+            bar->clearDiscTextures();
+    }
+
     disableMonocleRules();
 
     Desktop::Rule::windowEffects()->unregisterEffect(g_pGlobalState->noBarRuleIdx);

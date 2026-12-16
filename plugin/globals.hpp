@@ -26,10 +26,11 @@ namespace Config {
 }
 
 struct SIconKey {
-    eBarButton      button     = BAR_BUTTON_CLOSE;
-    eBarIcon        icon       = BAR_ICON_CLOSE;
-    Config::INTEGER color      = 0;
-    int             deviceSize = 0;
+    eBarButton      button      = BAR_BUTTON_CLOSE;
+    eBarIcon        icon        = BAR_ICON_CLOSE;
+    Config::INTEGER color       = 0;
+    int             deviceSize  = 0;
+    double          strokeWidth = 0;
 
     auto            operator<=>(const SIconKey&) const = default;
 };

@@ -151,8 +151,10 @@ The icons are drawn on an 18-unit grid that the circle fills, in KDE Breeze's sh
 | Maximize | (4,11), (9,6), (14,11) |
 | Restore | the closed diamond (4,9), (9,4), (14,9), (9,14) |
 
-The strokes are one unit wide and never thinner than 1 device pixel, with round caps, mitered joins on
-the chevrons and round joins on the diamond. They are drawn at the circle's size in device pixels.
+The strokes are one unit wide, and 1.5 units wide while the icon is drawn over the circle, and never
+thinner than 1 device pixel. They have round caps, mitered joins on the chevrons and round joins on
+the diamond. The circle and the icons are drawn at the circle's size in device pixels, and the circle
+is anti-aliased like the icons.
 
 ### Pointer
 
