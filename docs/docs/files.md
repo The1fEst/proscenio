@@ -245,8 +245,8 @@ written out the first time it is needed.
 
 `/var/lib/proscenio/greeter/<user>/`, where the [login screen](login-screen.md#appearance) is set up,
 holds what that screen shows of the user: a picture of the wallpaper, the colors and some settings.
-Every account can read it. `/var/lib/proscenio/greeter-state/` belongs to the login screen: the account
-that logged in last and the Hyprland settings of the selected user.
+Every account can read it. `/var/lib/proscenio/greeter-state/` is the home of the login screen:
+the account that logged in last, the Hyprland settings of the selected user and caches.
 
 ## What proscenio saves for you
 

@@ -52,6 +52,14 @@ The screen offers the accounts of `/etc/passwd` whose ID lies between `UID_MIN` 
 systemd-homed or on a directory server do not appear. The account that logged in last is selected; its
 name is in `/var/lib/proscenio/greeter-state/last-user`.
 
+## Files of its own
+
+`/var/lib/proscenio/greeter-state/` is the home of the screen and its Hyprland. Only the `greeter` user
+can open it. It holds the account that logged in last, the Hyprland settings of the selected user and
+the caches of the programs, such as compiled shaders, with Hyprland's crash reports in
+`.cache/hyprland/`. The settings and colors in use are copied to `$XDG_RUNTIME_DIR/proscenio-greeter/`,
+which goes with the `greeter` user's runtime folder.
+
 ## Session
 
 The session is the `Exec` line of `/usr/share/wayland-sessions/hyprland.desktop`, started with
@@ -102,7 +110,7 @@ The package installs these files in `/usr/share/proscenio/greeter` and enables n
 | File | Goes to | What |
 |---|---|---|
 | `hyprland.lua` | stays there | The config of the Hyprland that shows the screen: no binds, no animations, and it exits when the screen does |
-| `greetd.toml` | `/etc/greetd/config.toml` | Starts that Hyprland as the user `greeter` on the first virtual terminal, with its output in the journal |
+| `greetd.toml` | `/etc/greetd/config.toml` | Starts that Hyprland as the user `greeter` on the first virtual terminal, with its output in the journal, `/var/lib/proscenio/greeter-state` as its home and GSettings kept in memory |
 | `tmpfiles.conf` | `/etc/tmpfiles.d/proscenio-greeter.conf` | Creates the folders under `/var/lib/proscenio` |
 | `greetd-service.conf` | `/etc/systemd/system/greetd.service.d/proscenio.conf` | Opens a text login on the first virtual terminal when the screen keeps failing |
 
