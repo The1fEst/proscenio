@@ -160,7 +160,6 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     );
     let wallpaper_selector =
         wallpaperselector::WallpaperSelector::new(app, &theme, &services.wallpapers);
-    let game_picker = gamepicker::GamePicker::new(app, &theme, &services);
     slideshow::start(&services.background, &services.wallpapers, {
         let selector = Rc::downgrade(&wallpaper_selector);
         move || {
@@ -187,6 +186,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     platform::system::autostart::start_once();
     platform::system::cleanup::start();
     let settings_window = settings::Settings::new(app, &theme, &services);
+    let game_picker = gamepicker::GamePicker::new(app, &theme, &services, &settings_window);
     let settings_page = std::env::var(core::process::OPEN_SETTINGS).ok();
     unsafe { std::env::remove_var(core::process::OPEN_SETTINGS) };
     let should_reopen_welcome = std::env::var_os(core::process::OPEN_WELCOME).is_some();

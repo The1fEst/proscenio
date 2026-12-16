@@ -119,7 +119,7 @@ the first monitor when there is none.
 | `keyboard` | `cycleLayout` | Switches every keyboard to the next layout, as `xkbLayoutNext` does in [Global shortcuts](shortcuts.md); nothing happens with one layout |
 | `theme` | `toggleLightDark` | Switches between dark and light mode with `proscenio switchwall --noswitch`; see [Colors from the wallpaper](colors.md) |
 | | `setDarkMode`, `setLightMode` | Switches to dark or light mode the same way, instead of toggling |
-| `games` | `toggle` | Hides the special workspace of the focused game; otherwise shows the running game, or toggles the [game picker](workspaces.md#switching-to-a-game) when several run; nothing happens with none |
+| `games` | `toggle` | Hides the special workspace of the focused game; otherwise shows the running game, or toggles the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
 | `cliphistService` | `update` | Reads the clipboard history from `cliphist` again |
 | `wallpaperSelector` | `toggle` | The [wallpaper selector](wallpaper-selector.md) |
 | | `random` | Applies a random wallpaper from the selector's folder; with a [wallpaper per monitor](background.md#a-wallpaper-per-monitor), to the focused monitor |

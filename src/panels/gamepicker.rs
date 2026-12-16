@@ -9,6 +9,8 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use crate::panels::settings::Settings;
+use crate::platform::hyprland::gamerules;
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::windowfocus::reveal_window;
 use crate::platform::system::appicon;
@@ -25,6 +27,7 @@ use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::overlay::windowdialog::{PADDING, Place, WindowDialog};
 
 const NAMESPACE: &str = "proscenio:gamePicker";
+const SETTINGS_PAGE: &str = "games";
 const MAX_PREVIEW_WIDTH: f64 = 300.0;
 const MIN_PREVIEW_WIDTH: f64 = 80.0;
 const PREVIEW_ASPECT: f64 = 16.0 / 9.0;
@@ -40,9 +43,14 @@ enum Action {
     Reveal(String),
     Hide(String),
     Pick,
+    OpenSettings,
 }
 
-fn choose_action(games: &[Game], focused_monitor: &str) -> Option<Action> {
+fn choose_action(
+    games: &[Game],
+    focused_monitor: &str,
+    has_games_workspace: bool,
+) -> Option<Action> {
     let focused_special_game = games.iter().find(|game| {
         game.is_focused_on(focused_monitor) && game.workspace.starts_with(hypr::SPECIAL_PREFIX)
     });
@@ -50,7 +58,7 @@ fn choose_action(games: &[Game], focused_monitor: &str) -> Option<Action> {
         return Some(Action::Hide(game.workspace.clone()));
     }
     match games {
-        [] => None,
+        [] => (!has_games_workspace).then_some(Action::OpenSettings),
         [game] => Some(Action::Reveal(game.address.clone())),
         _ => Some(Action::Pick),
     }
@@ -185,18 +193,25 @@ pub struct GamePicker {
     games: Games,
     hypr: HyprState,
     states: States,
+    settings_window: Rc<Settings>,
     open_view: RefCell<Option<Rc<View>>>,
     closing_view: RefCell<Option<Rc<View>>>,
 }
 
 impl GamePicker {
-    pub fn new(app: &gtk4::Application, theme: &SharedTheme, services: &Services) -> Rc<Self> {
+    pub fn new(
+        app: &gtk4::Application,
+        theme: &SharedTheme,
+        services: &Services,
+        settings_window: &Rc<Settings>,
+    ) -> Rc<Self> {
         let picker = Rc::new(GamePicker {
             app: app.clone(),
             theme: theme.clone(),
             games: services.games.clone(),
             hypr: services.hypr.clone(),
             states: services.states.clone(),
+            settings_window: settings_window.clone(),
             open_view: RefCell::new(None),
             closing_view: RefCell::new(None),
         });
@@ -262,10 +277,13 @@ impl GamePicker {
         }
         let games = self.games.fetch();
         let focused_monitor = hypr::focused_monitor().unwrap_or_default();
-        match choose_action(&games, &focused_monitor) {
+        let game_settings = gamerules::read();
+        let has_games_workspace = game_settings.is_enabled && game_settings.has_own_workspace;
+        match choose_action(&games, &focused_monitor, has_games_workspace) {
             Some(Action::Reveal(address)) => reveal_window(&address),
             Some(Action::Hide(workspace)) => hypr::toggle_special_workspace(&workspace),
             Some(Action::Pick) => self.open(games, &focused_monitor),
+            Some(Action::OpenSettings) => self.settings_window.open(Some(SETTINGS_PAGE)),
             None => {}
         }
     }
@@ -651,6 +669,7 @@ fn request_frame(capture: Rc<Capture>, card: Rc<Card>, limit: (u32, u32)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::panels::settings::pages;
 
     const GAMES_WORKSPACE: &str = "special:proscenio-games";
 
@@ -691,11 +710,13 @@ mod tests {
             (build_focused_game("0x1", GAMES_WORKSPACE, None), reveal()),
             (build_focused_game("0x1", "3", Some("DP-1")), reveal()),
         ] {
-            assert_eq!(
-                choose_action(std::slice::from_ref(&game), "DP-1"),
-                action,
-                "{game:?}"
-            );
+            for has_games_workspace in [true, false] {
+                assert_eq!(
+                    choose_action(std::slice::from_ref(&game), "DP-1", has_games_workspace),
+                    action,
+                    "{game:?} {has_games_workspace}"
+                );
+            }
         }
     }
 
@@ -725,15 +746,20 @@ mod tests {
             ),
         ] {
             let mut games = [game, other_game.clone()];
-            assert_eq!(choose_action(&games, "DP-1"), action, "{games:?}");
+            assert_eq!(choose_action(&games, "DP-1", true), action, "{games:?}");
             games.reverse();
-            assert_eq!(choose_action(&games, "DP-1"), action, "{games:?}");
+            assert_eq!(choose_action(&games, "DP-1", true), action, "{games:?}");
         }
     }
 
     #[test]
-    fn no_game_means_no_action() {
-        assert_eq!(choose_action(&[], "DP-1"), None);
+    fn no_game_opens_the_settings_only_without_a_games_workspace() {
+        assert!(pages::subpage(SETTINGS_PAGE).is_some());
+        assert_eq!(choose_action(&[], "DP-1", true), None);
+        assert_eq!(
+            choose_action(&[], "DP-1", false),
+            Some(Action::OpenSettings)
+        );
     }
 
     #[test]

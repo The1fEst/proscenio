@@ -149,7 +149,8 @@ games cell.
 
 | Games open | What happens |
 |---|---|
-| none | nothing |
+| none, with **Recognize games** and **Send games to their own workspace** on | nothing |
+| none, with either of them off | the shell's [games settings](settings-apps.md#games) open |
 | one or several, and one of them has the focus on a special workspace | that workspace hides |
 | one, otherwise | the game is shown and focused |
 | several, otherwise | the game picker opens |

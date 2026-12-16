@@ -129,7 +129,7 @@ general {
 
 | Name | Does |
 |---|---|
-| `gamesToggle` | Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run |
+| `gamesToggle` | Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
 
 ### Session and input
 
