@@ -1782,5 +1782,7 @@
   "Treat as a game": "视为游戏",
   "Do not treat as a game": "不视为游戏",
   "%1 (not connected)": "%1(未连接)",
-  "Show games in the bar": "在条栏中显示游戏"
+  "Show games in the bar": "在条栏中显示游戏",
+  "Apps the close shortcut leaves open": "关闭快捷键不会关闭的应用",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "只有关闭快捷键会跳过这些应用。程序坞、概览和标题栏仍可关闭它们"
 }

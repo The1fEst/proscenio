@@ -1782,5 +1782,7 @@
   "Treat as a game": "Coi là trò chơi",
   "Do not treat as a game": "Không coi là trò chơi",
   "%1 (not connected)": "%1 (chưa kết nối)",
-  "Show games in the bar": "Hiện trò chơi trên thanh"
+  "Show games in the bar": "Hiện trò chơi trên thanh",
+  "Apps the close shortcut leaves open": "Ứng dụng mà phím tắt đóng để mở",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Chỉ phím tắt đóng bỏ qua chúng. Dock, tổng quan và thanh tiêu đề vẫn đóng được"
 }

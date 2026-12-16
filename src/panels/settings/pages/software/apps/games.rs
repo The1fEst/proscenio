@@ -1,8 +1,10 @@
 use gtk4::prelude::*;
+use serde_json::Value;
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use crate::core::config::{self, CLOSE_SHORTCUT_KEPT_CLASSES};
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
 use crate::panels::settings::pages::software::apps::windowrules::{
@@ -18,7 +20,20 @@ use crate::ui::widgets::layout::centered::Centered;
 const EMPTY_START: i32 = 8;
 const DISABLED_OPACITY: f64 = 0.4;
 
-type ClassList = fn(&mut Settings) -> &mut Vec<String>;
+#[derive(Clone, Copy)]
+enum ClassList {
+    Rules(fn(&mut Settings) -> &mut Vec<String>),
+    CloseShortcut,
+}
+
+impl ClassList {
+    fn read(self) -> Vec<String> {
+        match self {
+            ClassList::Rules(select) => select(&mut gamerules::read()).clone(),
+            ClassList::CloseShortcut => config::current().close_shortcut_kept_classes.clone(),
+        }
+    }
+}
 
 #[derive(Default)]
 struct Editor {
@@ -31,6 +46,18 @@ impl Editor {
             hypr::request("reload");
         }
         self.notify();
+    }
+
+    fn change_classes(&self, list: ClassList, edit: impl FnOnce(&mut Vec<String>)) {
+        match list {
+            ClassList::Rules(select) => self.change(|settings| edit(select(settings))),
+            ClassList::CloseShortcut => {
+                let mut classes = list.read();
+                edit(&mut classes);
+                config::store_value(CLOSE_SHORTCUT_KEPT_CLASSES, Value::from(classes));
+                self.notify();
+            }
+        }
     }
 
     fn notify(&self) {
@@ -113,7 +140,7 @@ fn add_list(
     context: &Context,
     editor: &Rc<Editor>,
     section: gtk4::Box,
-    class_list: ClassList,
+    list_kind: ClassList,
 ) -> gtk4::Box {
     let list = gtk4::Box::new(gtk4::Orientation::Vertical, section.spacing());
     section.append(&list);
@@ -129,8 +156,7 @@ fn add_list(
             while let Some(child) = list.first_child() {
                 list.remove(&child);
             }
-            let mut settings = gamerules::read();
-            let classes = class_list(&mut settings).clone();
+            let classes = list_kind.read();
             if classes.is_empty() {
                 let empty_label = text::styled(&tr("None"));
                 text::set_color(&empty_label, "colSubtext");
@@ -146,8 +172,8 @@ fn add_list(
                     let class = class.clone();
                     move || {
                         if let Some(editor) = editor.upgrade() {
-                            editor.change(|settings| {
-                                class_list(settings).retain(|entry| *entry != class);
+                            editor.change_classes(list_kind, |classes| {
+                                classes.retain(|entry| *entry != class);
                             });
                         }
                     }
@@ -165,8 +191,7 @@ fn add_list(
         let editor = Rc::downgrade(editor);
         move |class| {
             if let Some(editor) = editor.upgrade() {
-                editor.change(|settings| {
-                    let classes = class_list(settings);
+                editor.change_classes(list_kind, |classes| {
                     if !classes.iter().any(|entry| entry == class) {
                         classes.push(class.to_owned());
                     }
@@ -239,14 +264,35 @@ pub fn build(context: &Context) -> Rc<Page> {
         content_switch,
         bar_switch,
         lists: [
-            add_list(&page, context, &editor, game_section, |settings| {
-                &mut settings.game_classes
-            }),
-            add_list(&page, context, &editor, excluded_section, |settings| {
-                &mut settings.excluded_classes
-            }),
+            add_list(
+                &page,
+                context,
+                &editor,
+                game_section,
+                ClassList::Rules(|settings| &mut settings.game_classes),
+            ),
+            add_list(
+                &page,
+                context,
+                &editor,
+                excluded_section,
+                ClassList::Rules(|settings| &mut settings.excluded_classes),
+            ),
         ],
     });
+    let close_section = page.section("", "");
+    let kept_section = page.subsection(
+        &close_section,
+        &tr("Apps the close shortcut leaves open"),
+        &tr("Only the close shortcut skips these. The dock, the overview and the title bar still close them"),
+    );
+    add_list(
+        &page,
+        context,
+        &editor,
+        kept_section,
+        ClassList::CloseShortcut,
+    );
     monitor_combo.connect_activated({
         let rows = Rc::downgrade(&rows);
         let editor = Rc::downgrade(&editor);

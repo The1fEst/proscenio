@@ -1782,5 +1782,7 @@
   "Treat as a game": "Als Spiel behandeln",
   "Do not treat as a game": "Nicht als Spiel behandeln",
   "%1 (not connected)": "%1 (nicht verbunden)",
-  "Show games in the bar": "Spiele in der Leiste anzeigen"
+  "Show games in the bar": "Spiele in der Leiste anzeigen",
+  "Apps the close shortcut leaves open": "Apps, die die Schließtaste offen lässt",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Nur die Schließtaste überspringt diese. Das Dock, die Übersicht und die Titelleiste schließen sie weiterhin"
 }

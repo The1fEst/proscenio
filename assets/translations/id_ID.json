@@ -1782,5 +1782,7 @@
   "Treat as a game": "Perlakukan sebagai game",
   "Do not treat as a game": "Jangan perlakukan sebagai game",
   "%1 (not connected)": "%1 (tidak tersambung)",
-  "Show games in the bar": "Tampilkan game di bilah"
+  "Show games in the bar": "Tampilkan game di bilah",
+  "Apps the close shortcut leaves open": "Aplikasi yang dibiarkan terbuka oleh pintasan tutup",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Hanya pintasan tutup yang melewatinya. Dock, ikhtisar, dan bilah judul tetap menutupnya"
 }

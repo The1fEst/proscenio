@@ -65,7 +65,7 @@ main loop and hands each line to whoever subscribed to `Events`.
 | `changefloatingmode` | With the data `ADDRESS,1`, a window just became floating: `src/services/hyprland/floatfit.rs` fits it, as described under [Floating windows](#floating-windows) |
 | `activelayout` | The keyboard layout button changes, and the [on-screen display](osd.md) shows the new layout |
 | `custom` with the data `proscenio-lock-key` | Posted by the lock key binds in [`binds.lua`](#lock-keys); the keyboard's `capsLock` and `numLock` are read from `j/devices`, and the [on-screen display](osd.md) shows a lock that changed |
-| `configreloaded` | The screen rounding is read again, and the shortcut editors read the binds again |
+| `configreloaded` | The screen rounding is read again, the shortcut editors read the binds again, and the [close shortcut](#the-close-shortcut) is applied again |
 | `bell` | The screen flashes, when `accessibility.flashOnBell` is on |
 
 ### The state snapshot
@@ -88,6 +88,30 @@ is also checked for position: its rectangle, grown upward by the height of the
 lie inside the work area. When either axis changed or the window sticks out of the work area, it is
 resized and centered. A window that fits in both size and position is left alone, so a geometry given to a
 floating window earlier stays.
+
+### The close shortcut
+
+`src/services/hyprland/closeguard.rs` keeps the key that closes the active window from closing a
+window of an app listed under **Apps the close shortcut leaves open** on the
+[Games](settings-apps.md#games) page (`apps.closeShortcutKeptClasses` in `config.toml`). Nothing is
+written to the Hyprland config; the shell runs `eval` at startup, when the list changes, and after
+every `configreloaded`, because a reload restores the binds and the globals of the config files.
+
+With an empty list the shell leaves the binds alone. Otherwise it sets the Lua global
+`proscenio_kept_classes`, a table with each class as a key, and reads `j/binds`. Each bind whose
+dispatcher is `close` is unbound and bound again to a function that does nothing while the active
+window's class is in the table, and closes the window otherwise. The new bind has the same keys,
+description and flags (`repeating`, `locked`, `release`, `non_consuming`, `long_press`,
+`allow_input_capture`), so the shortcut editors and the cheatsheet list it as before. A bind is left
+as it is when it is in a submap, is a mouse bind, or shares its modifiers and key with another bind;
+a bind by key code is written as `code:<number>`. `j/binds` does not report the arguments of a
+dispatcher, so every `close` bind counts as one that closes the active window, and the options it
+does not report (`transparent`, `ignore_mods`, `dont_inhibit`, `device`) are not carried over. A
+replaced bind is a function, not a close bind, so applying the list again does not replace it a
+second time. Emptying the list sets the table to an empty one, which is enough for the replaced
+binds to close every window again. The replaced binds keep working when the shell exits. The dock,
+the overview, title bar buttons and every other way to close a window do not use the key bind and
+are not affected.
 
 ## Wayland protocols
 

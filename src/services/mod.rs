@@ -19,6 +19,7 @@ use crate::services::hardware::brightness::Light;
 use crate::services::hardware::power::Power;
 use crate::services::hardware::sysinfo::Resources;
 use crate::services::hardware::xkb::Xkb;
+use crate::services::hyprland::closeguard::CloseGuard;
 use crate::services::hyprland::cursorhider::CursorHider;
 use crate::services::hyprland::floatfit;
 use crate::services::hyprland::fullscreen::Fullscreen;
@@ -62,6 +63,7 @@ pub struct Services {
     pub games: Games,
     pub urgent_windows: UrgentWindows,
     pub cursor_hider: CursorHider,
+    _close_guard: CloseGuard,
     pub session_bus: Option<gio::DBusConnection>,
     pub audio: Option<Audio>,
     pub device_usage: DeviceUsage,
@@ -124,6 +126,7 @@ impl Services {
             games: Games::new(&hypr),
             urgent_windows: UrgentWindows::new(&events),
             cursor_hider: CursorHider::new(&events, &hypr),
+            _close_guard: CloseGuard::new(&events, &config.close_shortcut_kept_classes),
             hypr,
             _workspace_group_writer: WorkspaceGroupWriter::new(&events),
             _hyprlock_clock_writer: HyprlockClockWriter::start(),

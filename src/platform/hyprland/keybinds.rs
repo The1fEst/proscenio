@@ -112,7 +112,7 @@ fn text_keys() -> HashMap<String, String> {
     keys
 }
 
-fn format_keys(modmask: u32, key: &str) -> String {
+pub fn format_keys(modmask: u32, key: &str) -> String {
     let mut parts: Vec<&str> = MODIFIERS
         .iter()
         .filter(|(bit, _)| modmask & (1 << bit) != 0)

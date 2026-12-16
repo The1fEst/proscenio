@@ -186,3 +186,10 @@ A class matches only itself, and a class in both lists is not treated as a game.
 **Recognize games** off keeps both lists and every other row's setting; the file keeps all its
 lines, each with `enabled = false`, and switching it on again restores them. Every change to
 the window rules reloads Hyprland.
+
+**Apps the close shortcut leaves open** lists window classes the same way and does not depend on
+**Recognize games**. While the active window's class is in the list, the key that closes the active
+window does nothing. The dock, the overview, the title bar buttons and every other way to close the
+window still close it. The list is stored as `apps.closeShortcutKeptClasses` in `config.toml`, empty
+by default, and takes effect at once for windows that are already open, without reloading Hyprland.
+[The close shortcut](hyprland.md#the-close-shortcut) describes how the bind is changed.

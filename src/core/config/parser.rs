@@ -168,6 +168,7 @@ impl Config {
                 ],
             ),
             app_terminal: text(&apps, "terminal", "kitty -1"),
+            close_shortcut_kept_classes: strings(&apps, "closeShortcutKeptClasses"),
             cheatsheet_super: text(&cheatsheet, "superKey", CHEATSHEET_SUPER_KEY),
             cheatsheet_mac_symbols: flag(&cheatsheet, "useMacSymbol", false),
             cheatsheet_fn_symbols: flag(&cheatsheet, "useFnSymbol", true),
@@ -618,6 +619,7 @@ mod tests {
         let config = Config::parse(&json!({}));
         assert!(!config.show_background);
         assert!(!config.should_show_games_cell);
+        assert!(config.close_shortcut_kept_classes.is_empty());
         assert!(config.dock_enable);
         assert!(!config.dock_monochrome);
         assert_eq!(config.dock_icon_size, 60);
@@ -853,5 +855,16 @@ mod tests {
         let unset = Config::parse(&json!({ "background": { "wallpaperPath": "/main.png" } }));
         assert!(!unset.is_wallpaper_per_monitor);
         assert_eq!(unset.wallpaper_for("DP-2"), "/main.png");
+    }
+
+    #[test]
+    fn the_close_shortcut_keeps_the_listed_classes_and_skips_what_is_not_text() {
+        let config = Config::parse(&json!({ "apps": {
+            "closeShortcutKeptClasses": ["steam_app_1", 7, "REAPER", null],
+        } }));
+        assert_eq!(
+            config.close_shortcut_kept_classes,
+            ["steam_app_1", "REAPER"]
+        );
     }
 }

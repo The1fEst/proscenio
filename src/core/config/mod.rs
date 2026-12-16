@@ -145,6 +145,7 @@ pub struct Config {
     pub safety_wallpaper: bool,
     pub safety_files: Vec<String>,
     pub app_terminal: String,
+    pub close_shortcut_kept_classes: Vec<String>,
     pub fake_rounding: i32,
     pub dead_pixel: bool,
     pub corner_open: bool,
@@ -474,6 +475,7 @@ pub fn value_str(pointer: &str) -> Option<String> {
     value(pointer).and_then(|value| value.as_str().map(str::to_owned))
 }
 
+pub const CLOSE_SHORTCUT_KEPT_CLASSES: &str = "/apps/closeShortcutKeptClasses";
 pub const RENDERER: &str = "/renderer";
 pub const DEFAULT_RENDERER: &str = "cairo";
 static ACTIVE_RENDERER: std::sync::OnceLock<String> = std::sync::OnceLock::new();

@@ -211,6 +211,7 @@ once.
 | `search.prefix.showDefaultActionsWithoutPrefix` | `true` | Show default actions without a prefix |
 | `search.prefix.*` | see above | Prefixes |
 | `apps.terminal` | `kitty -1` | Terminal, on the [Apps](settings-apps.md) page |
+| `apps.closeShortcutKeptClasses` | `[]` | Apps the close shortcut leaves open, on [Apps → Games](settings-apps.md#games) |
 
 ## How it works
 

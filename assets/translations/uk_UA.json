@@ -1782,5 +1782,7 @@
   "Treat as a game": "Вважати грою",
   "Do not treat as a game": "Не вважати грою",
   "%1 (not connected)": "%1 (не підключено)",
-  "Show games in the bar": "Показувати ігри на панелі"
+  "Show games in the bar": "Показувати ігри на панелі",
+  "Apps the close shortcut leaves open": "Застосунки, які комбінація закриття залишає відкритими",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Їх пропускає лише комбінація закриття. Док, огляд і заголовок вікна, як і раніше, закривають їх"
 }

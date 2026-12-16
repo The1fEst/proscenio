@@ -1782,5 +1782,7 @@
   "Treat as a game": "Traiter comme un jeu",
   "Do not treat as a game": "Ne pas traiter comme un jeu",
   "%1 (not connected)": "%1 (non connecté)",
-  "Show games in the bar": "Afficher les jeux dans la barre"
+  "Show games in the bar": "Afficher les jeux dans la barre",
+  "Apps the close shortcut leaves open": "Applications que le raccourci de fermeture laisse ouvertes",
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Seul le raccourci de fermeture les ignore. Le dock, l'aperçu et la barre de titre les ferment toujours"
 }

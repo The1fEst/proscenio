@@ -1,3 +1,4 @@
+pub mod closeguard;
 pub mod cursorhider;
 pub mod floatfit;
 pub mod fullscreen;
