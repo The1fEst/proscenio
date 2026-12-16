@@ -1,15 +1,30 @@
 use gtk4::gdk_pixbuf::{Colorspace, Pixbuf};
 use gtk4::gio;
 use gtk4::glib::{self, Variant};
+use std::io;
 use std::path::{Path, PathBuf};
 
-use super::store::write_store;
 use super::{Notifications, hint, hint_string};
+use crate::core::paths;
 use crate::platform::system::desktop;
+use crate::services::files::encryption::FileGroup;
 
 const PIXEL_HINTS: [&str; 2] = ["image-data", "image_data"];
 const PATH_HINTS: [&str; 2] = ["image-path", "image_path"];
 const ICON_PIXEL_HINT: &str = "icon_data";
+const IMAGE_FOLDER: &str = "cache/notifications";
+
+pub(super) const FILE_GROUP: FileGroup = FileGroup {
+    folder: IMAGE_FOLDER,
+    contains: is_image_file_name,
+    merge: |_, recent_bytes| recent_bytes.to_vec(),
+};
+
+#[derive(Debug, PartialEq)]
+enum ImageSource {
+    Png(Vec<u8>),
+    Location(String),
+}
 
 impl Notifications {
     pub(super) fn take_image_request(&self) -> u64 {
@@ -59,26 +74,43 @@ impl Notifications {
             self.finish_image_request(id, request, String::new());
             return;
         }
-        let png_path = image_dir().join(format!("{id}-{request}.png"));
         let notifications = self.clone();
         glib::spawn_future_local(async move {
-            let Ok(image) =
-                gio::spawn_blocking(move || resolve_image(&png_path, &hints, &app_icon)).await
+            let Ok(source) = gio::spawn_blocking(move || resolve_image(&hints, &app_icon)).await
             else {
                 return;
+            };
+            let image = match source {
+                Some(ImageSource::Png(png)) => {
+                    let name = format!("{IMAGE_FOLDER}/{id}-{request}.png");
+                    notifications.store.write(&name, png);
+                    name
+                }
+                Some(ImageSource::Location(location)) => location,
+                None => String::new(),
             };
             notifications.finish_image_request(id, request, image);
         });
     }
 
+    pub async fn read_image(&self, image: &str) -> io::Result<Option<Vec<u8>>> {
+        self.store.read(image, u64::MAX).await
+    }
+
+    pub(super) fn remove_stored_image(&self, image: &str) {
+        if is_stored_image(image) {
+            self.store.remove(image);
+        }
+    }
+
     fn finish_image_request(&self, id: u32, request: u64, image: String) {
         let (is_applied, unused_image) = self.apply_image(id, request, image);
         if is_applied {
-            write_store(&self.list.borrow());
+            self.save_history();
             self.announce();
         }
         if let Some(unused_image) = unused_image {
-            remove_cached_image(id, &unused_image);
+            self.remove_stored_image(&unused_image);
         }
     }
 }
@@ -116,27 +148,28 @@ pub(super) fn named_icon(app_name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn resolve_image(png_path: &Path, hints: &Variant, app_icon: &str) -> String {
-    let save_first_pixels = |keys: &[&str]| {
+fn resolve_image(hints: &Variant, app_icon: &str) -> Option<ImageSource> {
+    let encode_first_pixels = |keys: &[&str]| {
         keys.iter()
             .filter_map(|key| hint(hints, key))
-            .find_map(|pixels| save_pixels(png_path, &pixels))
+            .find_map(|pixels| encode_pixels(&pixels))
+            .map(ImageSource::Png)
     };
-    save_first_pixels(&PIXEL_HINTS)
+    encode_first_pixels(&PIXEL_HINTS)
         .or_else(|| {
             PATH_HINTS
                 .into_iter()
                 .filter_map(|key| hint_string(hints, key))
                 .find_map(|location| resolve_image_location(&location))
+                .map(ImageSource::Location)
         })
         .or_else(|| {
             if app_icon.is_empty() {
-                save_first_pixels(&[ICON_PIXEL_HINT])
+                encode_first_pixels(&[ICON_PIXEL_HINT])
             } else {
                 None
             }
         })
-        .unwrap_or_default()
 }
 
 pub fn is_file_uri(location: &str) -> bool {
@@ -175,7 +208,7 @@ pub(super) fn resolve_image_location(location: &str) -> Option<String> {
     path.into_os_string().into_string().ok()
 }
 
-fn save_pixels(path: &Path, pixels: &Variant) -> Option<String> {
+fn encode_pixels(pixels: &Variant) -> Option<Vec<u8>> {
     let (width, height, rowstride, has_alpha, bits, channels, data) =
         pixels.get::<(i32, i32, i32, bool, i32, i32, Vec<u8>)>()?;
     if bits != 8 || width < 1 || height < 1 || channels != if has_alpha { 4 } else { 3 } {
@@ -195,47 +228,35 @@ fn save_pixels(path: &Path, pixels: &Variant) -> Option<String> {
         height,
         rowstride,
     );
-    std::fs::create_dir_all(path.parent()?).ok()?;
-    let partial_path = path.with_extension("png.part");
-    if pixbuf.savev(&partial_path, "png", &[]).is_err()
-        || std::fs::rename(&partial_path, path).is_err()
-    {
-        let _ = std::fs::remove_file(&partial_path);
-        return None;
-    }
-    Some(path.to_string_lossy().into_owned())
+    pixbuf.save_to_bufferv("png", &[]).ok()
 }
 
-fn image_dir() -> PathBuf {
-    crate::core::paths::cache().join("notifications")
+pub fn is_stored_image(image: &str) -> bool {
+    image
+        .strip_prefix(IMAGE_FOLDER)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(is_image_file_name)
 }
 
-pub(super) fn remove_discarded_images(id: u32, image: &str) {
-    remove_cached_image(id, image);
-    let _ = std::fs::remove_file(image_dir().join(format!("{id}.png")));
-}
-
-fn remove_cached_image(id: u32, image: &str) {
-    if is_own_image(&image_dir(), id, image) {
-        let _ = std::fs::remove_file(image);
-    }
-}
-
-fn is_own_image(dir: &Path, id: u32, image: &str) -> bool {
-    let path = Path::new(image);
-    let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
-        return false;
-    };
-    let Some(request) = file_name
+fn is_image_file_name(file_name: &str) -> bool {
+    file_name
         .strip_suffix(".png")
-        .and_then(|stem| stem.strip_prefix(&id.to_string()))
-    else {
-        return false;
-    };
-    let is_request_number = request.strip_prefix('-').is_some_and(|number| {
-        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-    });
-    path.parent() == Some(dir) && (request.is_empty() || is_request_number)
+        .is_some_and(|stem| !stem.is_empty() && !stem.contains('/'))
+}
+
+pub(super) fn to_stored_image(id: u32, image: String) -> String {
+    let path = Path::new(&image);
+    match path.file_name().and_then(|name| name.to_str()) {
+        Some(file_name)
+            if is_image_file_name(file_name)
+                && (file_name == format!("{id}.png")
+                    || file_name.starts_with(&format!("{id}-")))
+                && path.parent() == Some(paths::cache().join("notifications").as_path()) =>
+        {
+            format!("{IMAGE_FOLDER}/{file_name}")
+        }
+        _ => image,
+    }
 }
 
 #[cfg(test)]
@@ -292,13 +313,13 @@ mod tests {
                 to_text(&cover),
             ),
         ];
-        let png_path = Path::new("/nonexistent/proscenio/0.png");
         for (key, given, expected) in cases {
             let hints = HashMap::from([(key.to_owned(), given.to_variant())]).to_variant();
-            assert_eq!(resolve_image(png_path, &hints, ""), expected, "{given}");
+            let source = (!expected.is_empty()).then_some(ImageSource::Location(expected));
+            assert_eq!(resolve_image(&hints, ""), source, "{given}");
         }
         let empty = HashMap::<String, Variant>::new().to_variant();
-        assert_eq!(resolve_image(png_path, &empty, ""), "");
+        assert_eq!(resolve_image(&empty, ""), None);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -308,7 +329,6 @@ mod tests {
             std::env::temp_dir().join(format!("proscenio-fallthrough-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
-        let png_path = folder.join("0.png");
         let cover = folder.join("cover.png");
         std::fs::write(&cover, b"png").unwrap();
         let cover_text = cover.to_string_lossy().into_owned();
@@ -320,7 +340,8 @@ mod tests {
                 .collect::<HashMap<String, Variant>>()
                 .to_variant()
         };
-        let png_text = png_path.to_string_lossy().into_owned();
+        let png = || encode_pixels(&build_pixels(4)).map(ImageSource::Png);
+        let cover_source = || Some(ImageSource::Location(cover_text.clone()));
         let cases = [
             (
                 build_hints(&[
@@ -328,7 +349,7 @@ mod tests {
                     ("image_data", build_pixels(4)),
                 ]),
                 "",
-                png_text.clone(),
+                png(),
             ),
             (
                 build_hints(&[
@@ -337,7 +358,7 @@ mod tests {
                     ("icon_data", build_pixels(4)),
                 ]),
                 "",
-                cover_text.clone(),
+                cover_source(),
             ),
             (
                 build_hints(&[
@@ -348,22 +369,18 @@ mod tests {
                     ("image_path", cover_text.to_variant()),
                 ]),
                 "",
-                cover_text.clone(),
+                cover_source(),
             ),
-            (
-                build_hints(&[("icon_data", build_pixels(4))]),
-                "",
-                png_text.clone(),
-            ),
+            (build_hints(&[("icon_data", build_pixels(4))]), "", png()),
             (
                 build_hints(&[("icon_data", build_pixels(4))]),
                 "firefox",
-                String::new(),
+                None,
             ),
         ];
         for (hints, app_icon, expected) in cases {
             assert_eq!(
-                resolve_image(&png_path, &hints, app_icon),
+                resolve_image(&hints, app_icon),
                 expected,
                 "{hints} {app_icon}"
             );
@@ -409,28 +426,49 @@ mod tests {
     }
 
     #[test]
-    fn only_a_notifications_own_cache_path_counts_as_its_image() {
-        let dir = Path::new("/cache/notifications");
+    fn only_a_png_in_the_image_folder_counts_as_stored() {
         let cases = [
-            ("/cache/notifications/3-17.png", true),
-            ("/cache/notifications/3.png", true),
-            ("/cache/notifications/4-17.png", false),
-            ("/cache/notifications/34-17.png", false),
-            ("/cache/notifications/3-foo.png", false),
-            ("/cache/notifications/3-.png", false),
-            ("/cache/notifications/3-17.png.part", false),
-            ("/elsewhere/3-17.png", false),
+            ("cache/notifications/3-17.png", true),
+            ("cache/notifications/3.png", true),
+            ("cache/notifications/.png", false),
+            ("cache/notifications/3-17.jpg", false),
+            ("cache/notifications/../3-17.png", false),
+            ("/cache/notifications/3-17.png", false),
+            ("cache/notifications3-17.png", false),
+            ("audio-x-generic", false),
             ("", false),
         ];
-        for (image, is_own) in cases {
-            assert_eq!(is_own_image(dir, 3, image), is_own, "{image}");
+        for (image, is_stored) in cases {
+            assert_eq!(is_stored_image(image), is_stored, "{image}");
         }
     }
 
     #[test]
-    fn only_well_formed_image_data_is_saved() {
-        let folder = std::env::temp_dir().join(format!("proscenio-pixels-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+    fn a_path_into_the_image_folder_becomes_a_stored_image() {
+        let folder = paths::cache().join("notifications");
+        let to_text = |path: PathBuf| path.to_string_lossy().into_owned();
+        assert_eq!(
+            to_stored_image(3, to_text(folder.join("3-17.png"))),
+            "cache/notifications/3-17.png"
+        );
+        assert_eq!(
+            to_stored_image(3, to_text(folder.join("3.png"))),
+            "cache/notifications/3.png"
+        );
+        for image in [
+            to_text(folder.join("33-17.png")),
+            to_text(folder.join("deeper/3-17.png")),
+            "/elsewhere/3-17.png".to_owned(),
+            "cache/notifications/3-17.png".to_owned(),
+            "audio-x-generic".to_owned(),
+            String::new(),
+        ] {
+            assert_eq!(to_stored_image(3, image.clone()), image);
+        }
+    }
+
+    #[test]
+    fn only_well_formed_image_data_is_encoded() {
         let cases = [
             (1, 1, 4, true, 8, 4, true),
             (1, 1, 4, false, 8, 3, true),
@@ -444,10 +482,9 @@ mod tests {
             (1, 1, 4, true, 8, 3, false),
             (1, 1, 4, false, 8, 4, false),
         ];
-        for (index, (width, height, rowstride, has_alpha, bits, channels, is_saved)) in
+        for (index, (width, height, rowstride, has_alpha, bits, channels, is_encoded)) in
             cases.into_iter().enumerate()
         {
-            let path = folder.join(format!("{index}.png"));
             let pixels = (
                 width,
                 height,
@@ -460,9 +497,9 @@ mod tests {
                 .to_variant();
             let case =
                 format!("{index}: {width} {height} {rowstride} {has_alpha} {bits} {channels}");
-            assert_eq!(save_pixels(&path, &pixels).is_some(), is_saved, "{case}");
-            assert_eq!(path.exists(), is_saved, "{case}");
+            let png = encode_pixels(&pixels);
+            assert_eq!(png.is_some(), is_encoded, "{case}");
+            assert!(png.is_none_or(|png| png.starts_with(b"\x89PNG")), "{case}");
         }
-        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

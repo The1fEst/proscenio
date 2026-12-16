@@ -45,7 +45,7 @@ in the icon.
 
 | Field | Comes from |
 |---|---|
-| ID | proscenio counts on from the highest ID in the saved list; a notification sent with the `replaces_id` of one still in the list keeps that ID and moves to the top, and one whose `replaces_id` names no notification in the list gets a new ID |
+| ID | proscenio counts up from the Unix time in seconds at its start, or from the highest ID in the saved list when that is higher; a notification sent with the `replaces_id` of one still in the list keeps that ID and moves to the top, and one whose `replaces_id` names no notification in the list gets a new ID. One that replaces a notification of a list still locked in the keyring gets a new ID too, and the old one is removed once the list is read |
 | app name | `app_name`; it also groups the notifications and keys the per-app rules |
 | app icon | `app_icon`; an absolute path or `file:` URI in it is kept only by the file rule of the image row below, and otherwise counts as no icon; when that is empty, the icon of the desktop file named by the `desktop-entry` hint, else of a desktop file matching the app name by file name, `StartupWMClass` or `Name` |
 | summary and body | as sent, with surrounding whitespace trimmed |
@@ -74,12 +74,15 @@ Dropped calls do not count toward the 20.
 
 ## Storage
 
-The list is saved to `~/.cache/proscenio/notifications.json` (`$XDG_CACHE_HOME/proscenio/` when that
-variable is set) and rewritten on every arrival and every removal. It holds at most 50
-notifications, which is also the most the sidebar's list shows. When a 51st arrives, or a longer list
-is read at startup, the oldest non-critical notification is removed, with reason 4, and the oldest
-critical one only when every other is critical. The newest notification is never the one removed. The
-file is a JSON array:
+The list is saved to `~/.cache/proscenio/notifications.json.enc` (`$XDG_CACHE_HOME/proscenio/` when
+that variable is set), encrypted with a key in your keyring, and rewritten on every arrival and
+every removal. While the keyring is locked, the list is kept in memory and nothing is written; once
+it is unlocked, the saved notifications return under the new ones. Without a keyring service the
+file is the plain `notifications.json`; see [Encryption](files.md#encryption). The list holds at
+most 50 notifications, which is also the most the sidebar's list shows. When a 51st arrives, or a
+longer list is read at startup, the oldest non-critical notification is removed, with reason 4, and
+the oldest critical one only when every other is critical. The newest notification is never the one
+removed. Decrypted, the file is a JSON array:
 
 ```json
 [
@@ -97,17 +100,18 @@ file is a JSON array:
 ]
 ```
 
-`time` is in milliseconds since the Unix epoch, and `urgency` is the number as a string. The image of
-a notification that sent raw pixels is `~/.cache/proscenio/notifications/<id>-<n>.png`, where `<n>`
-numbers the image request. Until the image is ready, the card shows the app icon, or the image of
-the notification it replaces. The file is deleted with its notification or when a replacement brings
-another image or none; an image that is ready after a newer one is not shown.
+`time` is in milliseconds since the Unix epoch, and `urgency` is the number as a string. The image
+of a notification that sent raw pixels is `cache/notifications/<id>-<n>.png`, where `<n>` numbers
+the image request; the file is `~/.cache/proscenio/notifications/<id>-<n>.png.enc`, encrypted like
+the list. Until the image is ready, the card shows the app icon, or the image of the notification it
+replaces. The file is deleted with its notification or when a replacement brings another image or
+none; an image that is ready after a newer one is not shown.
 
-When the shell starts, it reads the list back. Restored notifications do not pop up and have no
-action buttons. Every saved image is checked against the `image-path` rule above again, and a saved
-app icon that is an absolute path or `file:` URI is dropped unless it still names an existing regular
-file on this machine; a notification left without an app icon gets the lookup of a desktop file
-matching its app name again.
+When the shell starts and the keyring is unlocked, it reads the list back. Restored notifications do
+not pop up and have no action buttons. Every saved image is checked against the `image-path` rule
+above again, and a saved app icon that is an absolute path or `file:` URI is dropped unless it still
+names an existing regular file on this machine; a notification left without an app icon gets the
+lookup of a desktop file matching its app name again.
 
 ## Popups
 

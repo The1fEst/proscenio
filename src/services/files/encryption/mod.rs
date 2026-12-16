@@ -108,6 +108,7 @@ impl Storage {
         let queued_job = self.lock_queue().find(name);
         match queued_job {
             Some(Job::Write { bytes, .. }) => return Ok(Some(bytes.to_vec())),
+            Some(Job::Remove { .. }) => return Ok(None),
             None => {}
         }
         let Some(disk) = disk.as_ref() else {
@@ -293,6 +294,12 @@ impl EncryptedStore {
         });
     }
 
+    pub fn remove(self: &Rc<Self>, name: &str) {
+        self.submit(Job::Remove {
+            name: name.to_owned(),
+        });
+    }
+
     pub async fn read(self: &Rc<Self>, name: &str, max_bytes: u64) -> io::Result<Option<Vec<u8>>> {
         let (storage, name) = (self.storage.clone(), name.to_owned());
         let result = gio::spawn_blocking(move || storage.read(&name, max_bytes))
@@ -445,9 +452,12 @@ mod tests {
         let fixture = Fixture::new("held", FakeKeySource::new_locked());
         fixture.refresh();
         fixture.write(LOG, "held");
+        fixture.write("state/notes/1.txt", "gone");
+        fixture.run(|| fixture.store.remove("state/notes/1.txt"));
         fixture.refresh();
         assert!(fixture.scratch.list_files().is_empty());
         assert_eq!(fixture.read(LOG).unwrap().as_deref(), Some(&b"held"[..]));
+        assert_eq!(fixture.read("state/notes/1.txt").unwrap(), None);
         assert!(fixture.read("state/notes/2.txt").is_err());
 
         fixture.source.unlock();
@@ -467,6 +477,9 @@ mod tests {
         assert_eq!(fixture.scratch.list_files(), ["state/log.txt.enc"]);
         fixture.settle();
         assert_eq!(fixture.read(LOG).unwrap().as_deref(), Some(&b"second"[..]));
+        fixture.run(|| fixture.store.remove(LOG));
+        fixture.settle();
+        assert!(fixture.scratch.list_files().is_empty());
     }
 
     #[test]

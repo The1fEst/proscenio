@@ -66,7 +66,7 @@ pub fn build(
     row.set_margin_top(PADDING);
     row.set_margin_bottom(PADDING);
     row.set_valign(gtk4::Align::Start);
-    row.append(&icon::build(group, theme));
+    row.append(&icon::build(group, notifications, theme));
     row.append(&content);
 
     let clip = FixedHeight::new(&row);

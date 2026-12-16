@@ -6,8 +6,6 @@ use std::rc::Rc;
 use super::{EncryptedStore, Protection};
 use crate::core::listeners::Subscription;
 
-const MAX_BYTES: u64 = 16 * 1024 * 1024;
-
 pub struct Document {
     store: Rc<EncryptedStore>,
     name: &'static str,
@@ -27,7 +25,6 @@ impl Document {
         })
     }
 
-    #[cfg(test)]
     pub fn is_loaded(&self) -> bool {
         self.is_loaded.get()
     }
@@ -62,7 +59,7 @@ impl Document {
         }
         let (document, on_loaded) = (self.clone(), on_loaded.clone());
         glib::spawn_future_local(async move {
-            let contents = document.store.read(document.name, MAX_BYTES).await;
+            let contents = document.store.read(document.name, u64::MAX).await;
             if document.followed_opening_count.get() != opening_count
                 || document.store.protection() == Protection::Waiting
             {

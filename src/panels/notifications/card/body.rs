@@ -1,4 +1,3 @@
-use gtk4::gdk;
 use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
@@ -6,6 +5,7 @@ use std::path::PathBuf;
 
 use crate::services::overlay::notifications::Notification;
 use crate::services::overlay::notifications::images::{file_uri_to_path, is_file_uri};
+use crate::ui::image::{find_largest_monitor_scale, texture};
 
 const BODY_IMAGE_WIDTH: i32 = 300;
 const BODY_IMAGE_HEIGHT: i32 = 200;
@@ -151,21 +151,11 @@ pub(super) fn body_image(path: PathBuf) -> gtk4::Widget {
     picture.set_content_fit(gtk4::ContentFit::ScaleDown);
     picture.set_halign(gtk4::Align::Start);
     picture.set_visible(false);
-    let scale = gdk::Display::default()
-        .map(|display| {
-            display
-                .monitors()
-                .iter::<gdk::Monitor>()
-                .flatten()
-                .map(|monitor| monitor.scale_factor())
-                .max()
-                .unwrap_or(1)
-        })
-        .unwrap_or(1);
+    let scale = find_largest_monitor_scale();
     let size = (BODY_IMAGE_WIDTH * scale, BODY_IMAGE_HEIGHT * scale);
     let weak_picture = picture.downgrade();
     glib::spawn_future_local(async move {
-        let texture = crate::ui::image::texture(path, size).await;
+        let texture = texture(path, size).await;
         if let (Some(picture), Some(texture)) = (weak_picture.upgrade(), texture) {
             picture.set_paintable(Some(&texture));
             picture.set_visible(true);

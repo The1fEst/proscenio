@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use super::images::resolve_app_icon;
 use super::rules::{load_override, resolve_urgency};
-use super::store::write_store;
 use super::{
     FORGOTTEN_APPS, NAME, Notification, Notifications, PATH, QUIET_APPS, Reply, SILENT_APPS,
     URGENCY_CRITICAL, hint, hint_string, is_app_listed,
@@ -114,6 +113,9 @@ impl Notifications {
         }
 
         let is_update = self.contains(replaces_id);
+        if !is_update {
+            self.record_unknown_removal(replaces_id);
+        }
         let id = self.take_id(replaces_id);
 
         self.remember_app(&app_name);
@@ -169,12 +171,14 @@ impl Notifications {
         {
             let mut list = self.list.borrow_mut();
             if let Some(index) = list.iter().position(|held| held.id == id) {
-                notification.image = list.remove(index).image;
+                let replaced_entry = list.remove(index);
+                self.record_removal(&replaced_entry);
+                notification.image = replaced_entry.image;
             }
             list.push(notification);
         }
         self.trim_history();
-        write_store(&self.list.borrow());
+        self.save_history();
         self.request_image(id, hints, app_icon);
 
         if should_alert && !is_transient {

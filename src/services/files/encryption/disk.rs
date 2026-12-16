@@ -59,6 +59,7 @@ impl Folders {
 #[derive(Clone)]
 pub enum Job {
     Write { name: String, bytes: glib::Bytes },
+    Remove { name: String },
 }
 
 #[derive(PartialEq)]
@@ -74,12 +75,13 @@ impl Job {
                 name: name.clone(),
                 bytes: bytes.clone(),
             }),
+            Job::Remove { .. } => None,
         }
     }
 
     pub(super) fn name(&self) -> &str {
         match self {
-            Job::Write { name, .. } => name,
+            Job::Write { name, .. } | Job::Remove { name } => name,
         }
     }
 }
@@ -110,6 +112,7 @@ impl Disk {
     pub(super) fn run(&self, job: &Job) -> io::Result<()> {
         match job {
             Job::Write { name, bytes } => self.write(name, bytes, &NO_SOURCE),
+            Job::Remove { name } => self.remove(name),
         }
     }
 
@@ -175,6 +178,13 @@ impl Disk {
             ),
             None => replace_file(&self.folders.resolve(name), bytes),
         }
+    }
+
+    fn remove(&self, name: &str) -> io::Result<()> {
+        if self.is_encrypted() {
+            remove_if_present(&self.folders.resolve_sealed(name))?;
+        }
+        remove_if_present(&self.folders.resolve(name))
     }
 }
 

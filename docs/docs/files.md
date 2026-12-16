@@ -101,23 +101,22 @@ The files in `generated/`:
 
 | Path | What |
 |---|---|
-| `~/.cache/proscenio/notifications.json` | The notification history, at most 50 notifications |
-| `~/.cache/proscenio/notifications/<id>-<n>.png` | Images that notifications send as raw pixels, `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
+| `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
+| `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
 | `~/.cache/proscenio/coverart/` | Album art the media controls download, named by the MD5 of its URL |
 | `~/.cache/thumbnails/<size>/<md5>.png` | Wallpaper thumbnails, in the shared freedesktop thumbnail cache (`normal`, `large`, `x-large`, `xx-large`) |
 
 ## Encryption
 
-The shell encrypts the list of apps that have sent notifications. The names of encrypted files end
-in `.enc`.
+The shell encrypts the notification history, the images notifications send, and the list of apps
+that have sent notifications. The names of encrypted files end in `.enc`.
 
 This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
-does not show what is in them. It does not protect them from programs running as the same user,
+does not show the notifications. It does not protect them from programs running as the same user,
 which can ask the keyring for the key just as the shell does.
 
 Everything else is plain: `config.toml`, the generated colors, `states.json`, `frecency.json`, the
-notes, the notification history and its images, the album art, and the runtime files, which are in
-memory and go with the session.
+notes, the album art, and the runtime files, which are in memory and go with the session.
 
 ### The key
 
@@ -131,7 +130,7 @@ What the shell does depends on the keyring:
 | Keyring | Files |
 |---|---|
 | Unlocked | Read and written encrypted. Once open, they stay open until the shell exits, even when the keyring is locked again |
-| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. What arrives is kept in memory and merged with the stored file once the keyring is unlocked |
+| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory. Once the keyring is unlocked, the stored history returns under the new notifications |
 | No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time. Encrypted files from before stay as they are |
 
 Opening the encrypted files never brings up a dialog: one the keyring asks for is dismissed. A
@@ -165,9 +164,9 @@ after restoring the old key, close the shell, remove the new key from the keyrin
 | last 16 | The Poly1305 tag |
 
 The cipher is XChaCha20-Poly1305. The header and the path of the file relative to its folder, such
-as `state/notification-apps.json`, are authenticated with it, so a file changed or moved under
-another name is refused. Files have the mode 0600, and every write goes to a `.tmp` file beside the
-target first and replaces it in one rename.
+as `cache/notifications.json`, are authenticated with it, so a file changed or moved under another
+name is refused. Files have the mode 0600 and the folder `notifications/` 0700, and every write goes
+to a `.tmp` file beside the target first and replaces it in one rename.
 
 ## Runtime
 

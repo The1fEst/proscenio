@@ -254,6 +254,7 @@ fn report(name: &str, result: io::Result<()>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::disk::Job;
     use super::super::fakes::{FakeKeySource, ScratchFolder, append, build_groups};
     use super::*;
     use crate::platform::security::keysource::KEY_BYTES;
@@ -599,6 +600,20 @@ mod tests {
             io::ErrorKind::InvalidData
         );
         assert_eq!(scratch.read("state/log.txt.enc.unreadable"), damaged_bytes);
+    }
+
+    #[test]
+    fn removing_a_file_takes_its_unconverted_plain_copy_along() {
+        let (source, scratch) = (FakeKeySource::new_unlocked(), ScratchFolder::new("removed"));
+        let disk = open_scratch(&source, &scratch).unwrap();
+        write_text(&disk, NOTE, "sealed");
+        write_text(&disk, "state/notes/2.txt", "kept");
+        scratch.write(NOTE, b"plain");
+        disk.run(&Job::Remove {
+            name: NOTE.to_owned(),
+        })
+        .unwrap();
+        assert_eq!(scratch.list_files(), ["state/notes/2.txt.enc"]);
     }
 
     #[test]

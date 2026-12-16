@@ -1,23 +1,25 @@
 pub mod appnames;
 #[cfg(test)]
 mod fixture;
+mod history;
 pub mod images;
 pub mod rules;
 pub mod server;
 mod sound;
-mod store;
 
 use gtk4::glib::{self, Variant};
 use gtk4::prelude::*;
 use gtk4::{gdk, gio};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::future::poll_fn;
 use std::rc::Rc;
+use std::task::{Poll, Waker};
 use std::time::Duration;
 
-use self::images::{named_icon, remove_discarded_images};
+use self::history::HistoryKey;
+use self::images::named_icon;
 use self::sound::BurstLimiter;
-use self::store::{read_store, write_store};
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::{config, watch};
 use crate::services::files::encryption::{Document, EncryptedStore, FileGroup};
@@ -36,7 +38,11 @@ const HISTORY_LIMIT: usize = 50;
 pub const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 
-pub const FILE_GROUPS: [FileGroup; 1] = [appnames::FILE_GROUP];
+pub const FILE_GROUPS: [FileGroup; 3] = [
+    history::FILE_GROUP,
+    images::FILE_GROUP,
+    appnames::FILE_GROUP,
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reply {
@@ -150,6 +156,10 @@ pub struct Notifications {
     next_image_request: Rc<Cell<u64>>,
     recent_arrival_millis: Rc<RefCell<HashMap<String, VecDeque<i64>>>>,
     sound_limiter: Rc<BurstLimiter>,
+    store: Rc<EncryptedStore>,
+    history: Rc<Document>,
+    removed_keys: Rc<RefCell<HashSet<HistoryKey>>>,
+    unknown_removed_ids: Rc<RefCell<HashSet<u32>>>,
     app_names: Rc<RefCell<Vec<String>>>,
     app_names_document: Rc<Document>,
 }
@@ -163,8 +173,6 @@ impl Notifications {
         device_usage: &DeviceUsage,
         games: &Games,
     ) -> Self {
-        let list = read_store();
-        let highest_id = list.iter().map(|entry| entry.id).max().unwrap_or(0);
         let is_silent = Rc::new(Cell::new(false));
         let listeners: Rc<Listeners> = Rc::default();
         let silent_deadline = Deadline::new(SILENT_UNTIL, system, {
@@ -189,12 +197,14 @@ impl Notifications {
             None => {}
         }
         let notifications = Notifications {
-            list: Rc::new(RefCell::new(list)),
+            list: Rc::default(),
             unread_count: Rc::new(Cell::new(0)),
             is_silent,
             silent_deadline,
             unread_ids: Rc::default(),
-            next_id: Rc::new(Cell::new(highest_id + 1)),
+            // Ids of the last session are unknown until its history loads, and an app may still close
+            // or replace one of them: counting from the clock keeps clear of them.
+            next_id: Rc::new(Cell::new((glib::real_time() / 1_000_000) as u32)),
             is_inhibited: Rc::new(Cell::new(false)),
             is_sharing: Rc::new(Cell::new(!device_usage.usage().screens.is_empty())),
             games: games.clone(),
@@ -207,13 +217,14 @@ impl Notifications {
             next_image_request: Rc::new(Cell::new(glib::real_time().unsigned_abs())),
             recent_arrival_millis: Rc::default(),
             sound_limiter: Rc::default(),
+            store: store.clone(),
+            history: Document::new(store, history::FILE_NAME),
+            removed_keys: Rc::default(),
+            unknown_removed_ids: Rc::default(),
             app_names: Rc::default(),
             app_names_document: Document::new(store, appnames::FILE_NAME),
         };
         notifications.follow_store();
-        if notifications.trim_history() {
-            write_store(&notifications.list.borrow());
-        }
         notifications.serve();
         let watcher = notifications.clone();
         let usage = device_usage.clone();
@@ -248,6 +259,10 @@ impl Notifications {
     }
 
     fn follow_store(&self) {
+        self.history.follow({
+            let notifications = self.clone();
+            move |contents| notifications.load_history(&contents.unwrap_or_default())
+        });
         self.app_names_document.follow({
             let notifications = self.clone();
             move |contents| notifications.load_app_names(&contents.unwrap_or_default())
@@ -269,6 +284,28 @@ impl Notifications {
 
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
         self.listeners.add(listener)
+    }
+
+    pub async fn wait_for_change(&self) {
+        let has_changed = Rc::new(Cell::new(false));
+        let waker: Rc<RefCell<Option<Waker>>> = Rc::default();
+        let _subscription = self.subscribe({
+            let (has_changed, waker) = (has_changed.clone(), waker.clone());
+            move || {
+                has_changed.set(true);
+                if let Some(waker) = waker.take() {
+                    waker.wake();
+                }
+            }
+        });
+        poll_fn(|context| {
+            if has_changed.get() {
+                return Poll::Ready(());
+            }
+            waker.replace(Some(context.waker().clone()));
+            Poll::Pending
+        })
+        .await;
     }
 
     pub fn set_inhibited(&self, is_inhibited: bool) {
@@ -393,9 +430,10 @@ impl Notifications {
             self.forget_state(*id);
         }
         let removed: Vec<Notification> = self.list.borrow_mut().drain(..).collect();
-        write_store(&self.list.borrow());
-        for notification in removed {
-            remove_discarded_images(notification.id, &notification.image);
+        self.save_history();
+        for notification in &removed {
+            self.record_removal(notification);
+            self.remove_stored_image(&notification.image);
         }
         for id in &ids {
             self.emit_closed(*id, 2);
@@ -534,10 +572,12 @@ impl Notifications {
                 .map(|index| list.remove(index))
         };
         let Some(removed) = removed else {
+            self.record_unknown_removal(id);
             return;
         };
-        write_store(&self.list.borrow());
-        remove_discarded_images(id, &removed.image);
+        self.save_history();
+        self.record_removal(&removed);
+        self.remove_stored_image(&removed.image);
         self.emit_closed(id, reason);
         self.announce();
     }
@@ -563,14 +603,14 @@ impl Notifications {
         glib::idle_add_local_once(move || notifications.emit_closed(id, reason));
     }
 
-    fn trim_history(&self) -> bool {
+    fn trim_history(&self) {
         let evicted_entries = evict_oldest(&mut self.list.borrow_mut(), HISTORY_LIMIT);
         for notification in &evicted_entries {
             self.forget_state(notification.id);
-            remove_discarded_images(notification.id, &notification.image);
+            self.record_removal(notification);
+            self.remove_stored_image(&notification.image);
             self.emit_closed(notification.id, 4);
         }
-        !evicted_entries.is_empty()
     }
 
     fn announce(&self) {
@@ -685,6 +725,25 @@ fn store_silent(is_silent: &Cell<bool>, value: bool) {
 mod tests {
     use super::fixture::new_detached;
     use super::*;
+
+    #[test]
+    fn a_wait_ends_with_the_next_change() {
+        let notifications = new_detached();
+        let context = glib::MainContext::new();
+        let has_ended = Rc::new(Cell::new(false));
+        context.spawn_local({
+            let (notifications, has_ended) = (notifications.clone(), has_ended.clone());
+            async move {
+                notifications.wait_for_change().await;
+                has_ended.set(true);
+            }
+        });
+        while context.iteration(false) {}
+        assert!(!has_ended.get());
+        notifications.announce();
+        while context.iteration(false) {}
+        assert!(has_ended.get());
+    }
 
     #[test]
     fn sharing_follows_the_screen_state_at_once() {
@@ -909,10 +968,9 @@ mod tests {
         notifications.list.replace(list);
         notifications.mark_unread(900_000);
         notifications.mark_unread(900_050);
-        assert!(notifications.trim_history());
+        notifications.trim_history();
         assert_eq!(notifications.list.borrow().len(), HISTORY_LIMIT);
         assert_eq!(notifications.list.borrow()[0].id, 900_002);
         assert_eq!(notifications.unread_count.get(), 1);
-        assert!(!notifications.trim_history());
     }
 }

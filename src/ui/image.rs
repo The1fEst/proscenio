@@ -1,5 +1,5 @@
 use gtk4::gdk;
-use gtk4::gdk_pixbuf::{InterpType, Pixbuf};
+use gtk4::gdk_pixbuf::{InterpType, Pixbuf, PixbufLoader};
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
@@ -10,6 +10,19 @@ type Pixels = (i32, i32, usize, bool, glib::Bytes);
 const BLUR_PIXELS_PER_SIGMA: f64 = 3.0;
 const BLUR_MAX_SHRINK: f64 = 8.0;
 const BLUR_PASSES: usize = 3;
+
+pub fn find_largest_monitor_scale() -> i32 {
+    gdk::Display::default()
+        .and_then(|display| {
+            display
+                .monitors()
+                .iter::<gdk::Monitor>()
+                .flatten()
+                .map(|monitor| monitor.scale_factor())
+                .max()
+        })
+        .unwrap_or(1)
+}
 
 pub async fn texture(path: PathBuf, (width, height): (i32, i32)) -> Option<gdk::Texture> {
     let pixels = gio::spawn_blocking(move || {
@@ -41,6 +54,30 @@ pub async fn cover_textures<T: Send + 'static>(
     .ok()
     .flatten()?;
     Some((covers.into_iter().map(upload).collect(), measurement))
+}
+
+pub async fn cover_texture_from_bytes(bytes: Vec<u8>, size: (i32, i32)) -> Option<gdk::Texture> {
+    let pixels = gio::spawn_blocking(move || {
+        let pixbuf = decode_cover(&bytes, &[size])?;
+        Some(pixels(&cover(&pixbuf, size)?))
+    })
+    .await
+    .ok()
+    .flatten()?;
+    Some(upload(pixels))
+}
+
+fn decode_cover(bytes: &[u8], sizes: &[(i32, i32)]) -> Option<Pixbuf> {
+    let loader = PixbufLoader::new();
+    let sizes = sizes.to_vec();
+    loader.connect_size_prepared(move |loader, width, height| {
+        let (width, height) = compute_cover_size((width, height), &sizes);
+        loader.set_size(width, height);
+    });
+    let result = loader.write(bytes);
+    loader.close().ok()?;
+    result.ok()?;
+    loader.pixbuf()
 }
 
 pub async fn blurred_texture(path: PathBuf, size: (i32, i32), sigma: f64) -> Option<gdk::Texture> {
@@ -330,6 +367,27 @@ mod tests {
         assert_eq!(compute_cover_size((6600, 3600), &sizes), (420, 229));
         assert_eq!(compute_cover_size((300, 3000), &sizes), (300, 3000));
         assert_eq!(compute_cover_size((3000, 300), &sizes), (1400, 140));
+    }
+
+    #[test]
+    fn an_encoded_image_becomes_a_texture_that_fills_the_size() {
+        let pixbuf = Pixbuf::new(gtk4::gdk_pixbuf::Colorspace::Rgb, false, 8, 400, 200).unwrap();
+        pixbuf.fill(0x3366_99ff);
+        let png = pixbuf.save_to_bufferv("png", &[]).unwrap();
+        let context = glib::MainContext::new();
+        let decoded_image = decode_cover(&png, &[(50, 50)]).unwrap();
+        assert_eq!((decoded_image.width(), decoded_image.height()), (100, 50));
+        let texture = context
+            .block_on(cover_texture_from_bytes(png.clone(), (50, 50)))
+            .unwrap();
+        assert_eq!((texture.width(), texture.height()), (50, 50));
+        for bytes in [b"<html>404</html>".to_vec(), png[..40].to_vec(), Vec::new()] {
+            assert!(
+                context
+                    .block_on(cover_texture_from_bytes(bytes, (50, 50)))
+                    .is_none()
+            );
+        }
     }
 
     #[test]
