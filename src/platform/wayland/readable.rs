@@ -1,21 +1,17 @@
 use gtk4::glib;
-use gtk4::glib::translate::{FromGlib, IntoGlib};
+use gtk4::glib::ffi::{GSource, g_source_attach, g_source_set_callback, g_source_unref};
+use gtk4::glib::translate::{FromGlib, IntoGlib, ToGlibPtr};
 use std::ffi::{c_int, c_uint, c_void};
 use std::io::{ErrorKind, Read};
 use std::os::fd::{AsRawFd, RawFd};
 use wayland_client::{Connection, EventQueue};
 
 type Callback = Box<dyn FnMut() -> glib::ControlFlow>;
+type UnixFdSourceFunction = unsafe extern "C" fn(c_int, c_uint, *mut c_void) -> c_int;
+type SourceFunction = unsafe extern "C" fn(*mut c_void) -> c_int;
 
 unsafe extern "C" {
-    fn g_unix_fd_add_full(
-        priority: c_int,
-        fd: c_int,
-        condition: c_uint,
-        function: unsafe extern "C" fn(c_int, c_uint, *mut c_void) -> c_int,
-        data: *mut c_void,
-        notify: unsafe extern "C" fn(*mut c_void),
-    ) -> c_uint;
+    fn g_unix_fd_source_new(fd: c_int, condition: c_uint) -> *mut GSource;
 }
 
 unsafe extern "C" fn trampoline(_: c_int, _: c_uint, data: *mut c_void) -> c_int {
@@ -32,17 +28,15 @@ pub fn add_watch(
     callback: impl FnMut() -> glib::ControlFlow + 'static,
 ) -> glib::SourceId {
     let data: *mut Callback = Box::into_raw(Box::new(Box::new(callback)));
-    let id = unsafe {
-        g_unix_fd_add_full(
-            glib::Priority::DEFAULT.into_glib(),
-            fd,
-            glib::IOCondition::IN.bits(),
-            trampoline,
-            data.cast(),
-            release,
-        )
-    };
-    unsafe { glib::SourceId::from_glib(id) }
+    let context = glib::MainContext::ref_thread_default();
+    unsafe {
+        let source = g_unix_fd_source_new(fd, glib::IOCondition::IN.bits());
+        let function = std::mem::transmute::<UnixFdSourceFunction, SourceFunction>(trampoline);
+        g_source_set_callback(source, Some(function), data.cast(), Some(release));
+        let id = g_source_attach(source, context.to_glib_none().0);
+        g_source_unref(source);
+        glib::SourceId::from_glib(id)
+    }
 }
 
 pub fn add_reader(

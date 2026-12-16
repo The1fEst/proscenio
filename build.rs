@@ -28,6 +28,7 @@ const EXCLUDED_SOURCES: [&str; 7] = [
 ];
 
 fn main() {
+    println!("cargo:rerun-if-changed=protocols/ext-data-control-v1.xml");
     println!("cargo:rerun-if-changed=protocols/hyprland-ctm-control-v1.xml");
     println!("cargo:rerun-if-changed=protocols/hyprland-focus-grab-v1.xml");
     println!("cargo:rerun-if-changed=protocols/hyprland-global-shortcuts-v1.xml");

@@ -9,6 +9,8 @@ pub mod locale;
 pub mod loginshell;
 pub mod mayido;
 pub mod mayidopermissions;
+#[cfg_attr(not(test), expect(dead_code))]
+pub mod poll;
 pub mod readiness;
 pub mod sessionenvironment;
 pub mod terminals;
