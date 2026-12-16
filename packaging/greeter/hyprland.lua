@@ -24,5 +24,8 @@ if apply_user_settings then
 end
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("proscenio greeter; hyprctl dispatch 'hl.dsp.exit()'")
+    hl.exec_cmd(
+        "systemd-cat --identifier=proscenio-greeter --stderr-priority=warning sh -c 'exec proscenio greeter'; "
+            .. "hyprctl dispatch 'hl.dsp.exit()'"
+    )
 end)

@@ -47,6 +47,7 @@ pub fn run() -> glib::ExitCode {
         eprintln!("greeter: no account can log in");
         return glib::ExitCode::FAILURE;
     }
+    write_log_to_stderr();
     if let Err(error) = runtime::isolate_settings() {
         eprintln!("greeter: no place for the settings: {error}");
         return glib::ExitCode::FAILURE;
@@ -72,6 +73,14 @@ pub fn run() -> glib::ExitCode {
     });
     app.run_with_args::<&str>(&[]);
     abort("the application ended");
+}
+
+// GLib's own writer sends records to the journal past stderr, without the identifier of `systemd-cat`.
+fn write_log_to_stderr() {
+    glib::log_set_writer_func(|level, fields| match level {
+        glib::LogLevel::Info | glib::LogLevel::Debug => glib::LogWriterOutput::Handled,
+        _ => glib::log_writer_standard_streams(level, fields),
+    });
 }
 
 fn abort(reason: &str) -> ! {

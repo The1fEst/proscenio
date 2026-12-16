@@ -132,9 +132,11 @@ no surface has drawn a frame within 10 seconds. Without a monitor it waits for o
 greetd again. After five starts within two minutes systemd gives up and opens a text login on the first
 virtual terminal.
 
-At any time, Ctrl+Alt+F2 opens a text login on another virtual terminal. What the screen and its
-Hyprland reported is in the journal:
+At any time, Ctrl+Alt+F2 opens a text login on another virtual terminal.
+
+What the screen reported, GTK's warnings included, is in the journal under `proscenio-greeter`, and
+the output of its Hyprland under `proscenio-greeter-hyprland`:
 
 ```bash
-journalctl --boot --identifier=proscenio-greeter
+journalctl --boot --identifier=proscenio-greeter --identifier=proscenio-greeter-hyprland
 ```
