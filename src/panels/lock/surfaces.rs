@@ -1,6 +1,7 @@
 use gtk4::gdk;
 use gtk4::gio;
 use gtk4::glib;
+use gtk4::pango;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -47,7 +48,7 @@ const FINGERPRINT_END: i32 = 6;
 const FCITX: &str = "Fcitx";
 const FCITX_END: i32 = 10;
 const NOTICE_SIDE: i32 = 12;
-const NOTICE_WIDTH_CHARS: i32 = 60;
+const NOTICE_LINE_WIDTH: i32 = 440;
 const APPEAR_SCALE: f64 = 0.9;
 const APPEAR_SCALE_MILLIS: f64 = 500.0;
 const APPEAR_FADE_MILLIS: f64 = 200.0;
@@ -227,6 +228,23 @@ fn round_button(theme: &SharedTheme, icon: &str, size: f64) -> (RippleButton, gt
     let symbol = text::symbol(icon, size);
     button.set_content(&Centered::integral(&symbol), 0, 0);
     (button, symbol)
+}
+
+// A wrapping GtkLabel asks for its widest allowed line even when every wrapped line is shorter.
+fn set_notice(label: &gtk4::Label, text: &str) {
+    let layout = label.create_pango_layout(Some(text));
+    layout.set_attributes(label.attributes().as_ref());
+    layout.set_width(NOTICE_LINE_WIDTH * pango::SCALE);
+    layout.set_wrap(pango::WrapMode::WordChar);
+    let lines: Vec<&str> = layout
+        .lines_readonly()
+        .iter()
+        .map(|line| {
+            let start = line.start_index() as usize;
+            text[start..start + line.length() as usize].trim_end()
+        })
+        .collect();
+    label.set_text(&lines.join("\n"));
 }
 
 fn pair(icon: &str, start: i32) -> (gtk4::Box, gtk4::Label, gtk4::Label) {
@@ -550,13 +568,9 @@ impl Surface {
 
         let pam_message_label = text::styled("");
         text::set_color(&pam_message_label, "colError");
-        pam_message_label.set_wrap(true);
-        pam_message_label.set_max_width_chars(NOTICE_WIDTH_CHARS);
         pam_message_label.set_justify(gtk4::Justification::Center);
         let info_label = text::styled("");
         text::set_color(&info_label, "colOnSurface");
-        info_label.set_wrap(true);
-        info_label.set_max_width_chars(NOTICE_WIDTH_CHARS);
         info_label.set_justify(gtk4::Justification::Center);
         let caps_lock_label = text::styled("");
         text::set_color(&caps_lock_label, "colOnSurfaceVariant");
@@ -696,7 +710,10 @@ impl Surface {
                 surface.placeholder_label.set_visible(length == 0);
                 let has_pam_message = {
                     let pam_message = context.pam_message.borrow();
-                    pam_message_label.set_text(pam_message.as_deref().unwrap_or_default());
+                    set_notice(
+                        &pam_message_label,
+                        pam_message.as_deref().unwrap_or_default(),
+                    );
                     pam_message.is_some()
                 };
                 surface
@@ -717,7 +734,7 @@ impl Surface {
                 .flatten()
                 .collect::<Vec<_>>()
                 .join("\n");
-                info_label.set_text(&info_text);
+                set_notice(&info_label, &info_text);
                 info_label.set_visible(!info_text.is_empty());
                 let is_caps_lock_on = keyboard
                     .as_ref()
