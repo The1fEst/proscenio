@@ -6,7 +6,7 @@ use crate::core::config;
 use crate::core::watch::{self, Watch};
 use crate::platform::hyprland::hypr::{self, Events};
 use crate::platform::hyprland::hyprconfig::lua_string;
-use crate::platform::hyprland::keybinds::{are_same_keys, format_keys};
+use crate::platform::hyprland::keybinds::{are_same_keys, read_bind_keys};
 
 const CLOSE_DISPATCHER: &str = "HL.Dispatcher(close)";
 const TABLE: &str = "proscenio_kept_classes";
@@ -71,21 +71,6 @@ fn format_script(classes: &[String], binds: &[Value]) -> String {
     let mut statements = vec![format_table(classes)];
     statements.extend(find_close_binds(binds).into_iter().map(format_replacement));
     statements.join("; ")
-}
-
-fn read_bind_keys(bind: &Value) -> Option<String> {
-    if bind.get("mouse").and_then(Value::as_bool) == Some(true) {
-        return None;
-    }
-    let key = match bind.get("key").and_then(Value::as_str).unwrap_or("") {
-        "" => match bind.get("keycode").and_then(Value::as_u64) {
-            Some(code) if code > 0 => format!("code:{code}"),
-            _ => return None,
-        },
-        key => key.to_owned(),
-    };
-    let modmask = bind.get("modmask").and_then(Value::as_u64).unwrap_or(0) as u32;
-    Some(format_keys(modmask, &key))
 }
 
 fn is_global(bind: &Value) -> bool {

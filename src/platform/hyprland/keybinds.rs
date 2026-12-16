@@ -14,10 +14,11 @@ const MODIFIERS: [(u32, &str); 8] = [
     (5, "MOD3"),
     (7, "MOD5"),
 ];
-const ALIASES: [(&str, &str); 5] = [
+const ALIASES: [(&str, &str); 6] = [
     ("CONTROL", "CTRL"),
     ("MOD1", "ALT"),
     ("MOD4", "SUPER"),
+    ("META", "SUPER"),
     ("WIN", "SUPER"),
     ("LOGO", "SUPER"),
 ];
@@ -120,6 +121,21 @@ pub fn format_keys(modmask: u32, key: &str) -> String {
         .collect();
     parts.push(key);
     parts.join(" + ")
+}
+
+pub fn read_bind_keys(bind: &Value) -> Option<String> {
+    if bind.get("mouse").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    let key = match bind.get("key").and_then(Value::as_str).unwrap_or("") {
+        "" => match bind.get("keycode").and_then(Value::as_u64) {
+            Some(code) if code > 0 => format!("code:{code}"),
+            _ => return None,
+        },
+        key => key.to_owned(),
+    };
+    let modmask = bind.get("modmask").and_then(Value::as_u64).unwrap_or(0) as u32;
+    Some(format_keys(modmask, &key))
 }
 
 fn canonicalize(keys: &str) -> (Vec<&'static str>, String) {
@@ -250,6 +266,7 @@ mod tests {
             "SUPER + ALT + SHIFT + slash"
         ));
         assert!(are_same_keys("CONTROL + super + q", "SUPER + CTRL + Q"));
+        assert!(are_same_keys("META + Q", "SUPER + Q"));
         assert!(!are_same_keys("SUPER + Q", "SUPER + SHIFT + Q"));
         assert_eq!(format_keys(64 | 4 | 1, "Q"), "SUPER + CTRL + SHIFT + Q");
     }

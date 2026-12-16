@@ -1,4 +1,3 @@
-use crate::platform::hyprland::gamekeys::with_game_keys;
 use crate::platform::hyprland::hyprconfig::{self, Area, lua_string, read_lua_string};
 use crate::platform::hyprland::monitorrules::PRIMARY_VARIABLE;
 use crate::platform::hyprland::windowrules::{escape_regex, unescape_regex};
@@ -235,17 +234,16 @@ pub fn read() -> Settings {
     parse(&hyprconfig::read(Area::Games))
 }
 
+pub fn read_for_edit() -> std::io::Result<Settings> {
+    hyprconfig::read_for_edit(Area::Games).map(|text| parse(&text))
+}
+
 pub fn update(edit: impl FnOnce(&mut Settings)) -> std::io::Result<bool> {
-    let path = hyprconfig::path(Area::Games);
-    let mut settings = parse(&hyprconfig::read_file_for_edit(&path)?);
+    let mut settings = read_for_edit()?;
     edit(&mut settings);
-    let are_rules_changed =
-        hyprconfig::replace_if_changed(&path, |text| with_settings(text, &settings))?;
-    let are_keys_changed =
-        hyprconfig::replace_if_changed(&hyprconfig::path(Area::Binds), |text| {
-            with_game_keys(text, settings.is_enabled)
-        })?;
-    Ok(are_rules_changed || are_keys_changed)
+    hyprconfig::replace_if_changed(&hyprconfig::path(Area::Games), |text| {
+        with_settings(text, &settings)
+    })
 }
 
 #[cfg(test)]

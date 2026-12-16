@@ -6,11 +6,11 @@ description: The global shortcuts proscenio registers with Hyprland through hypr
 
 # Global shortcuts
 
-proscenio writes the binds of the [workspace keys](hyprland.md#workspace-groups), the
-[lock keys](hyprland.md#lock-keys) and, while games are on, the [game keys](hyprland.md#game-keys)
-into Hyprland's config, and no others. At start, it registers its actions with Hyprland through the
-`hyprland-global-shortcuts-v1` protocol, under the app ID `proscenio`, and Hyprland's config decides
-which keys fire them. Hyprland lists what is registered:
+At start, proscenio registers its actions with Hyprland through the `hyprland-global-shortcuts-v1`
+protocol, under the app ID `proscenio`, and the binds in Hyprland's config decide which keys fire
+them. proscenio writes the binds of its own [default keys](#default-keys), the
+[workspace keys](hyprland.md#workspace-groups) and the [lock keys](hyprland.md#lock-keys) into that
+config. Hyprland lists what is registered:
 
 ```bash
 hyprctl globalshortcuts
@@ -22,22 +22,73 @@ proscenio:oskOpen -> Opens on screen keyboard on press
 …
 ```
 
+## Default keys
+
+proscenio binds a key below only while nothing else in Hyprland's config binds it, so a bind of your
+own on one of them wins; [Shell keys](hyprland.md#shell-keys) tells how it decides. They are bound
+after the config's own files, so an `unbind`, `rebind` or `alsobind` there does not reach them.
+Change or remove one on the [Keyboard page](settings-input.md#keyboard-shortcuts) instead. A shortcut
+that lost its only key to a bind of your own is not listed there; a line in
+`~/.config/hypr/settings/binds.lua`, below the shell's block, gives it another key:
+
+```lua
+shortcut("Shell: Toggle on-screen keyboard", "SUPER + F4", false)
+```
+
+The page does not list the binds without a description: held Super, volume up and down, brightness up
+and down, and the welcome window. With the bind library of hypr-dots, `unbind("<keys>")` or
+`rebind("<keys>", "<keys>")` below the block changes those.
+
+| Keys | What they do |
+|---|---|
+| Super + Tab | `overviewWorkspacesToggle` |
+| Super + A | `searchToggle` |
+| Super + V | `overviewClipboardToggle` |
+| Super + . | `overviewEmojiToggle` |
+| Super + N | `sidebarRightToggle` |
+| Super + B | `sidebarLeftToggle` |
+| Super + Alt + N | `calendarToggle` |
+| Super + M | `mediaControlsToggle` |
+| Super + K | `oskToggle` |
+| Super + / | `cheatsheetToggle` |
+| Ctrl + Alt + Delete | `sessionToggle` |
+| Super, held | `workspaceNumber` |
+| Print | `regionScreenshot` |
+| Super + Shift + R, Super + Alt + R | `regionRecord` |
+| Ctrl + Alt + R | Records the screen without sound |
+| Super + Shift + Alt + R | Records the screen with sound |
+| Super + Ctrl + Shift + R | `recordStop` |
+| Ctrl + Super + T | `wallpaperSelectorToggle` |
+| Ctrl + Super + Alt + T | `wallpaperSelectorRandom` |
+| Ctrl + Super + Shift + D | `toggleLightDark` |
+| Volume up, volume down | Changes the volume |
+| Mute, Super + Shift + M | Mutes or unmutes the speakers |
+| Microphone mute, Alt + / | `micMuteToggle` |
+| Next, Super + Shift + N | Next track |
+| Previous, Super + Shift + B | Previous track |
+| Play, Super + Shift + P | Plays or pauses |
+| Brightness up, brightness down | Changes the brightness |
+| Super + Space | `xkbLayoutNext` |
+| Super + L | Locks the session |
+| Super + I | Opens the [settings window](settings.md) |
+| Shift + Super + Alt + / | Opens the [welcome window](first-run.md) |
+| Ctrl + Super + R | Restarts the shell |
+| Super + G | `gamesToggle`, while games are on |
+| Super + Alt + G | `gameMarkToggle`, while games are on |
+
+While the shell is not running, volume and both mutes go through `wpctl`, and Super + Space through
+`hyprctl switchxkblayout`.
+
 ## Binding a shortcut
 
 In Hyprland's Lua config, the `global` dispatcher fires a shortcut by its full name,
 `proscenio:<name>`:
 
 ```lua
-hl.bind("SUPER + Slash", hl.dsp.global("proscenio:cheatsheetToggle"), {
-    description = "Shell: Toggle cheatsheet",
+hl.bind("SUPER + F1", hl.dsp.global("proscenio:volumeMixerToggle"), {
+    description = "Shell: Toggle volume mixer",
 })
-hl.bind("SUPER + A", hl.dsp.global("proscenio:searchToggle"), {
-    description = "Shell: Toggle search",
-})
-hl.bind("SUPER + N", hl.dsp.global("proscenio:sidebarRightToggle"))
-hl.bind("Print", hl.dsp.global("proscenio:regionScreenshot"), {
-    description = "Utilities: Screen snip",
-})
+hl.bind("SUPER + F2", hl.dsp.global("proscenio:barToggle"))
 ```
 
 A bind's `description` is what the [cheatsheet](cheatsheet.md) shows for it; the text before the
@@ -53,20 +104,18 @@ Hyprland tells proscenio when a bound key goes down, and a bind with `release = 
 the key comes up. Only `workspaceNumber` uses the release, so it takes two binds per key:
 
 ```lua
-for _, key in ipairs({ "SUPER_L", "SUPER_R" }) do
-    hl.bind(key, hl.dsp.global("proscenio:workspaceNumber"), {
-        ignore_mods = true,
-        transparent = true,
-    })
-    hl.bind(key, hl.dsp.global("proscenio:workspaceNumber"), {
-        ignore_mods = true,
-        transparent = true,
-        release = true,
-    })
-end
+hl.bind("Menu", hl.dsp.global("proscenio:workspaceNumber"), {
+    ignore_mods = true,
+    transparent = true,
+})
+hl.bind("Menu", hl.dsp.global("proscenio:workspaceNumber"), {
+    ignore_mods = true,
+    transparent = true,
+    release = true,
+})
 ```
 
-While Super is held, the workspace indicator shows numbers instead of app icons, and a bar set to
+While the key is held, the workspace indicator shows numbers instead of app icons, and a bar set to
 hide itself shows up.
 
 ### From a script
@@ -131,8 +180,8 @@ general {
 
 | Name | Does |
 |---|---|
-| `gamesToggle` | Bound to Super + G while games are on. Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
-| `gameMarkToggle` | Bound to Super + Alt + G while games are on. Marks the focused window as a game: its class joins **Treat as a game** and the window moves to the games workspace, shown even when games open in the background. On a game, removes its class from the list (into **Do not treat as a game** when the built-in rules or the Steam recognition would add it again) and returns the window to the workspace shown on its monitor. With games off or without their own workspace, opens the [games settings](settings-apps.md#games). Does nothing without a focused window, for the shell's own windows or while the session is locked |
+| `gamesToggle` | Hides the special workspace of the focused game; otherwise shows the running game, or opens the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
+| `gameMarkToggle` | Marks the focused window as a game: its class joins **Treat as a game** and the window moves to the games workspace, shown even when games open in the background. On a game, removes its class from the list (into **Do not treat as a game** when the built-in rules or the Steam recognition would add it again) and returns the window to the workspace shown on its monitor. With games off or without their own workspace, opens the [games settings](settings-apps.md#games). Does nothing without a focused window, for the shell's own windows or while the session is locked |
 
 ### Session and input
 
@@ -158,7 +207,7 @@ Most shortcuts have a twin among the [IPC](ipc.md) functions. `workspaceNumber`,
 brightness only through IPC, so a key reaches them with `hl.dsp.exec_cmd`:
 
 ```lua
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("proscenio ipc call mpris playPause"), {
+hl.bind("SUPER + F3", hl.dsp.exec_cmd("proscenio ipc call mpris playPause"), {
     locked = true,
 })
 ```

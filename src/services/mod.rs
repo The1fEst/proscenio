@@ -26,7 +26,6 @@ use crate::services::hardware::sysinfo::Resources;
 use crate::services::hardware::xkb::Xkb;
 use crate::services::hyprland::closeguard::CloseGuard;
 use crate::services::hyprland::cursorhider::CursorHider;
-use crate::services::hyprland::floatfit;
 use crate::services::hyprland::fullscreen::Fullscreen;
 use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
@@ -35,6 +34,7 @@ use crate::services::hyprland::screencolor::ScreenColor;
 use crate::services::hyprland::steamgames::SteamGameDetector;
 use crate::services::hyprland::urgentwindows::UrgentWindows;
 use crate::services::hyprland::workspacegroups::WorkspaceGroupWriter;
+use crate::services::hyprland::{floatfit, shellkeys};
 use crate::services::media::audio::Audio;
 use crate::services::media::deviceusage::DeviceUsage;
 use crate::services::media::easyeffects::EasyEffects;
@@ -171,6 +171,7 @@ impl Services {
         location.start_load_timeout();
         let bluez = Bluez::new(system.clone());
         floatfit::start(&events);
+        shellkeys::start(&events);
         let services = Services {
             bluez_agent: BluezAgent::new(system.clone(), &bluez),
             _bluez_player: BluezPlayer::new(system.clone(), &bluez, &mpris),

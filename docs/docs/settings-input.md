@@ -210,7 +210,7 @@ The shortcuts are Hyprland's binds that have a description and sit outside any s
 `hyprctl binds`. A description such as `Window: Close` names a category, the text before the colon,
 and a label, the rest. Binds that share a description are one shortcut with up to two key
 combinations, primary and secondary, in the order Hyprland lists them. For what the default binds
-are, see [Shortcuts](shortcuts.md).
+are, see [Global shortcuts](shortcuts.md#default-keys).
 
 Under a search field, one link row per category opens the **Keyboard Shortcuts** subpage for that
 category, its detail listing the category's shortcuts. Shell, App, Window, Workspace, Media,

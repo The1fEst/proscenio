@@ -1,6 +1,5 @@
 pub mod colorfilter;
 pub mod devicesettings;
-pub mod gamekeys;
 pub mod gamerules;
 pub mod gestures;
 pub mod hypr;
@@ -13,6 +12,7 @@ pub mod keybinds;
 pub mod lockkeys;
 pub mod monitorrules;
 pub mod settingsmigration;
+pub mod shellkeys;
 pub mod windowfocus;
 pub mod windowrules;
 pub mod workspacegroups;

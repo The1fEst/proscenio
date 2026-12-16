@@ -65,7 +65,7 @@ main loop and hands each line to whoever subscribed to `Events`.
 | `changefloatingmode` | With the data `ADDRESS,1`, a window just became floating: `src/services/hyprland/floatfit.rs` fits it, as described under [Floating windows](#floating-windows) |
 | `activelayout` | The keyboard layout button changes, and the [on-screen display](osd.md) shows the new layout |
 | `custom` with the data `proscenio-lock-key` | Posted by the lock key binds in [`binds.lua`](#lock-keys); the keyboard's `capsLock` and `numLock` are read from `j/devices`, and the [on-screen display](osd.md) shows a lock that changed |
-| `configreloaded` | The screen rounding is read again, the shortcut editors read the binds again, and the [close shortcut](#the-close-shortcut) is applied again |
+| `configreloaded` | The screen rounding is read again, the shortcut editors read the binds again, the [shell keys](#shell-keys) are checked against the binds, and the [close shortcut](#the-close-shortcut) is applied again |
 | `bell` | The screen flashes, when `accessibility.flashOnBell` is on |
 
 ### The state snapshot
@@ -180,7 +180,7 @@ files at start writes nothing while any of them cannot be read.
 | `devices.lua` | Per-device input settings |
 | `apps.lua` | Window rules |
 | `games.lua` | The game rules |
-| `binds.lua` | The workspace number and arrow binds, the lock key binds, the game key binds while games are on, then the changed shortcuts; see [Workspace groups](#workspace-groups), [Lock keys](#lock-keys) and [Game keys](#game-keys) |
+| `binds.lua` | The workspace number and arrow binds, the lock key binds, the binds of the shell's own keys, then the changed shortcuts; see [Workspace groups](#workspace-groups), [Lock keys](#lock-keys) and [Shell keys](#shell-keys) |
 | `other.lua` | Anything that belongs to no page |
 
 ### Options
@@ -341,32 +341,46 @@ is replaced where it stands, and Hyprland reloads only when the text changed. Th
 description, so the Shortcuts page neither lists it nor drops it. The code is in
 `src/platform/hyprland/lockkeys.rs` and `src/services/hyprland/lockkeys.rs`.
 
-### Game keys
+### Shell keys
 
-While **Recognize games** is on, `binds.lua` holds a third block, between the lines
-`-- proscenio game keys` and `-- end proscenio game keys`, that binds the two game
-[shortcuts](shortcuts.md#games):
+`binds.lua` holds a third block, between the lines `-- proscenio shell keys` and
+`-- end proscenio shell keys`, with the [default keys](shortcuts.md#default-keys) of the shell's own
+features. After a few local functions it has one line per key; a key can have several binds:
 
 ```lua
--- proscenio game keys
-pcall(unbind or hl.unbind, "SUPER + G")
-hl.bind("SUPER + G", hl.dsp.global("proscenio:gamesToggle"), { description = "Workspace: Toggle games" })
-hl.bind("SUPER + ALT + G", hl.dsp.global("proscenio:gameMarkToggle"), { description = "Window: Mark as a game" })
--- end proscenio game keys
+-- proscenio shell keys
+do
+    …
+    claim("SUPER + Tab", { hl.dsp.global("proscenio:overviewWorkspacesToggle"), { description = "Shell: Toggle overview" } })
+    claim("SUPER + Space", { hl.dsp.global("proscenio:xkbLayoutNext"), { locked = true, description = "Input: Switch keyboard layout" } }, { hl.dsp.exec_cmd("proscenio ipc show >/dev/null 2>&1 || hyprctl switchxkblayout all next"), { locked = true } })
+    …
+end
+-- end proscenio shell keys
 ```
 
-The settings files load after every other config file, so the `unbind` removes whatever the
-defaults and the custom files bound to Super + G before the block, a leftover `gamesToggle` bind
-included, and the block's bind is the only one left. The `unbind` of the `shortcut` library only
-touches keys that were bound through it and does nothing when none is bound. Super + Alt + G is not
-unbound. The block comes before the `shortcut` lines, so a key changed or removed on the Shortcuts page
-applies to the block's binds, and stays when games are switched off and on again.
+The shell binds a key only while nothing else binds it. Binds inside a submap do not count, unless
+they work in every submap. The block is above the `shortcut` lines and loads after the defaults and
+the custom files, and the decision is made in two places:
 
-Every write of `games.lua` also writes the block: it is added when **Recognize games** is on and
-removed when it is off, a missing block is written at the top of the file, a different one is
-replaced where it stands, and Hyprland reloads once, only when a file changed. The shell does this
-once when it starts, so a `binds.lua` written earlier gains the block. The code is in
-`src/platform/hyprland/gamekeys.rs` and `src/platform/hyprland/gamerules.rs`.
+- `claim` makes it each time the config loads, when the config has the bind library of
+  [hypr-dots](https://github.com/The1fEst/hypr-dots), which knows every bind made before the block. A
+  key that another bind holds is not bound. When a `shortcut` line moves that bind away, the shell's
+  bind takes the key; when a `shortcut` line names the shell's shortcut, it goes to the keys of that
+  line.
+- The shell compares the block with `j/binds` at start and after every `configreloaded`. A key with
+  more binds than the block gives it, or bound by its key code, such as `SUPER + code:23` for Super +
+  Tab, belongs to something else. Its line starts with `reserve` in place of `claim`, which does not
+  bind it, and turns back once the key is free.
+
+The lines of Super + G and Super + Alt + G, the two game [shortcuts](shortcuts.md#games), are there
+only while **Recognize games** is on. A key changed or removed on the Keyboard page stays so when
+games are switched off and on again.
+
+A missing block is written at the top of the file, a different one is replaced where it stands, and
+Hyprland reloads only when the text changed. A hand-written line below the block, such as an
+`alsobind` from a shell key to its own key code, can make each version of the block ask for the
+other; the shell then keeps the second one. The code is in `src/platform/hyprland/shellkeys.rs` and
+`src/services/hyprland/shellkeys.rs`.
 
 ### Monitor rules
 

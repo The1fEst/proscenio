@@ -152,9 +152,10 @@ Hyprland puts the folder of its main config first in `package.path`, so the bloc
 `hyprland.conf`, is left as it is.
 
 `binds.lua` also holds the Super + number, Super + Alt + number and Ctrl + Super + arrow binds of the
-[workspace groups](hyprland.md#workspace-groups), so the config binds none of those keys, and the
-Caps Lock and Num Lock binds of the [on-screen display](hyprland.md#lock-keys). The
-changed-shortcut lines in that file call a `shortcut` function that the config has to define.
+[workspace groups](hyprland.md#workspace-groups), so the config binds none of those keys, the
+Caps Lock and Num Lock binds of the [on-screen display](hyprland.md#lock-keys), and the
+[default keys](shortcuts.md#default-keys) of the shell's own features, which give way to any bind the
+config has on the same key. The changed-shortcut lines in that file call a `shortcut` function that the config has to define.
 
 Idle timeouts go to `~/.config/hypr/hypridle.conf`, the file `hypridle` reads.
 

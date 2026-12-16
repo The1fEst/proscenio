@@ -146,22 +146,10 @@ it.
 ## Holding Super
 
 Holding Super for a moment reveals an auto-hidden bar and shows workspace numbers in place of dots
-(see [Workspaces](workspaces.md)). This needs the `workspaceNumber` shortcut bound to the Super key
-twice in Hyprland's config, once on press and once on release:
-
-```lua
-hl.bind("SUPER_L", hl.dsp.global("proscenio:workspaceNumber"), {
-    ignore_mods = true,
-    transparent = true,
-})
-hl.bind("SUPER_L", hl.dsp.global("proscenio:workspaceNumber"), {
-    ignore_mods = true,
-    transparent = true,
-    release = true,
-})
-```
-
-Bind `SUPER_R` the same way to use either Super key.
+(see [Workspaces](workspaces.md)). The shell binds the `workspaceNumber` shortcut to both Super keys,
+on press and on release, as one of its [default keys](shortcuts.md#default-keys), so a bind of your
+own on a Super key, such as one that opens the launcher, takes the place of the shell's on that side;
+[Press and release](shortcuts.md#press-and-release) shows how to bind it to another key.
 
 | Setting | Key | Default |
 |---|---|---|

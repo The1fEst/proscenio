@@ -216,8 +216,8 @@ their cell, hanging slightly past it, so the number shows beside them. Releasing
 everything back.
 
 This needs **Reveal bar and workspace numbers** (`bar.autoHide.showWhenPressingSuper.enable`, on by
-default) and the `workspaceNumber` shortcut bound to Super on press and on release. The same hold
-reveals an auto-hidden bar; [The bar](bar.md) shows the Hyprland binds.
+default) and the `workspaceNumber` shortcut on the Super keys, where the shell binds it by
+[default](shortcuts.md#default-keys). The same hold reveals an [auto-hidden bar](bar.md#holding-super).
 
 ## Settings
 
