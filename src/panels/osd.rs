@@ -665,6 +665,7 @@ impl Osd {
             popup.value = value;
         }
         popup.message.set(&self.message.borrow());
+        popup.window.set_default_size(-1, -1);
     }
 
     fn open(
