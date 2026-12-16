@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Không có dịch vụ chùm khóa nào đang chạy để giữ khóa, nên chúng được lưu dưới dạng tệp thường.",
   "Your notes open once the keyring is unlocked": "Ghi chú của bạn sẽ mở khi chùm khóa được mở khóa",
   "Not encrypted, because there is no keyring service": "Không được mã hóa vì không có dịch vụ chùm khóa",
-  "Your notes could not be read": "Không thể đọc ghi chú của bạn"
+  "Your notes could not be read": "Không thể đọc ghi chú của bạn",
+  "Shell data": "Dữ liệu của shell",
+  "Encrypted with the key in your keyring": "Được mã hóa bằng khóa trong chùm khóa của bạn",
+  "Waiting for the keyring to be unlocked": "Đang chờ mở khóa chùm khóa"
 }

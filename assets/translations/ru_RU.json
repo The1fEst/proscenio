@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Служба связки ключей, которая хранила бы ключ, не запущена, поэтому они сохраняются в обычных файлах.",
   "Your notes open once the keyring is unlocked": "Заметки откроются, когда связка ключей будет разблокирована",
   "Not encrypted, because there is no keyring service": "Не зашифровано: нет службы связки ключей",
-  "Your notes could not be read": "Не удалось прочитать заметки"
+  "Your notes could not be read": "Не удалось прочитать заметки",
+  "Shell data": "Данные оболочки",
+  "Encrypted with the key in your keyring": "Зашифровано ключом из вашей связки ключей",
+  "Waiting for the keyring to be unlocked": "Ожидание разблокировки связки ключей"
 }

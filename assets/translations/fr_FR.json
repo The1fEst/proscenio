@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Aucun service de trousseau n'est actif pour garder la clé : elles sont donc enregistrées dans des fichiers en clair.",
   "Your notes open once the keyring is unlocked": "Vos notes s'ouvriront une fois le trousseau déverrouillé",
   "Not encrypted, because there is no keyring service": "Non chiffré, faute de service de trousseau",
-  "Your notes could not be read": "Impossible de lire vos notes"
+  "Your notes could not be read": "Impossible de lire vos notes",
+  "Shell data": "Données du shell",
+  "Encrypted with the key in your keyring": "Chiffré avec la clé de votre trousseau",
+  "Waiting for the keyring to be unlocked": "En attente du déverrouillage du trousseau"
 }

@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "没有正在运行的密钥环服务来保存密钥，因此它们以普通文件保存。",
   "Your notes open once the keyring is unlocked": "解锁密钥环后即可打开您的笔记",
   "Not encrypted, because there is no keyring service": "未加密，因为没有密钥环服务",
-  "Your notes could not be read": "无法读取您的笔记"
+  "Your notes could not be read": "无法读取您的笔记",
+  "Shell data": "外壳数据",
+  "Encrypted with the key in your keyring": "已使用密钥环中的密钥加密",
+  "Waiting for the keyring to be unlocked": "正在等待密钥环解锁"
 }

@@ -9,6 +9,7 @@ use std::rc::Rc;
 use crate::core::config::{self, Config};
 use crate::core::i18n::tr;
 use crate::panels::settings::content::{Context, Page, Style};
+use crate::services::files::encryption::Protection;
 use crate::ui::theme::pixel_size;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::layout::centered::Centered;
@@ -45,6 +46,21 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Which apps may type and click for you"),
         context.subpage_opener("mayido"),
     );
+
+    let files_section = page.section("encrypted", &tr("Shell data"));
+    let protection_label = tile(&page.uniform_row(&files_section), "key", "").label;
+    protection_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    let store = &context.services.encrypted_store;
+    let show_protection = {
+        let store = Rc::downgrade(store);
+        move || {
+            if let Some(store) = store.upgrade() {
+                protection_label.set_text(&tr(describe_protection(store.protection())));
+            }
+        }
+    };
+    show_protection();
+    page.keep(store.subscribe(show_protection));
 
     let safety_section = page.section("work_alert", &tr("Work safety"));
     page.config_switch(
@@ -108,6 +124,14 @@ pub fn tile(row: &gtk4::Box, symbol: &str, caption: &str) -> Tile {
     Tile { label }
 }
 
+fn describe_protection(protection: Protection) -> &'static str {
+    match protection {
+        Protection::Encrypted => "Encrypted with the key in your keyring",
+        Protection::Waiting => "Waiting for the keyring to be unlocked",
+        Protection::Unencrypted => "Not encrypted, because there is no keyring service",
+    }
+}
+
 fn keyword_field(
     page: &Rc<Page>,
     parent: &gtk4::Box,
@@ -131,4 +155,20 @@ fn keyword_field(
         },
     );
     page.refresh_text_on(pointer, &field);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_encrypted_files_are_described_as_encrypted() {
+        for (protection, start) in [
+            (Protection::Encrypted, "Encrypted with"),
+            (Protection::Waiting, "Waiting for"),
+            (Protection::Unencrypted, "Not encrypted"),
+        ] {
+            assert!(describe_protection(protection).starts_with(start));
+        }
+    }
 }

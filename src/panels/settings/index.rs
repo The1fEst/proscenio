@@ -257,6 +257,9 @@ mod tests {
         assert_eq!(net[0], "Network");
         assert!(net.contains(&"Wi-Fi".to_owned()));
         assert!(titles("volume").contains(&"Sound".to_owned()));
+        for query in ["encrypted", "keyring"] {
+            assert!(titles(query).contains(&"Privacy & Security".to_owned()));
+        }
         assert!(titles("  ").is_empty());
         assert!(titles("nothing like this").is_empty());
     }

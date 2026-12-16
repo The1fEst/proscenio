@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "לא פועל שירות שרשרת מפתחות שישמור את המפתח, ולכן הם נשמרים כקבצים לא מוצפנים.",
   "Your notes open once the keyring is unlocked": "הפתקים שלך ייפתחו לאחר ביטול הנעילה של שרשרת המפתחות",
   "Not encrypted, because there is no keyring service": "לא מוצפן, כי אין שירות שרשרת מפתחות",
-  "Your notes could not be read": "לא ניתן היה לקרוא את הפתקים שלך"
+  "Your notes could not be read": "לא ניתן היה לקרוא את הפתקים שלך",
+  "Shell data": "נתוני המעטפת",
+  "Encrypted with the key in your keyring": "מוצפן במפתח שבשרשרת המפתחות שלך",
+  "Waiting for the keyring to be unlocked": "ממתין לביטול הנעילה של שרשרת המפתחות"
 }

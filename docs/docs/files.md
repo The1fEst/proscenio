@@ -134,6 +134,9 @@ What the shell does depends on the keyring:
 | Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory, the launcher ranks the apps without the stored counts, schedules that follow the sun use their fixed times until GeoClue answers or the keyring is unlocked, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications, and the launches since the start are added to the stored counts |
 | No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time, and the notepad shows it under the editor. Encrypted files from before stay as they are |
 
+**Settings › Privacy & Security** shows the current state under
+[Shell data](settings-system.md#shell-data).
+
 Opening the encrypted files never brings up a dialog: one the keyring asks for is dismissed. A
 keyring without a default collection, or one that asks for a confirmation before it stores or hands
 out the key, counts as locked until that is settled in the keyring's own program.

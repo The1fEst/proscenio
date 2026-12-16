@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "No hay ningún servicio de llavero en ejecución que guarde la clave, así que se guardan como archivos sin cifrar.",
   "Your notes open once the keyring is unlocked": "Tus notas se abren en cuanto se desbloquea el llavero",
   "Not encrypted, because there is no keyring service": "Sin cifrar, porque no hay servicio de llavero",
-  "Your notes could not be read": "No se pudieron leer tus notas"
+  "Your notes could not be read": "No se pudieron leer tus notas",
+  "Shell data": "Datos del shell",
+  "Encrypted with the key in your keyring": "Cifrado con la clave de tu llavero",
+  "Waiting for the keyring to be unlocked": "Esperando a que se desbloquee el llavero"
 }

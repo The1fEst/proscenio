@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Es läuft kein Schlüsselbunddienst, der den Schlüssel aufbewahrt, daher werden sie als unverschlüsselte Dateien gespeichert.",
   "Your notes open once the keyring is unlocked": "Deine Notizen öffnen sich, sobald der Schlüsselbund entsperrt ist",
   "Not encrypted, because there is no keyring service": "Nicht verschlüsselt, weil es keinen Schlüsselbunddienst gibt",
-  "Your notes could not be read": "Deine Notizen konnten nicht gelesen werden"
+  "Your notes could not be read": "Deine Notizen konnten nicht gelesen werden",
+  "Shell data": "Daten der Shell",
+  "Encrypted with the key in your keyring": "Mit dem Schlüssel in deinem Schlüsselbund verschlüsselt",
+  "Waiting for the keyring to be unlocked": "Wartet, bis der Schlüsselbund entsperrt wird"
 }

@@ -284,6 +284,9 @@ pub const PAGES: &[Entry] = &[
             "mayido",
             "permission",
             "input",
+            "encryption",
+            "encrypted",
+            "keyring",
         ],
     },
     Entry {

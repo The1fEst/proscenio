@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Tidak ada layanan keyring yang berjalan untuk menyimpan kuncinya, jadi semuanya disimpan sebagai berkas biasa.",
   "Your notes open once the keyring is unlocked": "Catatan Anda terbuka setelah keyring dibuka kuncinya",
   "Not encrypted, because there is no keyring service": "Tidak dienkripsi, karena tidak ada layanan keyring",
-  "Your notes could not be read": "Catatan Anda tidak dapat dibaca"
+  "Your notes could not be read": "Catatan Anda tidak dapat dibaca",
+  "Shell data": "Data shell",
+  "Encrypted with the key in your keyring": "Dienkripsi dengan kunci di keyring Anda",
+  "Waiting for the keyring to be unlocked": "Menunggu keyring dibuka kuncinya"
 }

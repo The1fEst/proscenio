@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "鍵を保管するキーリングサービスが動作していないため、暗号化せずに保存されます。",
   "Your notes open once the keyring is unlocked": "キーリングのロックを解除するとメモが開きます",
   "Not encrypted, because there is no keyring service": "キーリングサービスがないため、暗号化されていません",
-  "Your notes could not be read": "メモを読み込めませんでした"
+  "Your notes could not be read": "メモを読み込めませんでした",
+  "Shell data": "シェルのデータ",
+  "Encrypted with the key in your keyring": "キーリングの鍵で暗号化されています",
+  "Waiting for the keyring to be unlocked": "キーリングのロック解除を待っています"
 }

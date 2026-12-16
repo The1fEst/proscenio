@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "Anahtarı saklayacak bir anahtar halkası hizmeti çalışmıyor, bu yüzden şifrelenmeden kaydediliyorlar.",
   "Your notes open once the keyring is unlocked": "Notlarınız, anahtar halkasının kilidi açılınca açılır",
   "Not encrypted, because there is no keyring service": "Şifreli değil, çünkü anahtar halkası hizmeti yok",
-  "Your notes could not be read": "Notlarınız okunamadı"
+  "Your notes could not be read": "Notlarınız okunamadı",
+  "Shell data": "Kabuk verileri",
+  "Encrypted with the key in your keyring": "Anahtar halkanızdaki anahtarla şifreli",
+  "Waiting for the keyring to be unlocked": "Anahtar halkasının kilidinin açılması bekleniyor"
 }

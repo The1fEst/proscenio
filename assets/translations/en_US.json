@@ -1799,5 +1799,8 @@
   "No keyring service is running to keep the key, so they are saved as plain files.": "No keyring service is running to keep the key, so they are saved as plain files.",
   "Your notes open once the keyring is unlocked": "Your notes open once the keyring is unlocked",
   "Not encrypted, because there is no keyring service": "Not encrypted, because there is no keyring service",
-  "Your notes could not be read": "Your notes could not be read"
+  "Your notes could not be read": "Your notes could not be read",
+  "Shell data": "Shell data",
+  "Encrypted with the key in your keyring": "Encrypted with the key in your keyring",
+  "Waiting for the keyring to be unlocked": "Waiting for the keyring to be unlocked"
 }
