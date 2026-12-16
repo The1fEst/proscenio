@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
+use crate::core::i18n::tr;
 use crate::core::listeners::Listeners;
 use crate::core::{config, persistent};
 use crate::platform::dbus::fprint::Reader;
@@ -58,6 +59,12 @@ struct Question {
     is_secret: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct BlockedExit {
+    exit: Exit,
+    has_inhibitors: bool,
+}
+
 #[derive(Default)]
 struct Context {
     text: RefCell<String>,
@@ -69,6 +76,7 @@ struct Context {
     is_fingerprint_active: Cell<bool>,
     target: Cell<Option<Target>>,
     should_also_inhibit: Cell<bool>,
+    blocked_exit: Cell<Option<BlockedExit>>,
     is_ctrl_held: Cell<bool>,
     can_keep_awake: Cell<bool>,
     display_name: RefCell<String>,
@@ -120,7 +128,22 @@ impl Context {
         true
     }
 
+    fn show_blocked_exit(self: &Rc<Self>, blocked_exit: BlockedExit) {
+        let message = if blocked_exit.has_inhibitors {
+            tr("Something is keeping the computer from turning off or restarting. Unlock it first.")
+        } else {
+            tr("Programs are still open. Select the button again to close them anyway.")
+        };
+        self.blocked_exit.set(Some(blocked_exit));
+        self.pam_message.replace(Some(message));
+        self.restart_clear();
+        self.changed.notify();
+    }
+
     fn reset(self: &Rc<Self>) {
+        if self.blocked_exit.take().is_some() {
+            self.pam_message.replace(None);
+        }
         self.target.set(None);
         self.is_in_progress.set(false);
         self.replace_text(String::new());
@@ -715,6 +738,7 @@ impl Lock {
             lock.context.replace_text(String::new());
             lock.context.is_in_progress.set(false);
             lock.context.has_failed.set(true);
+            lock.context.blocked_exit.set(None);
             lock.context.pam_message.replace(verdict.message);
             lock.context.changed.notify();
             lock.context.shake_requested.notify();
@@ -739,13 +763,11 @@ impl Lock {
         }
         match target {
             Target::Poweroff => {
-                self.context.reset();
-                self.services.exits.request(Exit::Poweroff);
+                self.request_exit(Exit::Poweroff);
                 return;
             }
             Target::Reboot => {
-                self.context.reset();
-                self.services.exits.request(Exit::Reboot);
+                self.request_exit(Exit::Reboot);
                 return;
             }
             Target::Unlock => {}
@@ -757,6 +779,42 @@ impl Lock {
             self.context.changed.notify();
         }
         self.keep_awake_if_asked();
+    }
+
+    fn request_exit(&self, exit: Exit) {
+        let blocked_exit = self.context.blocked_exit.take();
+        if blocked_exit.is_some() {
+            self.context.pam_message.replace(None);
+        }
+        let is_confirmed = blocked_exit
+            == Some(BlockedExit {
+                exit,
+                has_inhibitors: false,
+            });
+        self.context.reset();
+        if is_confirmed {
+            let context = Rc::downgrade(&self.context);
+            self.services.exits.request_forced(exit, move |exit| {
+                if let Some(context) = context.upgrade() {
+                    context.show_blocked_exit(BlockedExit {
+                        exit,
+                        has_inhibitors: true,
+                    });
+                }
+            });
+            return;
+        }
+        let context = Rc::downgrade(&self.context);
+        self.services
+            .exits
+            .request_locked(exit, move |exit, has_inhibitors| {
+                if let Some(context) = context.upgrade() {
+                    context.show_blocked_exit(BlockedExit {
+                        exit,
+                        has_inhibitors,
+                    });
+                }
+            });
     }
 
     fn keep_awake_if_asked(&self) {
@@ -1084,5 +1142,49 @@ mod tests {
         assert!(context.try_expire());
         assert_eq!(*context.text.borrow(), "");
         assert!(context.target() == Target::Unlock);
+    }
+
+    #[test]
+    fn the_offer_to_close_apps_anyway_expires_with_the_field() {
+        let context = Rc::new(Context::default());
+        context.blocked_exit.set(Some(BlockedExit {
+            exit: Exit::Poweroff,
+            has_inhibitors: false,
+        }));
+        context
+            .pam_message
+            .replace(Some("Programs are still open".to_owned()));
+        assert!(context.try_expire());
+        assert!(context.blocked_exit.get().is_none());
+        assert_eq!(*context.pam_message.borrow(), None);
+
+        context
+            .pam_message
+            .replace(Some("Wrong password".to_owned()));
+        assert!(context.try_expire());
+        assert_eq!(
+            context.pam_message.borrow().as_deref(),
+            Some("Wrong password")
+        );
+    }
+
+    #[test]
+    fn a_block_by_inhibitors_offers_no_second_press_and_a_block_by_programs_does() {
+        crate::core::i18n::use_language("en_US");
+        let context = Rc::new(Context::default());
+        for (has_inhibitors, is_offer_expected) in [(true, false), (false, true)] {
+            context.show_blocked_exit(BlockedExit {
+                exit: Exit::Poweroff,
+                has_inhibitors,
+            });
+            let is_offered = context
+                .blocked_exit
+                .get()
+                .is_some_and(|blocked_exit| !blocked_exit.has_inhibitors);
+            assert_eq!(is_offered, is_offer_expected);
+            assert!(context.pam_message.borrow().is_some());
+            assert!(context.try_expire());
+            assert_eq!(*context.pam_message.borrow(), None);
+        }
     }
 }

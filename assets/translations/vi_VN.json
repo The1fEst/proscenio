@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Vẫn tắt máy",
   "Restart anyway": "Vẫn khởi động lại",
   "and %1 more windows": ["và %1 cửa sổ nữa"],
+  "Programs are still open. Select the button again to close them anyway.": "Vẫn còn chương trình đang mở. Chọn lại nút để vẫn đóng chúng.",
   "You will be logged out once they close.": "Bạn sẽ tự động đăng xuất khi chúng đóng lại.",
   "The computer will shut down by itself once they close.": "Máy tính sẽ tự tắt khi chúng đóng lại.",
-  "The computer will restart by itself once they close.": "Máy tính sẽ tự khởi động lại khi chúng đóng lại."
+  "The computer will restart by itself once they close.": "Máy tính sẽ tự khởi động lại khi chúng đóng lại.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Có thứ đang ngăn máy tính tắt hoặc khởi động lại. Hãy mở khóa trước."
 }

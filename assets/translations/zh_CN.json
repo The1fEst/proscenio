@@ -1821,7 +1821,9 @@
   "Shut down anyway": "仍然关机",
   "Restart anyway": "仍然重启",
   "and %1 more windows": ["还有 %1 个窗口"],
+  "Programs are still open. Select the button again to close them anyway.": "仍有程序未关闭。再次选择该按钮可强制关闭它们。",
   "You will be logged out once they close.": "它们关闭后，你将自动注销。",
   "The computer will shut down by itself once they close.": "它们关闭后，电脑会自动关机。",
-  "The computer will restart by itself once they close.": "它们关闭后，电脑会自动重启。"
+  "The computer will restart by itself once they close.": "它们关闭后，电脑会自动重启。",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "有东西阻止电脑关机或重启。请先解锁。"
 }

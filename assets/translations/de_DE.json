@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Trotzdem herunterfahren",
   "Restart anyway": "Trotzdem neu starten",
   "and %1 more windows": ["und %1 weiteres Fenster", "und %1 weitere Fenster"],
+  "Programs are still open. Select the button again to close them anyway.": "Es laufen noch Programme. Wähle die Schaltfläche erneut, um sie trotzdem zu schließen.",
   "You will be logged out once they close.": "Du wirst abgemeldet, sobald sie geschlossen sind.",
   "The computer will shut down by itself once they close.": "Der Computer fährt von selbst herunter, sobald sie geschlossen sind.",
-  "The computer will restart by itself once they close.": "Der Computer startet von selbst neu, sobald sie geschlossen sind."
+  "The computer will restart by itself once they close.": "Der Computer startet von selbst neu, sobald sie geschlossen sind.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Etwas hindert den Computer am Ausschalten oder Neustarten. Entsperre ihn zuerst."
 }

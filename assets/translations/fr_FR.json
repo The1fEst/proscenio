@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Éteindre quand même",
   "Restart anyway": "Redémarrer quand même",
   "and %1 more windows": ["et %1 autre fenêtre", "et %1 autres fenêtres"],
+  "Programs are still open. Select the button again to close them anyway.": "Des programmes sont encore ouverts. Sélectionnez à nouveau le bouton pour les fermer quand même.",
   "You will be logged out once they close.": "Vous serez déconnecté une fois qu'elles seront fermées.",
   "The computer will shut down by itself once they close.": "L'ordinateur s'éteindra tout seul une fois qu'elles seront fermées.",
-  "The computer will restart by itself once they close.": "L'ordinateur redémarrera tout seul une fois qu'elles seront fermées."
+  "The computer will restart by itself once they close.": "L'ordinateur redémarrera tout seul une fois qu'elles seront fermées.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Quelque chose empêche l'ordinateur de s'éteindre ou de redémarrer. Déverrouillez-le d'abord."
 }

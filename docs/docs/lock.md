@@ -203,6 +203,17 @@ clearing itself after ten seconds; a password already being checked keeps the ac
 submitted for, and the field waits with clearing until the check has ended. The sleep button
 suspends at once either way.
 
+Power off and restart ask the open apps to close first, as on the [session screen](session-screen.md#open-apps).
+If programs are still open after two seconds, the notice above the field says so without naming them,
+and the exit is dropped. Choosing the same button again within ten seconds, with the password if it
+is required, stops those apps and powers off or restarts. Unlocking drops the request.
+
+When programs that block shutdown through logind are listed, the notice says that something keeps the
+computer from turning off or restarting and that it has to be unlocked first. The exit is dropped and
+no program is stopped, however often the button is chosen: the password prompt that closing them
+anyway raises would sit under the lock. A lock that appears after the first choice is found again
+when the button is chosen a second time.
+
 ### The keyring
 
 With `lock.security.unlockKeyring` on (the default), unlocking with a password also unlocks the

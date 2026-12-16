@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Tetap matikan",
   "Restart anyway": "Tetap mulai ulang",
   "and %1 more windows": ["dan %1 jendela lagi"],
+  "Programs are still open. Select the button again to close them anyway.": "Masih ada program yang terbuka. Pilih tombol lagi untuk tetap menutupnya.",
   "You will be logged out once they close.": "Anda akan keluar sendiri setelah semuanya ditutup.",
   "The computer will shut down by itself once they close.": "Komputer akan mati sendiri setelah semuanya ditutup.",
-  "The computer will restart by itself once they close.": "Komputer akan mulai ulang sendiri setelah semuanya ditutup."
+  "The computer will restart by itself once they close.": "Komputer akan mulai ulang sendiri setelah semuanya ditutup.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Ada yang mencegah komputer dimatikan atau dimulai ulang. Buka kunci terlebih dahulu."
 }

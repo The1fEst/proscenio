@@ -116,6 +116,7 @@ struct ExitRequest {
     exit: Exit,
     generation: u64,
     is_locked: bool,
+    on_blocked: Option<Rc<dyn Fn(Exit, bool)>>,
     started_micros: Option<i64>,
     blockers: Option<BlockerList>,
     has_listed: bool,
@@ -223,7 +224,35 @@ impl ExitCoordinator {
     }
 
     pub fn request(self: &Rc<Self>, exit: Exit) {
-        if self.is_forcing.get() {
+        self.start(exit, None);
+    }
+
+    pub fn request_locked(self: &Rc<Self>, exit: Exit, on_blocked: impl Fn(Exit, bool) + 'static) {
+        self.start(exit, Some(Rc::new(on_blocked)));
+    }
+
+    pub fn request_forced(self: &Rc<Self>, exit: Exit, on_inhibited: impl Fn(Exit) + 'static) {
+        self.exit_request.take();
+        self.announce();
+        let coordinator = self.clone();
+        glib::spawn_future_local(async move {
+            let inhibitors = coordinator.fetch_inhibitors().await;
+            if !coordinator.states.is_screen_locked.get()
+                || coordinator.exit_request.borrow().is_some()
+            {
+                return;
+            }
+            let has_inhibitors = inhibitors.is_none_or(|inhibitors| !inhibitors.is_empty());
+            if choose_force_order(exit, has_inhibitors) == ForceOrder::AskFirst {
+                on_inhibited(exit);
+                return;
+            }
+            coordinator.close_forcibly(exit);
+        });
+    }
+
+    fn start(self: &Rc<Self>, exit: Exit, on_blocked: Option<Rc<dyn Fn(Exit, bool)>>) {
+        if self.is_forcing.get() || (self.states.is_screen_locked.get() && on_blocked.is_none()) {
             return;
         }
         let is_requested = match self.exit_request.borrow_mut().as_mut() {
@@ -249,6 +278,7 @@ impl ExitCoordinator {
             exit,
             generation,
             is_locked: self.states.is_screen_locked.get(),
+            on_blocked,
             started_micros: None,
             blockers: None,
             has_listed: false,
@@ -377,7 +407,7 @@ impl ExitCoordinator {
         glib::spawn_future_local(async move {
             let clients = gio::spawn_blocking(fetch_clients).await.ok().flatten();
             let inhibitors = if exit.can_be_inhibited() {
-                coordinator.fetch_inhibitors().await
+                coordinator.fetch_inhibitors().await.unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -394,9 +424,9 @@ impl ExitCoordinator {
         });
     }
 
-    async fn fetch_inhibitors(&self) -> Vec<blockers::Inhibitor> {
+    async fn fetch_inhibitors(&self) -> Option<Vec<blockers::Inhibitor>> {
         let Some(system) = &self.system else {
-            return Vec::new();
+            return Some(Vec::new());
         };
         let reply = system
             .call_future(
@@ -410,22 +440,19 @@ impl ExitCoordinator {
                 DBUS_TIMEOUT_MILLIS,
             )
             .await;
-        let entries = reply
-            .ok()
-            .and_then(|reply| {
-                reply
-                    .child_value(0)
-                    .get::<Vec<(String, String, String, String, u32, u32)>>()
-            })
-            .unwrap_or_default();
-        blockers::parse_inhibitors(&entries)
+        let entries = reply.ok().and_then(|reply| {
+            reply
+                .child_value(0)
+                .get::<Vec<(String, String, String, String, u32, u32)>>()
+        })?;
+        Some(blockers::parse_inhibitors(&entries))
     }
 
     fn apply(self: &Rc<Self>, generation: u64, exit: Exit, list: Option<BlockerList>) {
         if self.is_forcing.get() {
             return;
         }
-        let step = {
+        let (step, has_inhibitors) = {
             let mut slot = self.exit_request.borrow_mut();
             let Some(exit_request) = slot
                 .as_mut()
@@ -445,13 +472,14 @@ impl ExitCoordinator {
             let started = exit_request.started_micros.unwrap_or_default();
             let elapsed = Duration::from_micros((glib::monotonic_time() - started).max(0) as u64);
             let step = choose_step(!list.is_empty(), elapsed);
-            if step == Step::Ask {
+            let has_inhibitors = !list.inhibitors.is_empty();
+            if step == Step::Ask && !exit_request.is_locked {
                 if exit_request.blockers.as_ref() == Some(&list) {
                     return;
                 }
                 exit_request.blockers = Some(list);
             }
-            step
+            (step, has_inhibitors)
         };
         match step {
             Step::Wait => {}
@@ -462,7 +490,24 @@ impl ExitCoordinator {
                 self.announce();
                 self.session.leave(exit_request.exit);
             }
-            Step::Ask => self.announce(),
+            Step::Ask => {
+                let blocked = self
+                    .exit_request
+                    .borrow()
+                    .as_ref()
+                    .filter(|exit_request| exit_request.is_locked)
+                    .and_then(|exit_request| {
+                        Some((exit_request.on_blocked.clone()?, exit_request.exit))
+                    });
+                match blocked {
+                    Some((on_blocked, exit)) => {
+                        self.exit_request.take();
+                        self.announce();
+                        on_blocked(exit, has_inhibitors);
+                    }
+                    None => self.announce(),
+                }
+            }
         }
     }
 

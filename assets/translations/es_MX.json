@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Apagar de todos modos",
   "Restart anyway": "Reiniciar de todos modos",
   "and %1 more windows": ["y %1 ventana más", "y %1 ventanas más"],
+  "Programs are still open. Select the button again to close them anyway.": "Todavía hay programas abiertos. Selecciona el botón otra vez para cerrarlos de todos modos.",
   "You will be logged out once they close.": "Se cerrará tu sesión cuando se cierren.",
   "The computer will shut down by itself once they close.": "La computadora se apagará sola cuando se cierren.",
-  "The computer will restart by itself once they close.": "La computadora se reiniciará sola cuando se cierren."
+  "The computer will restart by itself once they close.": "La computadora se reiniciará sola cuando se cierren.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Algo impide que la computadora se apague o se reinicie. Desbloquéala primero."
 }

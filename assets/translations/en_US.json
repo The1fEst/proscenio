@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Shut down anyway",
   "Restart anyway": "Restart anyway",
   "and %1 more windows": ["and %1 more window", "and %1 more windows"],
+  "Programs are still open. Select the button again to close them anyway.": "Programs are still open. Select the button again to close them anyway.",
   "You will be logged out once they close.": "You will be logged out once they close.",
   "The computer will shut down by itself once they close.": "The computer will shut down by itself once they close.",
-  "The computer will restart by itself once they close.": "The computer will restart by itself once they close."
+  "The computer will restart by itself once they close.": "The computer will restart by itself once they close.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Something is keeping the computer from turning off or restarting. Unlock it first."
 }

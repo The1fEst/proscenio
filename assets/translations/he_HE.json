@@ -1821,7 +1821,9 @@
   "Shut down anyway": "כבה בכל זאת",
   "Restart anyway": "הפעל מחדש בכל זאת",
   "and %1 more windows": ["ועוד %1 חלון", "ועוד %1 חלונות"],
+  "Programs are still open. Select the button again to close them anyway.": "עדיין יש תוכנות פתוחות. בחר שוב בכפתור כדי לסגור אותן בכל זאת.",
   "You will be logged out once they close.": "תתנתק אוטומטית כשהם ייסגרו.",
   "The computer will shut down by itself once they close.": "המחשב יכבה מעצמו כשהם ייסגרו.",
-  "The computer will restart by itself once they close.": "המחשב יופעל מחדש מעצמו כשהם ייסגרו."
+  "The computer will restart by itself once they close.": "המחשב יופעל מחדש מעצמו כשהם ייסגרו.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "משהו מונע מהמחשב להיכבות או לעלות מחדש. בטל קודם את הנעילה."
 }

@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Yine de kapat",
   "Restart anyway": "Yine de yeniden başlat",
   "and %1 more windows": ["ve %1 pencere daha"],
+  "Programs are still open. Select the button again to close them anyway.": "Hâlâ açık programlar var. Yine de kapatmak için düğmeyi yeniden seç.",
   "You will be logged out once they close.": "Kapandıklarında oturumun kendiliğinden kapatılacak.",
   "The computer will shut down by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden kapanacak.",
-  "The computer will restart by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden yeniden başlayacak."
+  "The computer will restart by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden yeniden başlayacak.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Bir şey bilgisayarın kapanmasını veya yeniden başlamasını engelliyor. Önce kilidi aç."
 }

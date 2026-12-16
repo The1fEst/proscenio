@@ -1821,7 +1821,9 @@
   "Shut down anyway": "Усе одно вимкнути",
   "Restart anyway": "Усе одно перезавантажити",
   "and %1 more windows": ["і ще %1 вікно", "і ще %1 вікна", "і ще %1 вікон"],
+  "Programs are still open. Select the button again to close them anyway.": "Програми досі відкриті. Натисніть кнопку ще раз, щоб закрити їх примусово.",
   "You will be logged out once they close.": "Вихід відбудеться сам, коли вони закриються.",
   "The computer will shut down by itself once they close.": "Комп'ютер вимкнеться сам, коли вони закриються.",
-  "The computer will restart by itself once they close.": "Комп'ютер перезавантажиться сам, коли вони закриються."
+  "The computer will restart by itself once they close.": "Комп'ютер перезавантажиться сам, коли вони закриються.",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Щось заважає вимкнути або перезавантажити комп'ютер. Спершу розблокуйте його."
 }

@@ -1821,7 +1821,9 @@
   "Shut down anyway": "それでもシャットダウン",
   "Restart anyway": "それでも再起動",
   "and %1 more windows": ["ほか%1個のウィンドウ"],
+  "Programs are still open. Select the button again to close them anyway.": "まだプログラムが開いています。もう一度ボタンを選ぶと、強制的に閉じます。",
   "You will be logged out once they close.": "閉じると、自動的にログアウトします。",
   "The computer will shut down by itself once they close.": "閉じると、コンピューターは自動的にシャットダウンします。",
-  "The computer will restart by itself once they close.": "閉じると、コンピューターは自動的に再起動します。"
+  "The computer will restart by itself once they close.": "閉じると、コンピューターは自動的に再起動します。",
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "コンピューターのシャットダウンまたは再起動を妨げているものがあります。先にロックを解除してください。"
 }
