@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Результати обчислень у запуску застосунків",
   "Flatpak apps in the updates": "Застосунки Flatpak в оновленнях",
   "Could not check the packages": "Не вдалося перевірити пакети",
-  "The system may be out of date. Update it first, then install again.": "Можливо, система застаріла. Спершу оновіть її, потім повторіть встановлення."
+  "The system may be out of date. Update it first, then install again.": "Можливо, система застаріла. Спершу оновіть її, потім повторіть встановлення.",
+  "Games": "Ігри",
+  "Recognize games": "Розпізнавати ігри",
+  "Send games to their own workspace": "Надсилати ігри на окремий робочий стіл",
+  "Open in the background": "Відкривати у фоні",
+  "Game content and tearing": "Ігровий вміст і тірінг",
+  "Treat as a game": "Вважати грою",
+  "Do not treat as a game": "Не вважати грою",
+  "%1 (not connected)": "%1 (не підключено)"
 }

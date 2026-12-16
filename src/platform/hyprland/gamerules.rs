@@ -1,0 +1,485 @@
+use crate::platform::hyprland::hyprconfig::{self, Area, lua_string, read_lua_string};
+use crate::platform::hyprland::windowrules::{escape_regex, unescape_regex};
+
+const TAG: &str = "proscenio-game";
+const WORKSPACE: &str = "special:proscenio-games";
+const BUILT_IN_PATTERN: &str = "^(steam_app_.*|gamescope)$";
+const DISABLED_PREFIX: &str = "enabled = false, ";
+const CONTENT_EFFECTS: &str = "content = \"game\", immediate = true";
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Settings {
+    pub is_enabled: bool,
+    pub has_own_workspace: bool,
+    pub is_silent: bool,
+    pub monitor: String,
+    pub is_game_content: bool,
+    pub game_classes: Vec<String>,
+    pub excluded_classes: Vec<String>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Rule {
+    BuiltIn,
+    Inclusion(String),
+    Exclusion(String),
+    Workspace { is_silent: bool },
+    Content,
+    Monitor(String),
+}
+
+fn format_disabled_prefix(is_enabled: bool) -> &'static str {
+    if is_enabled { "" } else { DISABLED_PREFIX }
+}
+
+fn format_window_rule(is_enabled: bool, matcher: &str, effects: &str) -> String {
+    format!(
+        "hl.window_rule({{ {}match = {{ {matcher} }}, {effects} }})",
+        format_disabled_prefix(is_enabled)
+    )
+}
+
+fn split_disabled(text: &str) -> (&str, bool) {
+    match text.strip_prefix(DISABLED_PREFIX) {
+        Some(rest) => (rest, false),
+        None => (text, true),
+    }
+}
+
+fn parse_class_rule(pattern: &str, sign: &str) -> Option<Rule> {
+    let class = if pattern == BUILT_IN_PATTERN {
+        None
+    } else {
+        let class_pattern = pattern.strip_prefix("^(")?.strip_suffix(")$")?;
+        let class = unescape_regex(class_pattern);
+        if class.is_empty() || escape_regex(&class) != class_pattern {
+            return None;
+        }
+        Some(class)
+    };
+    match (sign, class) {
+        ("+", None) => Some(Rule::BuiltIn),
+        ("+", Some(class)) => Some(Rule::Inclusion(class)),
+        ("-", Some(class)) => Some(Rule::Exclusion(class)),
+        _ => None,
+    }
+}
+
+fn parse_line(line: &str) -> Option<(Rule, bool)> {
+    let line = line.trim();
+    if let Some(rest) = line.strip_prefix("hl.workspace_rule({ ") {
+        let (rest, is_enabled) = split_disabled(rest);
+        let rest = rest.strip_prefix(&format!("workspace = \"{WORKSPACE}\", monitor = "))?;
+        let (name, rest) = read_lua_string(rest)?;
+        if rest != " })" || name.is_empty() {
+            return None;
+        }
+        return Some((Rule::Monitor(name), is_enabled));
+    }
+    let rest = line.strip_prefix("hl.window_rule({ ")?;
+    let (rest, is_enabled) = split_disabled(rest);
+    let rest = rest.strip_prefix("match = { ")?;
+    let rule = if let Some(rest) = rest.strip_prefix("class = ") {
+        let (pattern, rest) = read_lua_string(rest)?;
+        let sign = rest
+            .strip_prefix(" }, tag = \"")?
+            .strip_suffix(&format!("{TAG}\" }})"))?;
+        parse_class_rule(&pattern, sign)?
+    } else {
+        let effects = rest
+            .strip_prefix(&format!("tag = \"{TAG}\" }}, "))?
+            .strip_suffix(" })")?;
+        let workspace_prefix = format!("workspace = \"{WORKSPACE}");
+        if effects == CONTENT_EFFECTS {
+            Rule::Content
+        } else if effects == format!("{workspace_prefix}\"") {
+            Rule::Workspace { is_silent: false }
+        } else if effects == format!("{workspace_prefix} silent\"") {
+            Rule::Workspace { is_silent: true }
+        } else {
+            return None;
+        }
+    };
+    Some((rule, is_enabled))
+}
+
+fn render(settings: &Settings) -> Vec<String> {
+    if *settings == Settings::default() {
+        return Vec::new();
+    }
+    let is_enabled = settings.is_enabled;
+    let format_class_line = |pattern: &str, sign: &str| {
+        format_window_rule(
+            is_enabled,
+            &format!("class = {}", lua_string(pattern)),
+            &format!("tag = \"{sign}{TAG}\""),
+        )
+    };
+    let format_pattern = |class: &String| format!("^({})$", escape_regex(class));
+    let mut lines = vec![format_class_line(BUILT_IN_PATTERN, "+")];
+    lines.extend(
+        settings
+            .game_classes
+            .iter()
+            .map(|class| format_class_line(&format_pattern(class), "+")),
+    );
+    lines.extend(
+        settings
+            .excluded_classes
+            .iter()
+            .map(|class| format_class_line(&format_pattern(class), "-")),
+    );
+    let tag_matcher = format!("tag = \"{TAG}\"");
+    if settings.has_own_workspace {
+        let suffix = if settings.is_silent { " silent" } else { "" };
+        lines.push(format_window_rule(
+            is_enabled,
+            &tag_matcher,
+            &format!(
+                "workspace = {}",
+                lua_string(&format!("{WORKSPACE}{suffix}"))
+            ),
+        ));
+    }
+    if settings.is_game_content {
+        lines.push(format_window_rule(
+            is_enabled,
+            &tag_matcher,
+            CONTENT_EFFECTS,
+        ));
+    }
+    if !settings.monitor.is_empty() {
+        lines.push(format!(
+            "hl.workspace_rule({{ {}workspace = \"{WORKSPACE}\", monitor = {} }})",
+            format_disabled_prefix(is_enabled),
+            lua_string(&settings.monitor)
+        ));
+    }
+    lines
+}
+
+fn push_unique(classes: &mut Vec<String>, class: String) {
+    if !classes.contains(&class) {
+        classes.push(class);
+    }
+}
+
+pub fn parse(text: &str) -> Settings {
+    let mut settings = Settings::default();
+    for (rule, is_enabled) in text.lines().filter_map(parse_line) {
+        settings.is_enabled |= is_enabled;
+        match rule {
+            Rule::BuiltIn => {}
+            Rule::Inclusion(class) => push_unique(&mut settings.game_classes, class),
+            Rule::Exclusion(class) => push_unique(&mut settings.excluded_classes, class),
+            Rule::Workspace { is_silent } => {
+                settings.has_own_workspace = true;
+                settings.is_silent = is_silent;
+            }
+            Rule::Content => settings.is_game_content = true,
+            Rule::Monitor(name) => settings.monitor = name,
+        }
+    }
+    settings
+}
+
+pub fn with_settings(text: &str, settings: &Settings) -> String {
+    let block = render(settings);
+    let mut lines: Vec<String> = Vec::new();
+    let mut is_placed = false;
+    for line in text.lines() {
+        if parse_line(line).is_none() {
+            lines.push(line.to_owned());
+        } else if !is_placed {
+            lines.extend(block.iter().cloned());
+            is_placed = true;
+        }
+    }
+    if !is_placed {
+        lines.extend(block);
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!("{}\n", lines.join("\n"))
+}
+
+pub fn read() -> Settings {
+    parse(&hyprconfig::read(Area::Games))
+}
+
+pub fn update(edit: impl FnOnce(&mut Settings)) -> std::io::Result<bool> {
+    let path = hyprconfig::path(Area::Games);
+    let mut settings = parse(&hyprconfig::read_file_for_edit(&path)?);
+    edit(&mut settings);
+    hyprconfig::replace_if_changed(&path, |text| with_settings(text, &settings))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BUILT_IN: &str = "hl.window_rule({ match = { class = \"^(steam_app_.*|gamescope)$\" }, tag = \"+proscenio-game\" })";
+    const BUILT_IN_OFF: &str = "hl.window_rule({ enabled = false, match = { class = \"^(steam_app_.*|gamescope)$\" }, tag = \"+proscenio-game\" })";
+
+    fn build_classes(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    fn build_enabled_settings() -> Settings {
+        Settings {
+            is_enabled: true,
+            ..Settings::default()
+        }
+    }
+
+    fn build_combinations() -> Vec<Settings> {
+        let mut combinations = Vec::new();
+        for bits in 0..64u32 {
+            let has = |bit: u32| bits & (1 << bit) != 0;
+            combinations.push(Settings {
+                is_enabled: has(0),
+                has_own_workspace: has(1),
+                is_silent: has(1) && has(2),
+                monitor: if has(3) {
+                    "DP-2".to_owned()
+                } else {
+                    String::new()
+                },
+                is_game_content: has(4),
+                game_classes: if has(5) {
+                    build_classes(&["dota2", "Minecraft* 1.20.1"])
+                } else {
+                    Vec::new()
+                },
+                excluded_classes: if has(5) {
+                    build_classes(&["steam_app_2", "a\"b\\c"])
+                } else {
+                    Vec::new()
+                },
+            });
+        }
+        combinations
+    }
+
+    fn rank_line(line: &str) -> u8 {
+        let (rule, _) = parse_line(line).unwrap();
+        match rule {
+            Rule::BuiltIn | Rule::Inclusion(_) => 0,
+            Rule::Exclusion(_) => 1,
+            _ => 2,
+        }
+    }
+
+    #[test]
+    fn each_combination_of_settings_is_written_as_its_rules() {
+        let tag_matcher = "match = { tag = \"proscenio-game\" }";
+        let cases = [
+            ("nothing set", Settings::default(), String::new()),
+            (
+                "recognizing only",
+                build_enabled_settings(),
+                format!("{BUILT_IN}\n"),
+            ),
+            (
+                "own workspace",
+                Settings {
+                    has_own_workspace: true,
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\" }})\n"
+                ),
+            ),
+            (
+                "silent workspace on a display",
+                Settings {
+                    has_own_workspace: true,
+                    is_silent: true,
+                    monitor: "DP-2".to_owned(),
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games silent\" }})\nhl.workspace_rule({{ workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
+                ),
+            ),
+            (
+                "game content with both lists",
+                Settings {
+                    is_game_content: true,
+                    game_classes: build_classes(&["dota2"]),
+                    excluded_classes: build_classes(&["steam_app_2"]),
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.window_rule({{ match = {{ class = \"^(dota2)$\" }}, tag = \"+proscenio-game\" }})\nhl.window_rule({{ match = {{ class = \"^(steam_app_2)$\" }}, tag = \"-proscenio-game\" }})\nhl.window_rule({{ {tag_matcher}, content = \"game\", immediate = true }})\n"
+                ),
+            ),
+            (
+                "switched off keeps every line out of effect",
+                Settings {
+                    has_own_workspace: true,
+                    monitor: "DP-2".to_owned(),
+                    is_game_content: true,
+                    game_classes: build_classes(&["dota2"]),
+                    ..Settings::default()
+                },
+                format!(
+                    "{BUILT_IN_OFF}\nhl.window_rule({{ enabled = false, match = {{ class = \"^(dota2)$\" }}, tag = \"+proscenio-game\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, workspace = \"special:proscenio-games\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, content = \"game\", immediate = true }})\nhl.workspace_rule({{ enabled = false, workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
+                ),
+            ),
+        ];
+        for (name, settings, expected_text) in cases {
+            assert_eq!(with_settings("", &settings), expected_text, "{name}");
+        }
+    }
+
+    #[test]
+    fn what_was_written_is_read_back() {
+        for settings in build_combinations() {
+            let text = with_settings("", &settings);
+            assert_eq!(parse(&text), settings, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_rules_keep_their_order_however_the_settings_change() {
+        let mut text = String::new();
+        for settings in build_combinations().into_iter().rev() {
+            text = with_settings(&text, &settings);
+            let ranks: Vec<u8> = text.lines().map(rank_line).collect();
+            assert!(ranks.is_sorted(), "{text}");
+            assert_eq!(text, with_settings("", &settings));
+        }
+    }
+
+    #[test]
+    fn the_lists_survive_the_main_switch() {
+        let settings = Settings {
+            has_own_workspace: true,
+            game_classes: build_classes(&["dota2"]),
+            excluded_classes: build_classes(&["steam_app_2"]),
+            ..build_enabled_settings()
+        };
+        let text = with_settings("", &settings);
+        let mut disabled_settings = parse(&text);
+        disabled_settings.is_enabled = false;
+        let disabled_text = with_settings(&text, &disabled_settings);
+        assert!(
+            disabled_text
+                .lines()
+                .all(|line| line.contains("enabled = false"))
+        );
+        let read_back_settings = parse(&disabled_text);
+        assert_eq!(
+            (
+                &read_back_settings.game_classes,
+                &read_back_settings.excluded_classes
+            ),
+            (&settings.game_classes, &settings.excluded_classes)
+        );
+        let mut enabled_settings = read_back_settings;
+        enabled_settings.is_enabled = true;
+        assert_eq!(with_settings(&disabled_text, &enabled_settings), text);
+    }
+
+    #[test]
+    fn a_class_is_matched_literally_and_cannot_break_out_of_its_line() {
+        let names = [
+            "Minecraft* 1.20.1",
+            "a\"b\\c",
+            "x)$\" }, tag = \"+proscenio-game\" }) os.execute(\"touch /tmp/x\") --",
+            "two\nlines",
+            "steam_app_.*|gamescope",
+        ];
+        let settings = Settings {
+            game_classes: build_classes(&names),
+            excluded_classes: build_classes(&names),
+            ..build_enabled_settings()
+        };
+        let text = with_settings("", &settings);
+        assert_eq!(text.lines().count(), 1 + 2 * names.len());
+        assert!(text.contains("class = \"^(Minecraft\\\\* 1\\\\.20\\\\.1)$\""));
+        assert_eq!(parse(&text), settings);
+    }
+
+    #[test]
+    fn lines_of_another_shape_are_left_alone() {
+        let foreign_lines = [
+            "-- mine",
+            "hl.window_rule({ match = { class = \"^(steam)$\" }, tag = \"+other\" })",
+            "hl.window_rule({ match = { class = \"steam_app_1\" }, tag = \"+proscenio-game\" })",
+            "hl.window_rule({ match = { class = \"^(steam_app_12.*|foo)$\" }, tag = \"+proscenio-game\" })",
+            "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:other\" })",
+            "hl.window_rule({ match = { tag = \"proscenio-game\" }, content = \"game\" })",
+            "hl.workspace_rule({ workspace = \"special:other\", monitor = \"DP-1\" })",
+            "hl.workspace_rule({ workspace = \"special:proscenio-games\", monitor = \"\" })",
+            "  hl.config({ general = { gaps_in = 4 } })",
+        ];
+        let text = format!(
+            "{}\n{BUILT_IN}\n{}\n",
+            foreign_lines[..4].join("\n"),
+            foreign_lines[4..].join("\n")
+        );
+        assert_eq!(parse(&text), build_enabled_settings());
+        let settings = Settings {
+            is_game_content: true,
+            ..build_enabled_settings()
+        };
+        let edited_text = with_settings(&text, &settings);
+        assert_eq!(
+            edited_text,
+            format!(
+                "{}\n{BUILT_IN}\nhl.window_rule({{ match = {{ tag = \"proscenio-game\" }}, content = \"game\", immediate = true }})\n{}\n",
+                foreign_lines[..4].join("\n"),
+                foreign_lines[4..].join("\n")
+            )
+        );
+        assert_eq!(
+            with_settings(&edited_text, &Settings::default()),
+            format!(
+                "{}\n{}\n",
+                foreign_lines[..4].join("\n"),
+                foreign_lines[4..].join("\n")
+            )
+        );
+    }
+
+    #[test]
+    fn games_are_recognized_while_any_rule_of_the_file_is_in_effect() {
+        let text =
+            "hl.window_rule({ match = { class = \"^(dota2)$\" }, tag = \"+proscenio-game\" })\n";
+        assert_eq!(
+            parse(text),
+            Settings {
+                game_classes: build_classes(&["dota2"]),
+                ..build_enabled_settings()
+            }
+        );
+        let disabled_text = text.replace("({ ", "({ enabled = false, ");
+        assert!(!parse(&disabled_text).is_enabled);
+    }
+
+    #[test]
+    fn rules_are_rewritten_where_the_first_one_was_and_nothing_else_moves() {
+        let text = format!(
+            "-- before\n{BUILT_IN}\n-- between\nhl.window_rule({{ match = {{ class = \"^(dota2)$\" }}, tag = \"+proscenio-game\" }})\n-- after\n"
+        );
+        let settings = Settings {
+            excluded_classes: build_classes(&["steam_app_2"]),
+            ..build_enabled_settings()
+        };
+        assert_eq!(
+            with_settings(&text, &settings),
+            format!(
+                "-- before\n{BUILT_IN}\nhl.window_rule({{ match = {{ class = \"^(steam_app_2)$\" }}, tag = \"-proscenio-game\" }})\n-- between\n-- after\n"
+            )
+        );
+    }
+
+    #[test]
+    fn the_games_file_is_one_of_the_settings_areas() {
+        assert_eq!(Area::Games.name(), "games");
+        assert!(hyprconfig::path(Area::Games).ends_with("hypr/settings/games.lua"));
+    }
+}

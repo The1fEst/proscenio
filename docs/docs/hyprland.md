@@ -154,6 +154,7 @@ files at start writes nothing while any of them cannot be read.
 | `mouse.lua` | Pointer and touchpad options, and gestures |
 | `devices.lua` | Per-device input settings |
 | `apps.lua` | Window rules |
+| `games.lua` | The game rules |
 | `binds.lua` | The workspace number and arrow binds, the lock key binds, then the changed shortcuts; see [Workspace groups](#workspace-groups) and [Lock keys](#lock-keys) |
 | `other.lua` | Anything that belongs to no page |
 
@@ -352,6 +353,34 @@ The settings window lists only the lines in exactly this shape, and leaves other
 alone. Adding a rule for a class and a rule name it already has replaces that line. The class is
 written with regular expression characters escaped and the value as an escaped Lua string, so a
 class matches only itself: `org.kde.dolphin` becomes `"^(org\\.kde\\.dolphin)$"`.
+
+### Game rules
+
+`games.lua` holds the rules of the Games page. A window whose class matches is tagged
+`proscenio-game`; the tag then decides where the window goes. The lines come in this order, and the
+settings window rewrites them in this order wherever they sit among your own lines:
+
+```lua
+hl.window_rule({ match = { class = "^(steam_app_.*|gamescope)$" }, tag = "+proscenio-game" })
+hl.window_rule({ match = { class = "^(dota2)$" }, tag = "+proscenio-game" })
+hl.window_rule({ match = { class = "^(steam_app_2)$" }, tag = "-proscenio-game" })
+hl.window_rule({ match = { tag = "proscenio-game" }, workspace = "special:proscenio-games" })
+hl.window_rule({ match = { tag = "proscenio-game" }, content = "game", immediate = true })
+hl.workspace_rule({ workspace = "special:proscenio-games", monitor = "DP-2" })
+```
+
+The first line is always present. One line per class treated as a game follows it, then one
+per class that is not, then the lines of the rows that are on: the workspace, with
+`special:proscenio-games silent` when it opens in the background; the content and tearing rule; and
+the workspace rule that binds the workspace to a display. A class is written with regular expression
+characters escaped, like the window rules above. With the main switch off, every line carries
+`enabled = false` as its first key; with nothing set at all, the file has none of these lines.
+
+Hyprland applies tag lines in order, so the lines that add the tag come before those that remove it,
+and those before the lines that match the tag. A `monitor` on a workspace rule applies to a special
+workspace too: when Hyprland creates `special:proscenio-games` it uses the rule's display if that
+display is connected, and the display of the window that triggered it otherwise. Lines of any other
+shape in the file are left alone.
 
 ### Devices, gestures, shortcuts and environment
 

@@ -17,7 +17,7 @@ fn strip_word<'a>(text: &'a str, expected: &str) -> Option<&'a str> {
 
 const REGEX_SPECIAL: &str = "\\.+*?()|[]{}^$";
 
-fn escape_regex(text: &str) -> String {
+pub(super) fn escape_regex(text: &str) -> String {
     let mut pattern = String::new();
     for character in text.chars() {
         if REGEX_SPECIAL.contains(character) {
@@ -28,7 +28,7 @@ fn escape_regex(text: &str) -> String {
     pattern
 }
 
-fn unescape_regex(pattern: &str) -> String {
+pub(super) fn unescape_regex(pattern: &str) -> String {
     let mut text = String::new();
     let mut characters = pattern.chars().peekable();
     while let Some(character) = characters.next() {

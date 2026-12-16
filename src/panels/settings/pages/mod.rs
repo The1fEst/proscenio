@@ -325,7 +325,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 48] = [
+pub const SUBPAGES: [Subpage; 49] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -344,6 +344,11 @@ pub const SUBPAGES: [Subpage; 48] = [
     Subpage {
         id: "windowrules",
         title: "Window rules",
+        parent: "apps",
+    },
+    Subpage {
+        id: "games",
+        title: "Games",
         parent: "apps",
     },
     Subpage {
@@ -666,6 +671,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "autostart" => administration::system::autostart::build(context),
         "filetypes" => software::apps::filetypes::build(context),
         "windowrules" => software::apps::windowrules::build(context),
+        "games" => software::apps::games::build(context),
         "shortcuts" => input::keyboard::shortcuts::build(context),
         "updates" => administration::system::updates::build(context),
         "features" => administration::system::features::build(context),

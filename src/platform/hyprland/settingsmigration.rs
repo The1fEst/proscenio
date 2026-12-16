@@ -40,7 +40,7 @@ const REMOVED_BAR_OPTIONS: [&str; 6] = [
     "inactive_button_color",
 ];
 
-const AREAS: [Area; 10] = [
+const AREAS: [Area; 11] = [
     Area::Appearance,
     Area::Displays,
     Area::Multitasking,
@@ -49,6 +49,7 @@ const AREAS: [Area; 10] = [
     Area::Mouse,
     Area::Devices,
     Area::Apps,
+    Area::Games,
     Area::Binds,
     Area::Other,
 ];
@@ -286,6 +287,7 @@ pub fn move_misplaced(option_area: impl Fn(&str) -> Option<Area>) -> std::io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::hyprland::gamerules::{Settings, with_settings};
     use crate::platform::hyprland::hyprconfig::TITLE_BARS_OFF;
 
     #[test]
@@ -414,6 +416,20 @@ mod tests {
             move_lines(unchanged_files.clone(), &option_area),
             unchanged_files
         );
+    }
+
+    #[test]
+    fn the_games_rules_stay_in_their_file() {
+        let settings = Settings {
+            is_enabled: true,
+            has_own_workspace: true,
+            monitor: "DP-2".to_owned(),
+            is_game_content: true,
+            ..Settings::default()
+        };
+        let files = vec![(Area::Games, with_settings("", &settings))];
+        assert_eq!(files[0].1.lines().count(), 4);
+        assert_eq!(move_lines(files.clone(), &|_| Some(Area::Apps)), files);
     }
 
     #[test]

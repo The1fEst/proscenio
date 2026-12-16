@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Risultati dei calcoli nel launcher",
   "Flatpak apps in the updates": "App Flatpak negli aggiornamenti",
   "Could not check the packages": "Impossibile controllare i pacchetti",
-  "The system may be out of date. Update it first, then install again.": "Il sistema potrebbe non essere aggiornato. Aggiornalo prima, poi installa di nuovo."
+  "The system may be out of date. Update it first, then install again.": "Il sistema potrebbe non essere aggiornato. Aggiornalo prima, poi installa di nuovo.",
+  "Games": "Giochi",
+  "Recognize games": "Riconosci i giochi",
+  "Send games to their own workspace": "Invia i giochi al loro spazio di lavoro",
+  "Open in the background": "Apri in secondo piano",
+  "Game content and tearing": "Contenuto di gioco e tearing",
+  "Treat as a game": "Tratta come gioco",
+  "Do not treat as a game": "Non trattare come gioco",
+  "%1 (not connected)": "%1 (non connesso)"
 }

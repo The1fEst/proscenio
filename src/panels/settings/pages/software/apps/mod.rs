@@ -1,4 +1,5 @@
 pub mod filetypes;
+pub mod games;
 pub mod windowrules;
 
 use gtk4::gio;
@@ -393,6 +394,14 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("Every window rule"),
         &tr("What each application's windows do"),
         context.subpage_opener("windowrules"),
+    );
+    let games_section = page.section("sports_esports", &tr("Games"));
+    page.link_row(
+        &games_section,
+        "",
+        &tr("Recognize games"),
+        &tr("Send games to their own workspace"),
+        context.subpage_opener("games"),
     );
     page
 }

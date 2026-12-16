@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use crate::core::i18n::tr;
-use crate::panels::settings::content::{Context, Page, Style};
+use crate::panels::settings::content::{Context, Page, Parent, Style};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::windowrules::{self, Rule};
 use crate::ui::theme::pixel_size;
@@ -80,105 +80,51 @@ fn running_classes() -> Vec<String> {
     classes
 }
 
-struct Rules {
-    page: Weak<Page>,
-    list: gtk4::Box,
-    empty_box: Centered,
-    remove_tips: RefCell<Vec<Box<dyn Any>>>,
-}
-
-impl Rules {
-    fn reload(self: &Rc<Self>) {
-        let Some(page) = self.page.upgrade() else {
-            return;
-        };
-        let rules = windowrules::read();
-        self.empty_box.set_visible(rules.is_empty());
-        let mut child = self.empty_box.next_sibling();
-        while let Some(widget) = child {
-            child = widget.next_sibling();
-            self.list.remove(&widget);
-        }
-        let mut remove_tips: Vec<Box<dyn Any>> = Vec::new();
-        for rule in rules {
-            let card = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-            card.add_css_class("settings-row-card");
-            card.set_size_request(-1, RULE_HEIGHT);
-            let content = Row::new(RULE_SPACING);
-            content.set_margin_start(RULE_START);
-            content.set_margin_end(RULE_END);
-            content.set_hexpand(true);
-            let class_label = text::styled(&rule.class);
-            text::set_color(&class_label, "colOnLayer2");
-            class_label.set_xalign(0.0);
-            class_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-            let class_box = Centered::filling_width(&class_label);
-            class_box.set_hexpand(true);
-            content.append(&class_box);
-            let summary_label = text::styled_sized(&summary(&rule), pixel_size::SMALLER);
-            text::set_color(&summary_label, "colSubtext");
-            content.append(&Centered::new(&summary_label));
-            let remove_button = RippleButton::new(&page.theme);
-            remove_button.set_radius(REMOVE_SIZE as f64 / 2.0);
-            remove_button.set_size_request(REMOVE_SIZE, REMOVE_SIZE);
-            remove_button.set_valign(gtk4::Align::Center);
-            let symbol = text::symbol("remove", REMOVE_ICON);
-            text::set_color(&symbol, "colOnLayer2");
-            remove_button.set_content(&Centered::integral(&symbol), 0, 0);
-            remove_button.connect_clicked({
-                let rules = Rc::downgrade(self);
-                let (class, rule_name) = (rule.class.clone(), rule.rule.clone());
-                move |_| {
-                    let _ = windowrules::remove(&class, &rule_name);
-                    hypr::request("reload");
-                    if let Some(rules) = rules.upgrade() {
-                        rules.reload();
-                    }
-                }
-            });
-            content.append(&remove_button);
-            remove_tips.push(Box::new(page.unkept_tip(&remove_button, &tr("Remove"))));
-            card.append(&content);
-            self.list.append(&card);
-        }
-        self.remove_tips.replace(remove_tips);
+pub fn build_class_card(
+    page: &Page,
+    class: &str,
+    detail: Option<&str>,
+    on_remove: impl Fn() + 'static,
+) -> (gtk4::Box, Box<dyn Any>) {
+    let card = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    card.add_css_class("settings-row-card");
+    card.set_size_request(-1, RULE_HEIGHT);
+    let content = Row::new(RULE_SPACING);
+    content.set_margin_start(RULE_START);
+    content.set_margin_end(RULE_END);
+    content.set_hexpand(true);
+    let class_label = text::styled(class);
+    text::set_color(&class_label, "colOnLayer2");
+    class_label.set_xalign(0.0);
+    class_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    let class_box = Centered::filling_width(&class_label);
+    class_box.set_hexpand(true);
+    content.append(&class_box);
+    if let Some(detail) = detail {
+        let detail_label = text::styled_sized(detail, pixel_size::SMALLER);
+        text::set_color(&detail_label, "colSubtext");
+        content.append(&Centered::new(&detail_label));
     }
+    let remove_button = RippleButton::new(&page.theme);
+    remove_button.set_radius(REMOVE_SIZE as f64 / 2.0);
+    remove_button.set_size_request(REMOVE_SIZE, REMOVE_SIZE);
+    remove_button.set_valign(gtk4::Align::Center);
+    let symbol = text::symbol("remove", REMOVE_ICON);
+    text::set_color(&symbol, "colOnLayer2");
+    remove_button.set_content(&Centered::integral(&symbol), 0, 0);
+    remove_button.connect_clicked(move |_| on_remove());
+    content.append(&remove_button);
+    let tip = page.unkept_tip(&remove_button, &tr("Remove"));
+    card.append(&content);
+    (card, Box::new(tip))
 }
 
-pub fn build(context: &Context) -> Rc<Page> {
-    let page = Page::new(&context.theme, true);
-    let windows_section = page.section("", "");
-    let rules_section = page.subsection(
-        &windows_section,
-        &tr("What each application's windows do"),
-        "",
-    );
-    let empty_label = text::styled(&tr("No rules yet"));
-    text::set_color(&empty_label, "colSubtext");
-    let empty_box = Centered::new(&empty_label);
-    empty_box.set_halign(gtk4::Align::Start);
-    empty_box.set_margin_start(EMPTY_START);
-    rules_section.append(&empty_box);
-    let rules = Rc::new(Rules {
-        page: Rc::downgrade(&page),
-        list: rules_section,
-        empty_box,
-        remove_tips: RefCell::new(Vec::new()),
-    });
-    rules.reload();
-
-    let add_section = page.subsection(
-        &windows_section,
-        &tr("Add a rule"),
-        &tr(
-            "The application is matched by its window class, which is what hyprctl clients calls class",
-        ),
-    );
+pub fn build_class_field(page: &Page, context: &Context, parent: &impl Parent) -> Rc<TextField> {
     let class_field = TextField::new(&page.theme, Style::Outlined, &tr("Window class"));
     class_field.root.set_hexpand(true);
-    add_section.append(&class_field.root);
+    parent.add(&class_field.root);
     let classes = Rc::new(RefCell::new(Vec::new()));
-    let running_combo = page.combo(&add_section, "window");
+    let running_combo = page.combo(parent, "window");
     let fill = Rc::new({
         let running_combo = Rc::downgrade(&running_combo);
         let classes = classes.clone();
@@ -216,6 +162,113 @@ pub fn build(context: &Context) -> Rc<Page> {
             }
         }
     });
+    page.keep(class_field.clone());
+    class_field
+}
+
+pub fn build_class_add_button(
+    page: &Page,
+    parent: &impl Parent,
+    class_field: &Rc<TextField>,
+    label: &str,
+    on_add: impl Fn(&str) + 'static,
+) {
+    let (add_button, _) = page.icon_button("add", true, label, {
+        let class_field = Rc::downgrade(class_field);
+        move || {
+            let Some(class_field) = class_field.upgrade() else {
+                return;
+            };
+            let class = class_field.text();
+            if class.is_empty() {
+                return;
+            }
+            on_add(&class);
+            class_field.set_text("");
+        }
+    });
+    parent.add(&add_button);
+    add_button.set_sensitive(false);
+    class_field.connect_changed({
+        let class_field = Rc::downgrade(class_field);
+        let add_button = add_button.clone();
+        move || {
+            if let Some(class_field) = class_field.upgrade() {
+                add_button.set_sensitive(!class_field.text().is_empty());
+            }
+        }
+    });
+}
+
+struct Rules {
+    page: Weak<Page>,
+    list: gtk4::Box,
+    empty_box: Centered,
+    remove_tips: RefCell<Vec<Box<dyn Any>>>,
+}
+
+impl Rules {
+    fn reload(self: &Rc<Self>) {
+        let Some(page) = self.page.upgrade() else {
+            return;
+        };
+        let rules = windowrules::read();
+        self.empty_box.set_visible(rules.is_empty());
+        let mut child = self.empty_box.next_sibling();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            self.list.remove(&widget);
+        }
+        let mut remove_tips: Vec<Box<dyn Any>> = Vec::new();
+        for rule in rules {
+            let (card, remove_tip) = build_class_card(&page, &rule.class, Some(&summary(&rule)), {
+                let rules = Rc::downgrade(self);
+                let (class, rule_name) = (rule.class.clone(), rule.rule.clone());
+                move || {
+                    let _ = windowrules::remove(&class, &rule_name);
+                    hypr::request("reload");
+                    if let Some(rules) = rules.upgrade() {
+                        rules.reload();
+                    }
+                }
+            });
+            remove_tips.push(remove_tip);
+            self.list.append(&card);
+        }
+        self.remove_tips.replace(remove_tips);
+    }
+}
+
+pub fn build(context: &Context) -> Rc<Page> {
+    let page = Page::new(&context.theme, true);
+    let windows_section = page.section("", "");
+    let rules_section = page.subsection(
+        &windows_section,
+        &tr("What each application's windows do"),
+        "",
+    );
+    let empty_label = text::styled(&tr("No rules yet"));
+    text::set_color(&empty_label, "colSubtext");
+    let empty_box = Centered::new(&empty_label);
+    empty_box.set_halign(gtk4::Align::Start);
+    empty_box.set_margin_start(EMPTY_START);
+    rules_section.append(&empty_box);
+    let rules = Rc::new(Rules {
+        page: Rc::downgrade(&page),
+        list: rules_section,
+        empty_box,
+        remove_tips: RefCell::new(Vec::new()),
+    });
+    rules.reload();
+
+    let add_section = page.subsection(
+        &windows_section,
+        &tr("Add a rule"),
+        &tr(
+            "The application is matched by its window class, which is what hyprctl clients calls class",
+        ),
+    );
+    let class_field = build_class_field(&page, context, &add_section);
     let kind_index = Rc::new(Cell::new(0usize));
     let kind_combo = page.combo(&add_section, "rule");
     let names: Vec<String> = RULE_KINDS.iter().map(|(name, _, _)| tr(name)).collect();
@@ -254,17 +307,13 @@ pub fn build(context: &Context) -> Rc<Page> {
             show_kind();
         }
     });
-    let (add_button, _) = page.icon_button("add", true, &tr("Add rule"), {
-        let class_field = Rc::downgrade(&class_field);
+    build_class_add_button(&page, &add_section, &class_field, &tr("Add rule"), {
         let value_field = Rc::downgrade(&value_field);
         let rules = Rc::downgrade(&rules);
-        move || {
-            let (Some(class_field), Some(value_field)) =
-                (class_field.upgrade(), value_field.upgrade())
-            else {
+        move |class| {
+            let Some(value_field) = value_field.upgrade() else {
                 return;
             };
-            let class = class_field.text();
             let (_, rule, kind) = RULE_KINDS[kind_index.get()];
             let value = match kind {
                 Kind::Fixed(value) => value.to_owned(),
@@ -281,30 +330,14 @@ pub fn build(context: &Context) -> Rc<Page> {
                 }
                 Kind::Text => value_field.text(),
             };
-            if class.is_empty() {
-                return;
-            }
-            let _ = windowrules::add(&class, rule, &value);
+            let _ = windowrules::add(class, rule, &value);
             hypr::request("reload");
-            class_field.set_text("");
             value_field.set_text("");
             if let Some(rules) = rules.upgrade() {
                 rules.reload();
             }
         }
     });
-    add_section.append(&add_button);
-    add_button.set_sensitive(false);
-    class_field.connect_changed({
-        let class_field = Rc::downgrade(&class_field);
-        let add_button = add_button.clone();
-        move || {
-            if let Some(class_field) = class_field.upgrade() {
-                add_button.set_sensitive(!class_field.text().is_empty());
-            }
-        }
-    });
-    page.keep(class_field);
     page.keep(value_field);
     page.keep(rules);
     page

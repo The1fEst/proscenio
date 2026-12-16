@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Math results in the launcher",
   "Flatpak apps in the updates": "Flatpak apps in the updates",
   "Could not check the packages": "Could not check the packages",
-  "The system may be out of date. Update it first, then install again.": "The system may be out of date. Update it first, then install again."
+  "The system may be out of date. Update it first, then install again.": "The system may be out of date. Update it first, then install again.",
+  "Games": "Games",
+  "Recognize games": "Recognize games",
+  "Send games to their own workspace": "Send games to their own workspace",
+  "Open in the background": "Open in the background",
+  "Game content and tearing": "Game content and tearing",
+  "Treat as a game": "Treat as a game",
+  "Do not treat as a game": "Do not treat as a game",
+  "%1 (not connected)": "%1 (not connected)"
 }

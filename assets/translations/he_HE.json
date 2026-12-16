@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "תוצאות חישוב במשגר",
   "Flatpak apps in the updates": "אפליקציות Flatpak בעדכונים",
   "Could not check the packages": "לא ניתן לבדוק את החבילות",
-  "The system may be out of date. Update it first, then install again.": "ייתכן שהמערכת אינה מעודכנת. עדכנו אותה קודם ואז התקינו שוב."
+  "The system may be out of date. Update it first, then install again.": "ייתכן שהמערכת אינה מעודכנת. עדכנו אותה קודם ואז התקינו שוב.",
+  "Games": "משחקים",
+  "Recognize games": "זיהוי משחקים",
+  "Send games to their own workspace": "שליחת משחקים לסביבת עבודה משלהם",
+  "Open in the background": "פתיחה ברקע",
+  "Game content and tearing": "תוכן משחק ו-tearing",
+  "Treat as a game": "להתייחס כאל משחק",
+  "Do not treat as a game": "לא להתייחס כאל משחק",
+  "%1 (not connected)": "%1 (לא מחובר)"
 }

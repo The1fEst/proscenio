@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Başlatıcıda hesap sonuçları",
   "Flatpak apps in the updates": "Güncellemelerde Flatpak uygulamaları",
   "Could not check the packages": "Paketler denetlenemedi",
-  "The system may be out of date. Update it first, then install again.": "Sistem güncel olmayabilir. Önce güncelleyin, sonra yeniden kurun."
+  "The system may be out of date. Update it first, then install again.": "Sistem güncel olmayabilir. Önce güncelleyin, sonra yeniden kurun.",
+  "Games": "Oyunlar",
+  "Recognize games": "Oyunları tanı",
+  "Send games to their own workspace": "Oyunları kendi çalışma alanına gönder",
+  "Open in the background": "Arka planda aç",
+  "Game content and tearing": "Oyun içeriği ve tearing",
+  "Treat as a game": "Oyun olarak değerlendir",
+  "Do not treat as a game": "Oyun olarak değerlendirme",
+  "%1 (not connected)": "%1 (bağlı değil)"
 }

@@ -168,7 +168,7 @@ These open a page inside one of them, with the way back to it:
 | `sound` | `volumelevels`, `soundcards` |
 | `multitasking` | `overview`, `swiping` |
 | `appearance` | `background`, `colors`, `fonts`, `windows`, `bar` (and inside it `utilitybuttons`, `barworkspaces`), `panels` (and inside it `dock`, `sidebars`, `cheatsheet`) |
-| `apps` | `filetypes`, `windowrules` |
+| `apps` | `filetypes`, `windowrules`, `games` |
 | `mouse` | `mousedevice`, `touchpad` |
 | `keyboard` | `shortcuts`, `keyoptions` |
 | `privacy` | `lock`, `capture` |

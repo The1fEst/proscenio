@@ -1,14 +1,14 @@
 ---
 title: Apps settings
 sidebar_label: Apps
-description: The Apps page and its File types and Window rules subpages, covering default applications, which app opens each file type, per-application Hyprland window rules, the terminal emulator and the login shell.
+description: The Apps page and its File types, Window rules and Games subpages, covering default applications, which app opens each file type, per-application Hyprland window rules, game windows, the terminal emulator and the login shell.
 ---
 
 # Apps settings
 
 The **Apps** page chooses the application for each kind of file and link, the terminal emulator and
-the login shell, and gives single applications their own window behavior. Two subpages hang off it:
-**File types**, for every file type one at a time, and **Window rules**.
+the login shell, and gives single applications their own window behavior. Three subpages hang off it:
+**File types**, for every file type one at a time, **Window rules** and **Games**.
 
 ## Default Apps
 
@@ -155,3 +155,33 @@ same rule, so **Takes focus when it asks** and **Never takes focus when it asks*
 other. Adding or removing a rule reloads Hyprland. The two focus rules make an exception for one
 application to the **Let apps take focus when they ask for it** switch on
 [Multitasking settings](settings-multitasking.md).
+
+## Games
+
+Under **Games**, the **Recognize games** link row opens the subpage. It writes ordinary Hyprland
+window rules to `~/.config/hypr/settings/games.lua`, so they apply without the shell running. A
+window is a game when its class is `steam_app_` followed by anything, or `gamescope`, or one of the
+classes in **Treat as a game**, and is not one of the classes in **Do not treat as a game**. A game
+window carries the Hyprland tag `proscenio-game`; `hyprctl clients` shows it as `proscenio-game*`.
+Everything starts off.
+
+| Row | Effect |
+|---|---|
+| Recognize games | Writes the rules that tag game windows. Every other row, and both lists, are usable only while it is on. |
+| Send games to their own workspace | Opens game windows on the special workspace `special:proscenio-games`. |
+| Open in the background | Opens the games workspace without showing it; usable while games have their own workspace. |
+| Display | **Automatic**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
+| Game content and tearing | Marks game windows as game content (`content = "game"`) and lets them draw without waiting for the screen (`immediate = true`). |
+
+**Display** binds the workspace to that display, as long as the workspace is created while the
+display is connected. A display that is stored but not connected is listed as its name followed by
+"(not connected)"; while it is missing, Hyprland creates the workspace on the display the game opens
+on. A games workspace that already exists stays on its display until it is created again.
+
+**Treat as a game** and **Do not treat as a game** each list window classes with a remove button
+("None" stands in while a list is empty), and take a class the way **Add a rule** on the Window rules
+subpage does: a field with a box under it that lists the classes of the windows open now, and **Add**.
+A class matches only itself, and a class in both lists is not treated as a game. Switching
+**Recognize games** off keeps both lists and every other row's setting; the file keeps all its
+lines, each with `enabled = false`, and switching it on again restores them. Every change reloads
+Hyprland.

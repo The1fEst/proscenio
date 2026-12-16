@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Hasil hitungan di peluncur",
   "Flatpak apps in the updates": "Aplikasi Flatpak dalam pembaruan",
   "Could not check the packages": "Tidak dapat memeriksa paket",
-  "The system may be out of date. Update it first, then install again.": "Sistem mungkin sudah usang. Perbarui dulu, lalu pasang lagi."
+  "The system may be out of date. Update it first, then install again.": "Sistem mungkin sudah usang. Perbarui dulu, lalu pasang lagi.",
+  "Games": "Game",
+  "Recognize games": "Kenali game",
+  "Send games to their own workspace": "Kirim game ke ruang kerjanya sendiri",
+  "Open in the background": "Buka di latar belakang",
+  "Game content and tearing": "Konten game dan tearing",
+  "Treat as a game": "Perlakukan sebagai game",
+  "Do not treat as a game": "Jangan perlakukan sebagai game",
+  "%1 (not connected)": "%1 (tidak tersambung)"
 }

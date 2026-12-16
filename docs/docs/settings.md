@@ -105,7 +105,7 @@ back.
 | [Power](settings-power.md) | `power` | — |
 | [Multitasking](settings-multitasking.md) | `multitasking` | Overview (`overview`), Swiping between workspaces (`swiping`) |
 | [Appearance](settings-appearance.md) | `appearance` | Background (`background`), Colors (`colors`), Fonts (`fonts`), Windows (`windows`), Bar (`bar`) with Utility buttons (`utilitybuttons`) and Workspaces (`barworkspaces`), Panels (`panels`) with Dock (`dock`), Sidebars (`sidebars`) and Cheat sheet (`cheatsheet`) |
-| [Apps](settings-apps.md) | `apps` | File types (`filetypes`), Window rules (`windowrules`) |
+| [Apps](settings-apps.md) | `apps` | File types (`filetypes`), Window rules (`windowrules`), Games (`games`) |
 | [Notifications](settings-system.md) | `notifications` | — |
 | Search | `search` | — |
 | [Mouse & Touchpad](settings-input.md) | `mouse` | This mouse only (`mousedevice`), Touchpad (`touchpad`) |
@@ -154,7 +154,7 @@ of the file, comments included, and the file is replaced in one step, never left
 
 **Hyprland's files.** There is one file per area: `appearance.lua`, `displays.lua`,
 `multitasking.lua`, `keyboard.lua`, `accessibility.lua`, `mouse.lua`, `devices.lua`, `apps.lua`,
-`binds.lua` and `other.lua`. An option is one line, such as
+`games.lua`, `binds.lua` and `other.lua`. An option is one line, such as
 `hl.config({ general = { allow_tearing = true } })`; a page reads the current value with Hyprland's
 `getoption`. Option changes made within 50 ms of each other are written together, followed by one
 reload. Hyprland applies these files only if its config loads them; [Building and

@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "Kết quả tính toán trong trình khởi chạy",
   "Flatpak apps in the updates": "Ứng dụng Flatpak trong bản cập nhật",
   "Could not check the packages": "Không thể kiểm tra các gói",
-  "The system may be out of date. Update it first, then install again.": "Hệ thống có thể đã cũ. Hãy cập nhật trước, rồi cài đặt lại."
+  "The system may be out of date. Update it first, then install again.": "Hệ thống có thể đã cũ. Hãy cập nhật trước, rồi cài đặt lại.",
+  "Games": "Trò chơi",
+  "Recognize games": "Nhận diện trò chơi",
+  "Send games to their own workspace": "Chuyển trò chơi sang vùng làm việc riêng",
+  "Open in the background": "Mở ở nền",
+  "Game content and tearing": "Nội dung trò chơi và tearing",
+  "Treat as a game": "Coi là trò chơi",
+  "Do not treat as a game": "Không coi là trò chơi",
+  "%1 (not connected)": "%1 (chưa kết nối)"
 }

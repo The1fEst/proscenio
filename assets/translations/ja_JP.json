@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "ランチャーの計算結果",
   "Flatpak apps in the updates": "アップデートに含まれる Flatpak アプリ",
   "Could not check the packages": "パッケージを確認できませんでした",
-  "The system may be out of date. Update it first, then install again.": "システムが最新でない可能性があります。先に更新してから、もう一度インストールしてください。"
+  "The system may be out of date. Update it first, then install again.": "システムが最新でない可能性があります。先に更新してから、もう一度インストールしてください。",
+  "Games": "ゲーム",
+  "Recognize games": "ゲームを認識する",
+  "Send games to their own workspace": "ゲームを専用のワークスペースに送る",
+  "Open in the background": "バックグラウンドで開く",
+  "Game content and tearing": "ゲームコンテンツとティアリング",
+  "Treat as a game": "ゲームとして扱う",
+  "Do not treat as a game": "ゲームとして扱わない",
+  "%1 (not connected)": "%1(未接続)"
 }

@@ -1773,5 +1773,13 @@
   "Math results in the launcher": "启动器中的计算结果",
   "Flatpak apps in the updates": "更新中的 Flatpak 应用",
   "Could not check the packages": "无法检查软件包",
-  "The system may be out of date. Update it first, then install again.": "系统可能已过时。请先更新系统，然后重新安装。"
+  "The system may be out of date. Update it first, then install again.": "系统可能已过时。请先更新系统，然后重新安装。",
+  "Games": "游戏",
+  "Recognize games": "识别游戏",
+  "Send games to their own workspace": "将游戏发送到专用工作区",
+  "Open in the background": "在后台打开",
+  "Game content and tearing": "游戏内容和画面撕裂",
+  "Treat as a game": "视为游戏",
+  "Do not treat as a game": "不视为游戏",
+  "%1 (not connected)": "%1(未连接)"
 }

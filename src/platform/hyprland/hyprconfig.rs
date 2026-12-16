@@ -18,6 +18,7 @@ pub enum Area {
     Mouse,
     Devices,
     Apps,
+    Games,
     Binds,
     Other,
 }
@@ -33,6 +34,7 @@ impl Area {
             Area::Mouse => "mouse",
             Area::Devices => "devices",
             Area::Apps => "apps",
+            Area::Games => "games",
             Area::Binds => "binds",
             Area::Other => "other",
         }
