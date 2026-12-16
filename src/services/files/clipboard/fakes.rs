@@ -47,6 +47,10 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new(source: FakeKeySource) -> Self {
+        Self::new_undecided(source).with_recording()
+    }
+
+    pub fn new_undecided(source: FakeKeySource) -> Self {
         let compositor = FakeCompositor::new();
         Self::build(
             ScratchFolder::new("history"),
@@ -103,12 +107,27 @@ impl Fixture {
         }
     }
 
+    fn with_recording(self) -> Self {
+        self.set_recording(true);
+        self
+    }
+
+    pub fn set_recording(&self, should_record: bool) {
+        self.context
+            .with_thread_default(|| self.history.set_recording(should_record))
+            .unwrap();
+    }
+
     pub fn restart(self, session: &str) -> Self {
-        self.rebuild(session, ROOMY_LIMITS)
+        self.rebuild(session, ROOMY_LIMITS).with_recording()
+    }
+
+    pub fn restart_undecided(self) -> Self {
+        self.rebuild(SESSION, ROOMY_LIMITS)
     }
 
     pub fn restart_with_limits(self, limits: Limits) -> Self {
-        self.rebuild(SESSION, limits)
+        self.rebuild(SESSION, limits).with_recording()
     }
 
     fn rebuild(self, session: &str, limits: Limits) -> Self {

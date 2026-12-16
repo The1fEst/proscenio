@@ -179,6 +179,7 @@ pub struct Config {
     pub search_shell: String,
     pub search_default_actions: bool,
     pub search_non_app_delay: u64,
+    pub should_record_clipboard: bool,
     pub clipboard_entry_limit: usize,
     pub clipboard_size_limit_megabytes: u64,
     pub safety_clipboard: bool,

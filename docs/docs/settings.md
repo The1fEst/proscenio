@@ -244,8 +244,18 @@ Under **Clipboard history**:
 
 | Control | Does | Key, default |
 |---|---|---|
-| Entries to keep | how many copies the [clipboard history](overview.md#clipboard) holds; 50 to 5000 in steps of 50 | `search.clipboardHistory.entryLimit`, 750 |
+| Remember what you copy | records copies in the [clipboard history](overview.md#clipboard) | `search.clipboardHistory.enable`, on |
+| Delete stored history, the button beside the switch | deletes the whole history after a confirmation, like the `/wipeclipboard` action | |
+| Entries to keep | how many copies the history holds; 50 to 5000 in steps of 50 | `search.clipboardHistory.entryLimit`, 750 |
 | Size limit (MB) | how many MiB their contents may take together; 16 to 4096 in steps of 16 | `search.clipboardHistory.sizeLimitMegabytes`, 256 |
+
+With the switch off, the shell neither reads nor stores what is copied and does not offer a copy again
+once the program it came from exits. Turning it off discards a copy that is being read at that
+moment; a copy the shell itself offers stays on the clipboard until something replaces it. The stored
+entries stay in the launcher and can still be copied, pasted and deleted, and both limits still apply.
+Turning the switch on takes effect after one second and records the next copy, not the one already on
+the clipboard. When the shell starts, it reads no copy until it has read the config, and if the config
+cannot be parsed, not until it can.
 
 Lowering a limit deletes the oldest entries that no longer fit, one second after the change. The
 newest entry always stays. One copy may take up to 64 MiB, or up to the size limit when that is lower.

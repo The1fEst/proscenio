@@ -1805,5 +1805,10 @@
   "Clipboard history": "Історія буфера обміну",
   "Entries to keep": "Скільки записів зберігати",
   "Size limit (MB)": "Обмеження розміру (МБ)",
-  "Lowering it deletes the oldest entries that no longer fit": "Зменшення видаляє найстаріші записи, які більше не вміщуються"
+  "Lowering it deletes the oldest entries that no longer fit": "Зменшення видаляє найстаріші записи, які більше не вміщуються",
+  "Remember what you copy": "Запам'ятовувати скопійоване",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Якщо вимкнено, скопійоване не читається і не зберігається.\nЗбережені записи лишаються в запуску застосунків, їх і далі можна копіювати, вставляти та видаляти.",
+  "Delete stored history": "Видалити збережену історію",
+  "Delete the clipboard history?": "Видалити історію буфера обміну?",
+  "Every stored copy is removed for good": "Усі збережені копії видаляються назавжди"
 }

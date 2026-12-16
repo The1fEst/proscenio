@@ -93,6 +93,14 @@ impl EntryStorage {
     }
 
     pub fn insert(&self, pending_entry: PendingEntry) -> io::Result<bool> {
+        self.insert_if(pending_entry, || true)
+    }
+
+    pub fn insert_if(
+        &self,
+        pending_entry: PendingEntry,
+        is_permitted: impl FnOnce() -> bool,
+    ) -> io::Result<bool> {
         let PendingEntry {
             file,
             entry,
@@ -100,7 +108,7 @@ impl EntryStorage {
             clear_count,
         } = pending_entry;
         let _guard = lock(&self.index_lock);
-        if clear_count != self.clear_count() {
+        if clear_count != self.clear_count() || !is_permitted() {
             return Ok(false);
         }
         let mut index = self.load_index()?;
@@ -883,6 +891,22 @@ pub mod tests {
         assert!(!storage.insert(pending_entry).unwrap());
         assert!(storage.list().unwrap().is_empty());
         assert_eq!(scratch.list_files(), ["cache/clipboard/index.json.enc"]);
+    }
+
+    #[test]
+    fn the_permission_to_insert_is_asked_for_while_the_index_is_locked() {
+        let scratch = ScratchFolder::new("clipboard-permission");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        for is_permitted in [false, true] {
+            let pending_entry = write_entry(&storage, &[("text/plain", b"one")]).unwrap();
+            let ask_permission = || {
+                assert!(storage.index_lock.try_lock().is_err());
+                is_permitted
+            };
+            let is_stored = storage.insert_if(pending_entry, ask_permission).unwrap();
+            assert_eq!(is_stored, is_permitted);
+            assert_eq!(storage.list().unwrap().len(), usize::from(is_permitted));
+        }
     }
 
     #[test]

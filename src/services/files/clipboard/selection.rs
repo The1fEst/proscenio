@@ -21,7 +21,7 @@ enum State {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OfferKind {
     Own,
-    Secret,
+    Unread,
     Data,
 }
 
@@ -56,7 +56,7 @@ impl SelectionTracker {
                 };
                 None
             }
-            OfferKind::Secret => {
+            OfferKind::Unread => {
                 self.state = State::Foreign { entry: None };
                 None
             }
@@ -171,6 +171,12 @@ impl SelectionTracker {
         }
     }
 
+    pub fn forget_abandoned(&mut self) {
+        if matches!(self.state, State::Abandoned { .. }) {
+            self.state = State::Empty;
+        }
+    }
+
     pub fn forget(&mut self, is_forgotten: impl Fn(&EntryId) -> bool) -> bool {
         if self.restorable_entry().is_some_and(&is_forgotten) {
             self.state = match self.state {
@@ -258,7 +264,7 @@ mod tests {
         let [id] = create_ids();
         let mut tracker = SelectionTracker::new(None);
         follow_capture(&mut tracker, Some(&id));
-        assert_eq!(tracker.apply_offer(OfferKind::Secret), None);
+        assert_eq!(tracker.apply_offer(OfferKind::Unread), None);
         assert_eq!(tracker.apply_empty(), None);
         follow_capture(&mut tracker, Some(&id));
         follow_capture(&mut tracker, None);
@@ -274,7 +280,7 @@ mod tests {
         assert_eq!(tracker.abandoned_entry(), Some(&id));
 
         let mut tracker = SelectionTracker::new(Some(id));
-        tracker.apply_offer(OfferKind::Secret);
+        tracker.apply_offer(OfferKind::Unread);
         assert_eq!(tracker.apply_empty(), None);
     }
 

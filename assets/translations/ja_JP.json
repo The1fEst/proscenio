@@ -1805,5 +1805,10 @@
   "Clipboard history": "クリップボードの履歴",
   "Entries to keep": "保持する項目数",
   "Size limit (MB)": "サイズの上限 (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "下げると、収まらなくなった古い項目から削除されます"
+  "Lowering it deletes the oldest entries that no longer fit": "下げると、収まらなくなった古い項目から削除されます",
+  "Remember what you copy": "コピーした内容を記憶",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "オフにすると、コピーした内容は読み取られず、保存もされません。\n保存済みの項目はランチャーに残り、引き続きコピー、貼り付け、削除ができます。",
+  "Delete stored history": "保存済みの履歴を削除",
+  "Delete the clipboard history?": "クリップボードの履歴を削除しますか？",
+  "Every stored copy is removed for good": "保存されたコピーはすべて完全に削除されます"
 }

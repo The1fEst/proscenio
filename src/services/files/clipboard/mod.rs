@@ -20,6 +20,7 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use wayland_client::Connection;
 
@@ -57,8 +58,9 @@ const TIMEOUTS: Timeouts = Timeouts {
     paste_inactivity: Duration::from_secs(300),
 };
 const RESTORE_DELAY: Duration = Duration::from_millis(100);
-// An editor may empty the config file before it writes it again, and evicted entries do not come back.
-const LIMITS_DELAY: Duration = Duration::from_secs(1);
+// An editor may empty the config file before it writes it again. Applying the defaults it stands for in
+// between would evict entries for good and record copies for someone who turned that off.
+const SETTINGS_DELAY: Duration = Duration::from_secs(1);
 const HELD_FOLDER: &str = "cache/clipboard-held";
 const LAST_ENTRY_FILE_NAME: &str = "clipboard-entry";
 
@@ -87,16 +89,32 @@ pub fn start(store: &Rc<EncryptedStore>) -> Option<Rc<ClipboardHistory>> {
     Some(history)
 }
 
-fn read_limits(config_path: &Path) -> Option<Limits> {
+#[derive(Clone, Copy, PartialEq)]
+struct Settings {
+    limits: Limits,
+    should_record: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum RecordingState {
+    Undecided,
+    On,
+    Off,
+}
+
+fn read_settings(config_path: &Path) -> Option<Settings> {
     let text = match std::fs::read_to_string(config_path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return None,
         text => text.unwrap_or_default(),
     };
     let config = Config::parse(&toml_edit::de::from_str(&text).ok()?);
-    Some(build_limits(
-        config.clipboard_entry_limit,
-        config.clipboard_size_limit_megabytes,
-    ))
+    Some(Settings {
+        limits: build_limits(
+            config.clipboard_entry_limit,
+            config.clipboard_size_limit_megabytes,
+        ),
+        should_record: config.should_record_clipboard,
+    })
 }
 
 fn build_limits(entry_count: usize, total_megabytes: u64) -> Limits {
@@ -114,8 +132,11 @@ pub struct ClipboardHistory {
     held_storage: Arc<EntryStorage>,
     limits: Cell<Limits>,
     held_limits: Limits,
-    limits_change_count: Cell<u64>,
+    settings_change_count: Cell<u64>,
     config_watch: RefCell<Option<Watch>>,
+    recording_state: Cell<RecordingState>,
+    capture_permission: RefCell<Arc<AtomicBool>>,
+    deferred_offer: RefCell<Option<SelectionOffer>>,
     prepared_opening_count: Cell<u64>,
     has_pending_clear: Cell<bool>,
     pending_choice: RefCell<Option<EntryId>>,
@@ -159,8 +180,11 @@ impl ClipboardHistory {
             )),
             limits: Cell::new(limits),
             held_limits,
-            limits_change_count: Cell::new(0),
+            settings_change_count: Cell::new(0),
             config_watch: RefCell::new(None),
+            recording_state: Cell::new(RecordingState::Undecided),
+            capture_permission: RefCell::new(Arc::new(AtomicBool::new(true))),
+            deferred_offer: RefCell::new(None),
             prepared_opening_count: Cell::new(0),
             has_pending_clear: Cell::new(false),
             pending_choice: RefCell::new(None),
@@ -258,6 +282,7 @@ impl ClipboardHistory {
         self.has_pending_clear
             .set(self.main_storage.borrow().is_none());
         self.stop_sender.take();
+        self.deferred_offer.take();
         self.tracker.borrow_mut().forget_capture();
         self.forget_selection(|_| true);
         self.change_storages(EntryStorage::clear).await;
@@ -312,34 +337,76 @@ impl ClipboardHistory {
     }
 
     fn follow_config(self: &Rc<Self>, config_path: PathBuf) {
-        self.schedule_limits(config_path.clone());
+        self.schedule_settings(config_path.clone());
         let history = Rc::downgrade(self);
         self.config_watch
             .replace(Some(watch::config(config::CLIPBOARD_HISTORY, move || {
                 if let Some(history) = history.upgrade() {
-                    history.schedule_limits(config_path.clone());
+                    history.schedule_settings(config_path.clone());
                 }
             })));
     }
 
-    fn schedule_limits(self: &Rc<Self>, config_path: PathBuf) {
-        let change_count = self.limits_change_count.get() + 1;
-        self.limits_change_count.set(change_count);
+    fn schedule_settings(self: &Rc<Self>, config_path: PathBuf) {
+        let change_count = self.settings_change_count.get() + 1;
+        self.settings_change_count.set(change_count);
+        let mut last_settings = self.check_settings(&config_path);
         let history = self.clone();
         glib::spawn_future_local(async move {
             loop {
-                glib::timeout_future(LIMITS_DELAY).await;
-                if history.limits_change_count.get() != change_count {
+                glib::timeout_future(SETTINGS_DELAY).await;
+                if history.settings_change_count.get() != change_count {
                     return;
                 }
-                if let Some(limits) = read_limits(&config_path) {
-                    if limits != history.limits.get() {
-                        history.apply_limits(limits).await;
+                let settings = history.check_settings(&config_path);
+                if let Some(settings) = settings
+                    && last_settings == Some(settings)
+                {
+                    history.set_recording(settings.should_record);
+                    if settings.limits != history.limits.get() {
+                        history.apply_limits(settings.limits).await;
                     }
                     return;
                 }
+                last_settings = settings;
             }
         });
+    }
+
+    fn check_settings(self: &Rc<Self>, config_path: &Path) -> Option<Settings> {
+        let settings = read_settings(config_path)?;
+        if !settings.should_record {
+            self.set_recording(false);
+        }
+        Some(settings)
+    }
+
+    fn set_recording(self: &Rc<Self>, should_record: bool) {
+        let state = if should_record {
+            RecordingState::On
+        } else {
+            RecordingState::Off
+        };
+        if self.recording_state.replace(state) == state {
+            return;
+        }
+        let deferred_offer = self.deferred_offer.take();
+        if should_record {
+            match deferred_offer {
+                Some(offer) => self.handle_event(SelectionEvent::Offered(offer)),
+                None => self.schedule_restore(),
+            }
+            return;
+        }
+        self.capture_permission
+            .replace(Arc::new(AtomicBool::new(true)))
+            .store(false, Ordering::SeqCst);
+        self.stop_sender.take();
+        let mut tracker = self.tracker.borrow_mut();
+        tracker.forget_capture();
+        tracker.forget_abandoned();
+        drop(tracker);
+        self.update_last_entry();
     }
 
     async fn apply_limits(&self, limits: Limits) {
@@ -403,10 +470,14 @@ impl ClipboardHistory {
         match event {
             SelectionEvent::Offered(offer) => {
                 self.stop_sender.take();
+                self.deferred_offer.take();
+                let recording_state = self.recording_state.get();
                 let kind = if mimetypes::is_own(&offer.mime_types) {
                     OfferKind::Own
-                } else if mimetypes::is_secret(&offer.mime_types) {
-                    OfferKind::Secret
+                } else if recording_state != RecordingState::On
+                    || mimetypes::is_secret(&offer.mime_types)
+                {
+                    OfferKind::Unread
                 } else {
                     OfferKind::Data
                 };
@@ -417,10 +488,17 @@ impl ClipboardHistory {
                 self.update_last_entry();
                 if let Some(Action::StartCapture(capture_number)) = action {
                     self.start_capture(capture_number, offer);
+                } else if kind == OfferKind::Unread && recording_state == RecordingState::Undecided
+                {
+                    self.deferred_offer.replace(Some(offer));
                 }
             }
             SelectionEvent::Emptied => {
+                self.deferred_offer.take();
                 let action = self.tracker.borrow_mut().apply_empty();
+                if self.recording_state.get() == RecordingState::Off {
+                    self.tracker.borrow_mut().forget_abandoned();
+                }
                 self.update_last_entry();
                 self.follow_action(action);
             }
@@ -445,6 +523,7 @@ impl ClipboardHistory {
                 eprintln!("clipboard history: the compositor ended the connection");
                 self.device.take();
                 self.stop_sender.take();
+                self.deferred_offer.take();
                 self.offered_readers.take();
                 self.tracker.borrow_mut().forget_capture();
                 self.forget_selection(|_| true);
@@ -487,7 +566,9 @@ impl ClipboardHistory {
     }
 
     fn start_capture(self: &Rc<Self>, capture_number: u64, offer: SelectionOffer) {
-        let Some((stop_sender, stop_receiver)) = report(transfer::create_stop_signal()) else {
+        let permission = self.capture_permission.borrow().clone();
+        let Some((stop_sender, stop_receiver)) = report(transfer::create_stop_signal(permission))
+        else {
             self.tracker
                 .borrow_mut()
                 .apply_capture(capture_number, None);
@@ -550,7 +631,10 @@ impl ClipboardHistory {
     }
 
     async fn restore_entry(&self, id: &EntryId) {
-        let is_abandoned = || self.tracker.borrow().abandoned_entry() == Some(id);
+        let is_abandoned = || {
+            self.recording_state.get() == RecordingState::On
+                && self.tracker.borrow().abandoned_entry() == Some(id)
+        };
         if !is_abandoned() {
             return;
         }
@@ -643,7 +727,7 @@ fn read_last_entry(path: &std::path::Path, session: &str) -> Option<EntryId> {
 #[cfg(test)]
 mod tests {
     use super::fakes::{Fixture, SESSION, TEXT};
-    use super::storage::tests::ROOMY_LIMITS;
+    use super::storage::tests::{ROOMY_LIMITS, lock_index};
     use super::*;
     use crate::platform::wayland::fakes::FakeContent;
     use crate::services::files::encryption::fakes::{FakeKeySource, ScratchFolder};
@@ -995,18 +1079,25 @@ mod tests {
     }
 
     #[test]
-    fn a_config_that_cannot_be_parsed_sets_no_limits() {
+    fn a_config_that_cannot_be_parsed_decides_nothing() {
         let scratch = ScratchFolder::new("clipboard-limits");
         let path = scratch.folders().runtime.join("config.toml");
         let read = || {
-            read_limits(&path)
-                .map(|limits| (limits.entry_count, limits.total_bytes, limits.entry_bytes))
+            read_settings(&path).map(|settings| {
+                let limits = settings.limits;
+                let sizes = (limits.entry_count, limits.total_bytes, limits.entry_bytes);
+                (sizes, settings.should_record)
+            })
         };
-        let default_limits = (750, 256 * MEBIBYTE, ENTRY_BYTES);
-        assert_eq!(read(), Some(default_limits));
+        let default_sizes = (750, 256 * MEBIBYTE, ENTRY_BYTES);
+        assert_eq!(read(), Some((default_sizes, true)));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "[search.clipboardHistory]\nsizeLimitMegabytes = 32").unwrap();
-        assert_eq!(read(), Some((750, 32 * MEBIBYTE, 32 * MEBIBYTE)));
+        std::fs::write(
+            &path,
+            "[search.clipboardHistory]\nsizeLimitMegabytes = 32\nenable = false",
+        )
+        .unwrap();
+        assert_eq!(read(), Some(((750, 32 * MEBIBYTE, 32 * MEBIBYTE), false)));
         std::fs::write(&path, "[search.clipboardHistory").unwrap();
         assert_eq!(read(), None);
     }
@@ -1018,10 +1109,10 @@ mod tests {
         std::fs::write(&path, "[search.clipboardHistory").unwrap();
         fixture
             .context
-            .with_thread_default(|| fixture.history.schedule_limits(path.clone()))
+            .with_thread_default(|| fixture.history.schedule_settings(path.clone()))
             .unwrap();
         let start_time = Instant::now();
-        fixture.run_until(|| start_time.elapsed() > LIMITS_DELAY.mul_f64(1.5));
+        fixture.run_until(|| start_time.elapsed() > SETTINGS_DELAY.mul_f64(1.5));
         assert!(fixture.history.limits.get() == ROOMY_LIMITS);
         std::fs::write(&path, "[search.clipboardHistory]\nentryLimit = 60").unwrap();
         fixture.run_until(|| fixture.history.limits.get().entry_count == 60);
@@ -1072,6 +1163,299 @@ mod tests {
         fixture.copy_text("three");
         fixture.wait_until_idle();
         assert_eq!(fixture.list(), ["three"]);
+    }
+
+    #[test]
+    fn nothing_is_read_stored_or_offered_while_recording_is_off() {
+        for is_locked in [false, true] {
+            let source = if is_locked {
+                FakeKeySource::new_locked()
+            } else {
+                FakeKeySource::new_unlocked()
+            };
+            let fixture = Fixture::new(source);
+            if !is_locked {
+                fixture.wait_until_open();
+            }
+            fixture.copy_text("recorded");
+            fixture.wait_until_idle();
+            let stored_files = fixture.scratch.list_files();
+            fixture.set_recording(false);
+            let request_count = fixture.compositor.requested_mime_types().len();
+            let content = FakeContent::Bytes(b"unrecorded".to_vec());
+            fixture.compositor.copy(&[(TEXT, content)]);
+            fixture.run_until(|| fixture.history.find_selected().is_none());
+            fixture.compositor.clear();
+            fixture.wait_for_empty_selection();
+            fixture.wait_until_idle();
+            assert!(fixture.compositor.is_empty());
+            let requested_mime_types = fixture.compositor.requested_mime_types();
+            assert_eq!(requested_mime_types.len(), request_count);
+            assert_eq!(fixture.list(), ["recorded"]);
+            let current_files: Vec<_> = fixture
+                .scratch
+                .list_files()
+                .into_iter()
+                .filter(|name| !stored_files.contains(name))
+                .collect();
+            assert!(current_files.is_empty(), "{current_files:?}");
+        }
+    }
+
+    #[test]
+    fn a_stored_copy_is_not_offered_back_after_recording_was_turned_off() {
+        for is_source_gone in [false, true] {
+            let fixture = Fixture::new(FakeKeySource::new_unlocked());
+            fixture.wait_until_open();
+            fixture.copy_text("text");
+            let wait_until_abandoned = || {
+                fixture.compositor.clear();
+                fixture.run_until(|| fixture.history.tracker.borrow().abandoned_entry().is_some());
+            };
+            if is_source_gone {
+                wait_until_abandoned();
+            }
+            fixture.set_recording(false);
+            if !is_source_gone {
+                fixture.compositor.clear();
+            }
+            fixture.wait_for_empty_selection();
+            fixture.wait_until_idle();
+            assert!(fixture.compositor.is_empty());
+            assert!(!fixture.history.last_entry_path.exists());
+            fixture.set_recording(true);
+            fixture.wait_until_idle();
+            assert!(fixture.compositor.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_capture_in_progress_is_discarded_when_recording_is_turned_off() {
+        for is_source_gone in [false, true] {
+            let fixture = Fixture::new(FakeKeySource::new_unlocked());
+            fixture.wait_until_open();
+            fixture.wait_until_idle();
+            let stored_files = fixture.scratch.list_files();
+            fixture.compositor.copy(&[
+                (TEXT, FakeContent::Bytes(b"complete".to_vec())),
+                ("text/html", FakeContent::StalledBytes(b"<b>".to_vec())),
+            ]);
+            fixture.run_until(|| fixture.compositor.requested_mime_types().len() == 2);
+            let storage = fixture.history.main_storage.borrow().clone().unwrap();
+            let guard = lock_index(&storage);
+            if is_source_gone {
+                fixture
+                    .context
+                    .with_thread_default(|| fixture.history.handle_event(SelectionEvent::Emptied))
+                    .unwrap();
+            }
+            fixture.set_recording(false);
+            drop(guard);
+            fixture.wait_until_idle();
+            assert!(fixture.list().is_empty());
+            assert_eq!(fixture.scratch.list_files(), stored_files);
+            assert_eq!(fixture.compositor.client_mime_types(), None);
+        }
+    }
+
+    #[test]
+    fn the_shells_own_offer_is_served_until_something_replaces_it() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        fixture.copy_text("text");
+        fixture.compositor.clear();
+        fixture.wait_for_own_offer();
+        fixture.set_recording(false);
+        fixture.wait_until_idle();
+        assert_eq!(fixture.paste(TEXT), b"text");
+        let request_count = fixture.compositor.requested_mime_types().len();
+        let content = FakeContent::Bytes(b"unrecorded".to_vec());
+        fixture.compositor.copy(&[(TEXT, content)]);
+        fixture.run_until(|| fixture.history.offered_readers.borrow().is_empty());
+        fixture.compositor.clear();
+        fixture.wait_for_empty_selection();
+        fixture.wait_until_idle();
+        assert!(fixture.compositor.is_empty());
+        let requested_mime_types = fixture.compositor.requested_mime_types();
+        assert_eq!(requested_mime_types.len(), request_count);
+    }
+
+    #[test]
+    fn stored_entries_can_be_copied_limited_and_deleted_while_recording_is_off() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        for text in ["one", "two", "three"] {
+            fixture.copy_text(text);
+        }
+        fixture.wait_until_idle();
+        fixture.set_recording(false);
+        let [_, two, one] = fixture.run(fixture.history.list()).try_into().unwrap();
+        assert!(fixture.run(fixture.history.copy(&one.id)));
+        fixture.wait_for_own_offer();
+        assert_eq!(fixture.paste(TEXT), b"one");
+        assert_eq!(fixture.history.find_selected(), Some(one.id));
+        assert_eq!(fixture.list(), ["one", "three", "two"]);
+        fixture.run(fixture.history.delete(&two.id));
+        assert_eq!(fixture.list(), ["one", "three"]);
+        fixture.run(fixture.history.apply_limits(Limits {
+            entry_count: 1,
+            ..ROOMY_LIMITS
+        }));
+        assert_eq!(fixture.list(), ["one"]);
+        fixture.run(fixture.history.clear());
+        assert!(fixture.list().is_empty());
+    }
+
+    #[test]
+    fn recording_resumes_with_the_next_copy() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        fixture.copy_text("before");
+        fixture.wait_until_idle();
+        fixture.set_recording(false);
+        let request_count = fixture.compositor.requested_mime_types().len();
+        let content = FakeContent::Bytes(b"unrecorded".to_vec());
+        fixture.compositor.copy(&[(TEXT, content)]);
+        fixture.run_until(|| fixture.history.find_selected().is_none());
+        fixture.set_recording(true);
+        fixture.wait_until_idle();
+        let requested_mime_types = fixture.compositor.requested_mime_types();
+        assert_eq!(requested_mime_types.len(), request_count);
+        fixture.copy_text("after");
+        assert_eq!(fixture.list(), ["after", "before"]);
+    }
+
+    #[test]
+    fn the_first_selection_waits_for_the_decision_to_record() {
+        for should_record in [false, true] {
+            let fixture = Fixture::new_undecided(FakeKeySource::new_unlocked());
+            fixture.wait_until_open();
+            let content = FakeContent::Bytes(b"text".to_vec());
+            fixture.compositor.copy(&[(TEXT, content)]);
+            fixture.run_until(|| fixture.history.deferred_offer.borrow().is_some());
+            fixture.wait_until_idle();
+            assert!(fixture.compositor.requested_mime_types().is_empty());
+            fixture.set_recording(should_record);
+            assert!(fixture.history.deferred_offer.borrow().is_none());
+            if should_record {
+                fixture.wait_for_top("text");
+            } else {
+                fixture.wait_until_idle();
+                assert!(fixture.compositor.requested_mime_types().is_empty());
+                assert!(fixture.list().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn the_last_copy_returns_after_a_restart_only_once_recording_is_known_to_be_on() {
+        for should_record in [false, true] {
+            let fixture = Fixture::new(FakeKeySource::new_unlocked());
+            fixture.wait_until_open();
+            fixture.copy_text("last");
+            fixture.wait_until_idle();
+            let fixture = fixture.restart_undecided();
+            fixture.wait_until_open();
+            fixture.run_until(|| fixture.history.tracker.borrow().abandoned_entry().is_some());
+            fixture.wait_until_idle();
+            assert!(fixture.compositor.is_empty());
+            fixture.set_recording(should_record);
+            if should_record {
+                fixture.wait_for_own_offer();
+                assert_eq!(fixture.paste(TEXT), b"last");
+            } else {
+                fixture.wait_until_idle();
+                assert!(fixture.compositor.is_empty());
+            }
+        }
+    }
+
+    fn write_config(fixture: &Fixture, text: &str) -> PathBuf {
+        let path = fixture.scratch.folders().runtime.join("config.toml");
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    fn schedule_settings(fixture: &Fixture, path: &Path) {
+        fixture
+            .context
+            .with_thread_default(|| fixture.history.schedule_settings(path.to_owned()))
+            .unwrap();
+    }
+
+    const DISABLED_CONFIG: &str = "[search.clipboardHistory]\nenable = false";
+
+    #[test]
+    fn a_config_that_turns_recording_off_applies_at_once() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        let path = write_config(&fixture, DISABLED_CONFIG);
+        schedule_settings(&fixture, &path);
+        assert!(fixture.history.recording_state.get() == RecordingState::Off);
+    }
+
+    #[test]
+    fn a_config_that_is_empty_for_a_moment_does_not_turn_recording_on() {
+        for fixture in [
+            Fixture::new_undecided(FakeKeySource::new_unlocked()),
+            Fixture::new(FakeKeySource::new_unlocked()),
+        ] {
+            let has_decided = fixture.history.recording_state.get() != RecordingState::Undecided;
+            if has_decided {
+                fixture.set_recording(false);
+            }
+            let content = FakeContent::Bytes(b"text".to_vec());
+            fixture.compositor.copy(&[(TEXT, content)]);
+            let path = write_config(&fixture, "");
+            schedule_settings(&fixture, &path);
+            write_config(&fixture, DISABLED_CONFIG);
+            fixture.wait_until_idle();
+            assert!(fixture.history.recording_state.get() == RecordingState::Off);
+            assert!(fixture.compositor.requested_mime_types().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_config_found_empty_once_after_a_delay_does_not_turn_recording_on() {
+        let fixture = Fixture::new_undecided(FakeKeySource::new_unlocked());
+        let path = write_config(&fixture, DISABLED_CONFIG);
+        schedule_settings(&fixture, &path);
+        write_config(&fixture, "");
+        let start_time = Instant::now();
+        fixture.run_until(|| start_time.elapsed() > SETTINGS_DELAY.mul_f64(1.5));
+        assert!(fixture.history.recording_state.get() == RecordingState::Off);
+        write_config(&fixture, DISABLED_CONFIG);
+        fixture.wait_until_idle();
+        assert!(fixture.history.recording_state.get() == RecordingState::Off);
+    }
+
+    #[test]
+    fn clearing_the_history_also_drops_a_selection_that_still_waits() {
+        let fixture = Fixture::new_undecided(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        let content = FakeContent::Bytes(b"text".to_vec());
+        fixture.compositor.copy(&[(TEXT, content)]);
+        fixture.run_until(|| fixture.history.deferred_offer.borrow().is_some());
+        fixture.run(fixture.history.clear());
+        fixture.set_recording(true);
+        fixture.wait_until_idle();
+        assert!(fixture.compositor.requested_mime_types().is_empty());
+        assert!(fixture.list().is_empty());
+    }
+
+    #[test]
+    fn nothing_is_recorded_until_the_config_can_be_parsed() {
+        let fixture = Fixture::new_undecided(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        let content = FakeContent::Bytes(b"text".to_vec());
+        fixture.compositor.copy(&[(TEXT, content)]);
+        let path = write_config(&fixture, "[search.clipboardHistory");
+        schedule_settings(&fixture, &path);
+        let start_time = Instant::now();
+        fixture.run_until(|| start_time.elapsed() > SETTINGS_DELAY.mul_f64(2.5));
+        assert!(fixture.history.recording_state.get() == RecordingState::Undecided);
+        assert!(fixture.compositor.requested_mime_types().is_empty());
+        write_config(&fixture, "[search.clipboardHistory]\nenable = true");
+        fixture.wait_for_top("text");
     }
 
     #[test]

@@ -1805,5 +1805,10 @@
   "Clipboard history": "Pano geçmişi",
   "Entries to keep": "Saklanacak girdi sayısı",
   "Size limit (MB)": "Boyut sınırı (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "Düşürmek, artık sığmayan en eski girdileri siler"
+  "Lowering it deletes the oldest entries that no longer fit": "Düşürmek, artık sığmayan en eski girdileri siler",
+  "Remember what you copy": "Kopyalananları hatırla",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Kapalıyken kopyaladıklarınız ne okunur ne de saklanır.\nSaklanan girdiler başlatıcıda kalır; yine kopyalanabilir, yapıştırılabilir ve silinebilir.",
+  "Delete stored history": "Saklanan geçmişi sil",
+  "Delete the clipboard history?": "Pano geçmişi silinsin mi?",
+  "Every stored copy is removed for good": "Saklanan tüm kopyalar kalıcı olarak kaldırılır"
 }

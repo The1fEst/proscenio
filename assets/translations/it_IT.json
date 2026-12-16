@@ -1805,5 +1805,10 @@
   "Clipboard history": "Cronologia degli appunti",
   "Entries to keep": "Voci da conservare",
   "Size limit (MB)": "Limite di dimensione (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "Riducendolo si eliminano le voci più vecchie che non ci stanno più"
+  "Lowering it deletes the oldest entries that no longer fit": "Riducendolo si eliminano le voci più vecchie che non ci stanno più",
+  "Remember what you copy": "Ricorda ciò che copi",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Se disattivato, ciò che copi non viene né letto né salvato.\nLe voci salvate restano nel launcher e si possono ancora copiare, incollare ed eliminare.",
+  "Delete stored history": "Elimina la cronologia salvata",
+  "Delete the clipboard history?": "Eliminare la cronologia degli appunti?",
+  "Every stored copy is removed for good": "Tutte le copie salvate vengono rimosse definitivamente"
 }

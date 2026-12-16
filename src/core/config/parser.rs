@@ -126,6 +126,7 @@ impl Config {
                 .pointer("/search/nonAppResultDelay")
                 .and_then(Value::as_u64)
                 .unwrap_or(30),
+            should_record_clipboard: flag(&clipboard_history, "enable", true),
             clipboard_entry_limit: integer_within(
                 &clipboard_history,
                 "entryLimit",
@@ -684,6 +685,7 @@ mod tests {
                 config.clipboard_size_limit_megabytes,
             )
         };
+        assert!(Config::parse(&json!({})).should_record_clipboard);
         assert_eq!(parse_limits(Value::Null), (750, 256));
         for (history, limits) in [
             (

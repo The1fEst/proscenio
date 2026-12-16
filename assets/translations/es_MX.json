@@ -1805,5 +1805,10 @@
   "Clipboard history": "Historial del portapapeles",
   "Entries to keep": "Entradas que se conservan",
   "Size limit (MB)": "Límite de tamaño (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "Al bajarlo se eliminan las entradas más antiguas que ya no caben"
+  "Lowering it deletes the oldest entries that no longer fit": "Al bajarlo se eliminan las entradas más antiguas que ya no caben",
+  "Remember what you copy": "Recordar lo que copias",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Si está desactivado, lo que copias no se lee ni se guarda.\nLas entradas guardadas siguen en el lanzador y aún se pueden copiar, pegar y eliminar.",
+  "Delete stored history": "Eliminar el historial guardado",
+  "Delete the clipboard history?": "¿Eliminar el historial del portapapeles?",
+  "Every stored copy is removed for good": "Todas las copias guardadas se eliminan de forma definitiva"
 }

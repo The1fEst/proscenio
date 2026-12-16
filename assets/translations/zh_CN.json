@@ -1805,5 +1805,10 @@
   "Clipboard history": "剪贴板历史",
   "Entries to keep": "保留的条目数",
   "Size limit (MB)": "大小上限 (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "调低后会删除放不下的最旧条目"
+  "Lowering it deletes the oldest entries that no longer fit": "调低后会删除放不下的最旧条目",
+  "Remember what you copy": "记住复制的内容",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "关闭后，复制的内容既不会被读取，也不会被保存。\n已保存的条目仍留在启动器中，仍可复制、粘贴和删除。",
+  "Delete stored history": "删除已保存的历史",
+  "Delete the clipboard history?": "删除剪贴板历史？",
+  "Every stored copy is removed for good": "所有已保存的副本都将被永久删除"
 }

@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter, Read, Write};
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use super::entry::EntryId;
@@ -50,15 +50,20 @@ impl Drop for StopSender {
 pub struct StopReceiver {
     state: Arc<AtomicU8>,
     reader: PipeReader,
+    permission: Arc<AtomicBool>,
 }
 
 impl StopReceiver {
     fn is_replaced(&self) -> bool {
-        self.state.load(Ordering::SeqCst) == REPLACED
+        self.state.load(Ordering::SeqCst) == REPLACED || !self.is_permitted()
+    }
+
+    fn is_permitted(&self) -> bool {
+        self.permission.load(Ordering::SeqCst)
     }
 }
 
-pub fn create_stop_signal() -> io::Result<(StopSender, StopReceiver)> {
+pub fn create_stop_signal(permission: Arc<AtomicBool>) -> io::Result<(StopSender, StopReceiver)> {
     let (reader, writer) = io::pipe()?;
     let state = Arc::new(AtomicU8::new(RUNNING));
     Ok((
@@ -66,7 +71,11 @@ pub fn create_stop_signal() -> io::Result<(StopSender, StopReceiver)> {
             state: state.clone(),
             _writer: writer,
         },
-        StopReceiver { state, reader },
+        StopReceiver {
+            state,
+            reader,
+            permission,
+        },
     ))
 }
 
@@ -96,6 +105,9 @@ pub fn capture(
     let mut writer = storage.create_entry(clear_count)?;
     let mut buffer = vec![0; READ_BYTES];
     for name in mime_types {
+        if stop.is_replaced() {
+            return Ok(None);
+        }
         if Instant::now() >= deadline {
             break;
         }
@@ -123,7 +135,7 @@ pub fn capture(
         return Ok(None);
     };
     let id = pending_entry.entry.id.clone();
-    let is_stored = storage.insert(pending_entry)?;
+    let is_stored = storage.insert_if(pending_entry, || stop.is_permitted())?;
     Ok(is_stored.then_some(id))
 }
 
@@ -219,7 +231,7 @@ mod tests {
     use super::super::storage::tests::{ROOMY_LIMITS, build_storage, lock_index, read};
     use super::*;
     use crate::services::files::encryption::fakes::ScratchFolder;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     const LONG_TIMEOUTS: Timeouts = Timeouts {
         inactivity: Duration::from_secs(60),
@@ -244,7 +256,8 @@ mod tests {
     }
 
     fn capture_bytes(storage: &EntryStorage, name: &str, bytes: Vec<u8>) -> Option<EntryId> {
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let bytes = RefCell::new(Some(bytes));
         let request = |_: &str| send(bytes.take().unwrap());
         capture(
@@ -261,7 +274,8 @@ mod tests {
     fn a_source_that_never_writes_loses_only_that_type() {
         let scratch = ScratchFolder::new("clipboard-stalled");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let (silent_reader, mut silent_writer) = io::pipe().unwrap();
         silent_writer.write_all(b"half").unwrap();
         let silent_reader = RefCell::new(Some(silent_reader));
@@ -292,7 +306,8 @@ mod tests {
     fn a_source_that_never_ends_is_left_at_the_deadline() {
         let scratch = ScratchFolder::new("clipboard-endless");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let id = capture(
             &to_mime_types(&["text/plain", "text/html"]),
             |_| send_endlessly(),
@@ -308,11 +323,44 @@ mod tests {
     }
 
     #[test]
+    fn nothing_more_is_read_or_stored_once_the_permission_is_gone() {
+        let scratch = ScratchFolder::new("clipboard-forbidden");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        for names in [&["text/plain"][..], &["text/plain", "text/html"]] {
+            let permission = Arc::new(AtomicBool::new(true));
+            let (_stop_sender, stop_receiver) = create_stop_signal(permission.clone()).unwrap();
+            let request_count = Cell::new(0);
+            let request = |_: &str| {
+                request_count.set(request_count.get() + 1);
+                let (reader, mut writer) = io::pipe()?;
+                let permission = permission.clone();
+                std::thread::spawn(move || {
+                    if writer.write_all(&vec![b'a'; 1 << 20]).is_ok() {
+                        permission.store(false, Ordering::SeqCst);
+                    }
+                });
+                Ok(reader)
+            };
+            let id = capture(
+                &to_mime_types(names),
+                request,
+                &stop_receiver,
+                &storage,
+                &LONG_TIMEOUTS,
+            );
+            assert_eq!(id.unwrap(), None);
+            assert_eq!(request_count.get(), 1);
+            assert!(scratch.list_files().is_empty());
+        }
+    }
+
+    #[test]
     fn a_replaced_selection_is_dropped_and_a_lost_one_keeps_what_is_complete() {
         for is_lost in [false, true] {
             let scratch = ScratchFolder::new("clipboard-stopped");
             let storage = build_storage(&scratch, ROOMY_LIMITS);
-            let (stop_sender, stop_receiver) = create_stop_signal().unwrap();
+            let (stop_sender, stop_receiver) =
+                create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
             let stop_sender = RefCell::new(Some(stop_sender));
             let (silent_reader, _silent_writer) = io::pipe().unwrap();
             let silent_reader = RefCell::new(Some(silent_reader));
@@ -349,7 +397,8 @@ mod tests {
     fn a_copy_waiting_for_the_storage_while_it_is_cleared_stays_out() {
         let scratch = ScratchFolder::new("clipboard-cleared");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let request = |_: &str| {
             storage.clear().unwrap();
             send(b"text".to_vec())
@@ -370,7 +419,8 @@ mod tests {
     fn a_copy_replaced_before_its_capture_began_is_not_requested() {
         let scratch = ScratchFolder::new("clipboard-outdated");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         drop(stop_sender);
         let request = |_: &str| panic!("an outdated copy is requested");
         let mime_types = to_mime_types(&["text/plain"]);
@@ -388,7 +438,8 @@ mod tests {
     fn the_first_type_is_requested_while_the_storage_is_busy() {
         let scratch = ScratchFolder::new("clipboard-busy");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let (name_sender, name_receiver) = std::sync::mpsc::channel();
         let request = move |name: &str| {
             name_sender.send(name.to_owned()).unwrap();
@@ -418,7 +469,8 @@ mod tests {
     fn an_error_in_one_type_keeps_the_ones_before_it() {
         let scratch = ScratchFolder::new("clipboard-partial");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let request = |name: &str| match name {
             "text/plain" => send(b"complete".to_vec()),
             _ => Err(io::ErrorKind::StorageFull.into()),
@@ -439,7 +491,8 @@ mod tests {
     fn content_that_arrived_before_its_source_was_gone_is_kept() {
         let scratch = ScratchFolder::new("clipboard-drained");
         let storage = build_storage(&scratch, ROOMY_LIMITS);
-        let (stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let stop_sender = RefCell::new(Some(stop_sender));
         let request = |_: &str| {
             let (reader, mut writer) = io::pipe()?;
@@ -469,7 +522,8 @@ mod tests {
             ..ROOMY_LIMITS
         };
         let storage = build_storage(&scratch, limits);
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let request = |name: &str| match name {
             "image/png" => send_endlessly(),
             "image/bmp" => send(vec![2; 30_000]),
@@ -522,7 +576,8 @@ mod tests {
             pasted_bytes
         });
 
-        let (_stop_sender, stop_receiver) = create_stop_signal().unwrap();
+        let (_stop_sender, stop_receiver) =
+            create_stop_signal(Arc::new(AtomicBool::new(true))).unwrap();
         let source_reader = RefCell::new(Some(source_reader));
         let mime_types = to_mime_types(&["application/x-large"]);
         let mut id = None;

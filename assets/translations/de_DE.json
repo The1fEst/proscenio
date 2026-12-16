@@ -1805,5 +1805,10 @@
   "Clipboard history": "Zwischenablageverlauf",
   "Entries to keep": "Zu behaltende Einträge",
   "Size limit (MB)": "Größenlimit (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "Ein niedrigerer Wert löscht die ältesten Einträge, die nicht mehr hineinpassen"
+  "Lowering it deletes the oldest entries that no longer fit": "Ein niedrigerer Wert löscht die ältesten Einträge, die nicht mehr hineinpassen",
+  "Remember what you copy": "Kopiertes merken",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Wenn ausgeschaltet, wird Kopiertes weder gelesen noch gespeichert.\nGespeicherte Einträge bleiben im Launcher und lassen sich weiterhin kopieren, einfügen und löschen.",
+  "Delete stored history": "Gespeicherten Verlauf löschen",
+  "Delete the clipboard history?": "Zwischenablageverlauf löschen?",
+  "Every stored copy is removed for good": "Alle gespeicherten Kopien werden endgültig entfernt"
 }

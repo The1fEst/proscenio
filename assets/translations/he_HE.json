@@ -1805,5 +1805,10 @@
   "Clipboard history": "היסטוריית לוח העריכה",
   "Entries to keep": "רשומות לשמירה",
   "Size limit (MB)": "מגבלת גודל (MB)",
-  "Lowering it deletes the oldest entries that no longer fit": "הקטנת הערך מוחקת את הרשומות הישנות ביותר שאינן נכנסות עוד"
+  "Lowering it deletes the oldest entries that no longer fit": "הקטנת הערך מוחקת את הרשומות הישנות ביותר שאינן נכנסות עוד",
+  "Remember what you copy": "לזכור את מה שמועתק",
+  "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "כשהאפשרות כבויה, מה שמועתק אינו נקרא ואינו נשמר.\nרשומות שמורות נשארות במשגר ועדיין אפשר להעתיק, להדביק ולמחוק אותן.",
+  "Delete stored history": "מחיקת ההיסטוריה השמורה",
+  "Delete the clipboard history?": "למחוק את היסטוריית לוח העריכה?",
+  "Every stored copy is removed for good": "כל ההעתקות השמורות יוסרו לצמיתות"
 }

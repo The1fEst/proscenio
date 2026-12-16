@@ -130,6 +130,9 @@ formatted.
 Until the keyring is unlocked for the first time, the list holds only what was copied since the shell
 started; the rest appears after that.
 
+With `search.clipboardHistory.enable` off, new copies do not join the list; the entries in it can still
+be copied, pasted with `superpaste` and deleted.
+
 With `workSafety.enable.clipboard` on, and while the network's name contains one of the words in
 `workSafety.triggerCondition.networkNameKeywords`, an image entry is blurred under "Image hidden"
 when an entry next to it contains one of the words in `workSafety.triggerCondition.linkKeywords`.
@@ -219,6 +222,7 @@ once.
 | `search.nonAppResultDelay` | `30` | Non-app result delay (ms) |
 | `search.prefix.showDefaultActionsWithoutPrefix` | `true` | Show default actions without a prefix |
 | `search.prefix.*` | see above | Prefixes |
+| `search.clipboardHistory.enable` | `true` | Remember what you copy |
 | `search.clipboardHistory.entryLimit` | `750` | Entries to keep |
 | `search.clipboardHistory.sizeLimitMegabytes` | `256` | Size limit (MB) |
 | `apps.terminal` | `kitty -1` | Terminal, on the [Apps](settings-apps.md) page |
