@@ -70,7 +70,7 @@ impl Document {
                 Err(error) => {
                     eprintln!("{}: {error}", document.name);
                     document.followed_opening_count.set(0);
-                    document.store.has_failed_read.set(true);
+                    document.store.request_reload();
                     return;
                 }
                 Ok(contents) => contents,

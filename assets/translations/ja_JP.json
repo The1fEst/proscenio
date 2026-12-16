@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "暗号化されたファイルを開けませんでした",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "ファイルが壊れているか、鍵がキーリングにありません。元のファイルは名前に「.unreadable」を付けて残し、新しいファイルを作成しました。",
   "Your notes and notifications are not encrypted": "メモと通知は暗号化されていません",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "鍵を保管するキーリングサービスが動作していないため、暗号化せずに保存されます。"
+  "No keyring service is running to keep the key, so they are saved as plain files.": "鍵を保管するキーリングサービスが動作していないため、暗号化せずに保存されます。",
+  "Your notes open once the keyring is unlocked": "キーリングのロックを解除するとメモが開きます",
+  "Not encrypted, because there is no keyring service": "キーリングサービスがないため、暗号化されていません",
+  "Your notes could not be read": "メモを読み込めませんでした"
 }

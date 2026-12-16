@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Encrypted files could not be opened",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.",
   "Your notes and notifications are not encrypted": "Your notes and notifications are not encrypted",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "No keyring service is running to keep the key, so they are saved as plain files."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "No keyring service is running to keep the key, so they are saved as plain files.",
+  "Your notes open once the keyring is unlocked": "Your notes open once the keyring is unlocked",
+  "Not encrypted, because there is no keyring service": "Not encrypted, because there is no keyring service",
+  "Your notes could not be read": "Your notes could not be read"
 }

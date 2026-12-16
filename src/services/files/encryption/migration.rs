@@ -514,6 +514,13 @@ mod tests {
         assert_ne!(source.keys(), old_keys);
         assert_eq!(read_text(&disk, LOG), None);
         assert_eq!(scratch.read("state/log.txt.enc.unreadable"), sealed_bytes);
+        assert_eq!(
+            disk.list("state/notes").unwrap(),
+            super::super::disk::Listing {
+                readable_names: Vec::new(),
+                other_names: vec!["1.txt".to_owned()],
+            }
+        );
 
         write_text(&disk, LOG, "second\n");
         source.set_keys(&[]);
@@ -600,6 +607,26 @@ mod tests {
             io::ErrorKind::InvalidData
         );
         assert_eq!(scratch.read("state/log.txt.enc.unreadable"), damaged_bytes);
+    }
+
+    #[test]
+    fn a_listing_tells_the_files_in_use_from_the_others() {
+        let scratch = ScratchFolder::new("listing");
+        for file_name in ["1.txt", "2.txt.enc", "3.txt.enc.unreadable"] {
+            scratch.write(&format!("state/notes/{file_name}"), b"");
+        }
+        let cases = [
+            (FakeKeySource::new_unlocked(), "2.txt", ["1.txt", "3.txt"]),
+            (FakeKeySource::new_absent(), "1.txt", ["2.txt", "3.txt"]),
+        ];
+        for (source, readable_name, other_names) in cases {
+            let cipher = (!source.is_absent()).then(|| FileCipher::new(Key::generate().unwrap()));
+            let disk = Disk::new(scratch.folders(), cipher, Arc::default());
+            let mut listing = disk.list("state/notes").unwrap();
+            listing.other_names.sort();
+            assert_eq!(listing.readable_names, [readable_name]);
+            assert_eq!(listing.other_names, other_names);
+        }
     }
 
     #[test]

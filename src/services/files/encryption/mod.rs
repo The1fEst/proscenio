@@ -17,8 +17,8 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::security::keysource::KeySource;
-pub use disk::Folders;
 use disk::{Disk, Job, QueuedWrite};
+pub use disk::{Folders, Listing};
 pub use document::Document;
 pub use migration::{FileGroup, Merge};
 use migration::{Import, OpenResult};
@@ -114,7 +114,17 @@ impl Storage {
         let Some(disk) = disk.as_ref() else {
             return Err(io::ErrorKind::WouldBlock.into());
         };
+        if disk.has_unconverted_copy(name)? {
+            return Err(io::Error::other("its plain file is not encrypted yet"));
+        }
         Ok(disk.read(name, max_bytes)?.map(|file| file.bytes))
+    }
+
+    fn list(&self, folder: &str) -> io::Result<Listing> {
+        match self.lock_disk().as_ref() {
+            Some(disk) => disk.list(folder),
+            None => Err(io::ErrorKind::WouldBlock.into()),
+        }
     }
 
     fn collect_queued_writes(&self) -> Vec<QueuedWrite> {
@@ -309,6 +319,17 @@ impl EncryptedStore {
         result
     }
 
+    pub async fn list(&self, folder: &'static str) -> io::Result<Listing> {
+        let storage = self.storage.clone();
+        gio::spawn_blocking(move || storage.list(folder))
+            .await
+            .unwrap_or_else(|_| Err(io::Error::other("the listing panicked")))
+    }
+
+    pub fn request_reload(&self) {
+        self.has_failed_read.set(true);
+    }
+
     #[cfg(test)]
     pub fn is_idle(&self) -> bool {
         !self.is_refreshing.get()
@@ -494,6 +515,17 @@ mod tests {
         fixture.run(|| fixture.store.retry());
         fixture.settle();
         assert_eq!(fixture.scratch.list_files(), ["state/log.txt.enc"]);
+    }
+
+    #[test]
+    fn a_file_that_could_not_be_encrypted_is_not_taken_for_a_missing_one() {
+        let fixture = Fixture::new("unconverted", FakeKeySource::new_unlocked());
+        fixture.scratch.write(LOG, b"plain");
+        fixture.scratch.write("state/log.txt.enc.tmp/blocking", b"");
+        fixture.refresh();
+        assert_eq!(fixture.store.protection(), Protection::Encrypted);
+        assert!(fixture.read(LOG).is_err());
+        assert_eq!(fixture.scratch.read(LOG), b"plain");
     }
 
     #[test]

@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Не удалось открыть зашифрованные файлы",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Они повреждены, или их ключа нет в вашей связке ключей. Они сохранены с добавкой «.unreadable» в имени, а вместо них созданы новые файлы.",
   "Your notes and notifications are not encrypted": "Ваши заметки и уведомления не зашифрованы",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Служба связки ключей, которая хранила бы ключ, не запущена, поэтому они сохраняются в обычных файлах."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Служба связки ключей, которая хранила бы ключ, не запущена, поэтому они сохраняются в обычных файлах.",
+  "Your notes open once the keyring is unlocked": "Заметки откроются, когда связка ключей будет разблокирована",
+  "Not encrypted, because there is no keyring service": "Не зашифровано: нет службы связки ключей",
+  "Your notes could not be read": "Не удалось прочитать заметки"
 }

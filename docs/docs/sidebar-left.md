@@ -1,7 +1,7 @@
 ---
 title: Left sidebar
 sidebar_label: Left sidebar
-description: The panel on the left edge of the screen with the notepad, which has tabs, autosave to plain files, find, and line and character counts, and a privacy section listing the applications using the microphone, screen or camera.
+description: The panel on the left edge of the screen with the notepad, which has tabs, autosave to encrypted files, find, and line and character counts, and a privacy section listing the applications using the microphone, screen or camera.
 ---
 
 # Left sidebar
@@ -146,14 +146,20 @@ delete the event afterward, and the note does not track its events.
 
 ## What is kept
 
-The notes are in `~/.local/state/proscenio/notes/` (under `$XDG_STATE_HOME` when that is set):
+The notes are in `~/.local/state/proscenio/notes/` (under `$XDG_STATE_HOME` when that is set),
+encrypted with a key in your keyring:
 
 | File | What |
 |---|---|
-| `<id>.txt` | The text of one note, UTF-8 |
-| `index.json` | The order of the tabs, the open tab, and for each note its custom title, its last first-line title and the cursor position |
+| `<id>.txt.enc` | The text of one note, UTF-8 |
+| `index.json.enc` | The order of the tabs, the open tab, and for each note its custom title, its last first-line title and the cursor position |
 
-The index looks like this:
+While the keyring is locked, the notes cannot be read or edited, and the notepad says "Your notes open
+once the keyring is unlocked". Without a keyring service the files are plain, under the same names
+without `.enc`, and a line under the editor reads "Not encrypted, because there is no keyring
+service". [Encryption](files.md#encryption) describes the key and what happens when it is lost.
+
+Decrypted, the index looks like this:
 
 ```json
 {
@@ -174,10 +180,10 @@ The index looks like this:
   shell. Only the open note is read at start; the others are read when their tab is first opened.
 - **Limits.** A note file over 2 MiB, or one that is not valid UTF-8 or contains a NUL byte, is not
   opened: its tab shows a message instead of the editor, and the file is never overwritten. Closing
-  the tab deletes it. A note that could not be read is read again when its tab is clicked.
-- **Recovery.** A missing or broken `index.json` is rebuilt from the `<id>.txt` files, in order of
-  their number, which loses the custom titles and the open tab. A file the index does not list is
-  added to it.
+  the tab deletes it. A note that could not be read is read again when its tab is clicked. One that
+  could not be decrypted is kept as `<id>.txt.enc.unreadable`, also when its tab is closed.
+- **Recovery.** A missing or broken index is rebuilt from the note files, in order of their number,
+  which loses the custom titles and the open tab. A file the index does not list is added to it.
 
 ## Settings
 

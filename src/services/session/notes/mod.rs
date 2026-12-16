@@ -1,20 +1,18 @@
 pub mod debounce;
 pub mod storage;
-mod writer;
 
-use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::io;
 use std::rc::Rc;
 use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
+use crate::services::files::encryption::{EncryptedStore, Listing, Protection};
 use debounce::Debouncer;
 use storage::{Content, Entry, Index};
-use writer::{Job, Writer};
 
 const DEBOUNCER: Debouncer = Debouncer::new(500, 5000);
 const TITLE_SCAN_CHARS: i32 = 256;
@@ -53,46 +51,141 @@ struct Note {
 }
 
 pub struct Notes {
-    directory: PathBuf,
+    store: Rc<EncryptedStore>,
+    store_subscription: RefCell<Option<Subscription>>,
+    followed_opening_count: Cell<u64>,
+    is_loaded: Cell<bool>,
+    has_failed_load: Cell<bool>,
+    requested_id: Cell<Option<u64>>,
+    unreadable_ids: RefCell<HashSet<u64>>,
     notes: RefCell<Vec<Note>>,
     current_id: Cell<u64>,
     next_id: Cell<u64>,
     changed_ids: RefCell<HashSet<u64>>,
     first_change_millis: Cell<Option<i64>>,
     save_timer: RefCell<Option<glib::SourceId>>,
-    writer: Rc<Writer>,
     last_index: RefCell<String>,
     listeners: Listeners,
     rejections: Rc<Listeners>,
 }
 
 impl Notes {
-    pub fn new() -> Rc<Self> {
-        let directory = storage::directory();
-        let index = storage::load_index(&directory);
+    pub fn new(store: &Rc<EncryptedStore>) -> Rc<Self> {
         let notes = Rc::new(Notes {
-            directory,
+            store: store.clone(),
+            store_subscription: RefCell::new(None),
+            followed_opening_count: Cell::new(0),
+            is_loaded: Cell::new(false),
+            has_failed_load: Cell::new(false),
+            requested_id: Cell::new(None),
+            unreadable_ids: RefCell::default(),
             notes: RefCell::new(Vec::new()),
-            current_id: Cell::new(index.active_id),
-            next_id: Cell::new(index.next_id),
+            current_id: Cell::new(0),
+            next_id: Cell::new(0),
             changed_ids: RefCell::default(),
             first_change_millis: Cell::new(None),
             save_timer: RefCell::new(None),
-            writer: Rc::default(),
             last_index: RefCell::default(),
             listeners: Listeners::default(),
             rejections: Rc::default(),
         });
-        for entry in index.entries {
-            let note = notes.build_note(entry, Status::Stub);
-            notes.notes.borrow_mut().push(note);
-        }
-        if notes.notes.borrow().is_empty() {
-            notes.add_empty();
-            notes.queue_index();
-        }
-        notes.request(notes.current_id.get());
+        let subscription = store.subscribe({
+            let notes = Rc::downgrade(&notes);
+            move || {
+                if let Some(notes) = notes.upgrade() {
+                    notes.follow_store();
+                }
+            }
+        });
+        notes.store_subscription.replace(Some(subscription));
+        notes.follow_store();
         notes
+    }
+
+    pub fn is_loaded(&self) -> bool {
+        self.is_loaded.get()
+    }
+
+    pub fn has_failed_load(&self) -> bool {
+        self.has_failed_load.get()
+    }
+
+    pub fn protection(&self) -> Protection {
+        self.store.protection()
+    }
+
+    fn follow_store(self: &Rc<Self>) {
+        if self.store.protection() == Protection::Waiting {
+            self.unload();
+            return;
+        }
+        let opening_count = self.store.opening_count();
+        if self.followed_opening_count.replace(opening_count) == opening_count {
+            return;
+        }
+        let notes = self.clone();
+        glib::spawn_future_local(async move {
+            let store = &notes.store;
+            let contents = store.read(storage::INDEX, u64::MAX).await;
+            let listing = store.list(storage::FOLDER).await;
+            if store.protection() == Protection::Waiting || store.opening_count() != opening_count {
+                return;
+            }
+            let (contents, listing) = match (contents, listing) {
+                (Ok(contents), Ok(listing)) => (contents, listing),
+                (Err(error), Ok(listing)) if error.kind() == io::ErrorKind::InvalidData => {
+                    (None, listing)
+                }
+                (Err(error), _) | (_, Err(error)) => {
+                    eprintln!("{}: {error}", storage::INDEX);
+                    notes.followed_opening_count.set(0);
+                    store.request_reload();
+                    notes.has_failed_load.set(true);
+                    notes.listeners.notify();
+                    return;
+                }
+            };
+            notes.load(contents.as_deref(), &listing);
+        });
+    }
+
+    fn load(self: &Rc<Self>, contents: Option<&[u8]>, listing: &Listing) {
+        let mut index = storage::restore_index(contents, listing);
+        if let Some(id) = self.requested_id.take()
+            && index.entries.iter().any(|entry| entry.id == id)
+        {
+            index.active_id = id;
+        }
+        self.is_loaded.set(true);
+        self.has_failed_load.set(false);
+        self.current_id.set(index.active_id);
+        self.next_id.set(index.next_id);
+        self.unreadable_ids
+            .replace(storage::collect_note_ids(&listing.other_names).collect());
+        let notes = index
+            .entries
+            .into_iter()
+            .map(|entry| self.build_note(entry, Status::Stub))
+            .collect();
+        self.notes.replace(notes);
+        if self.notes.borrow().is_empty() {
+            self.add_empty();
+            self.queue_index();
+        }
+        self.request(self.current_id.get());
+        self.listeners.notify();
+    }
+
+    fn unload(self: &Rc<Self>) {
+        if !self.is_loaded.get() && !self.has_failed_load.get() {
+            return;
+        }
+        self.flush();
+        self.is_loaded.set(false);
+        self.has_failed_load.set(false);
+        self.notes.take();
+        self.last_index.take();
+        self.listeners.notify();
     }
 
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
@@ -144,6 +237,10 @@ impl Notes {
     }
 
     pub fn select(self: &Rc<Self>, id: u64) {
+        if !self.is_loaded.get() {
+            self.requested_id.set(Some(id));
+            return;
+        }
         if self.status(id).is_none() {
             return;
         }
@@ -157,6 +254,9 @@ impl Notes {
     }
 
     pub fn create(self: &Rc<Self>) {
+        if !self.is_loaded.get() {
+            return;
+        }
         self.add_empty();
         self.queue_index();
         self.listeners.notify();
@@ -172,9 +272,7 @@ impl Notes {
             position
         };
         self.changed_ids.borrow_mut().remove(&id);
-        self.writer.submit(Job::Remove {
-            path: storage::note_path(&self.directory, id),
-        });
+        self.store.remove(&storage::note_name(id));
         if self.notes.borrow().is_empty() {
             self.add_empty();
         } else if self.current_id.get() == id {
@@ -257,15 +355,25 @@ impl Notes {
             }
             note.status = Status::Fetch;
         }
-        let directory = self.directory.clone();
-        let notes = Rc::downgrade(self);
+        let notes = self.clone();
+        let opening_count = self.followed_opening_count.get();
         glib::spawn_future_local(async move {
-            let content = gio::spawn_blocking(move || storage::read_note(&directory, id))
-                .await
-                .unwrap_or(Content::Failure);
-            if let Some(notes) = notes.upgrade() {
-                notes.apply(id, content);
+            let name = storage::note_name(id);
+            let result = notes.store.read(&name, storage::MAX_NOTE_BYTES).await;
+            if notes.followed_opening_count.get() != opening_count {
+                return;
             }
+            if let Err(error) = &result {
+                eprintln!("{name}: {error}");
+                if error.kind() == io::ErrorKind::InvalidData {
+                    notes.unreadable_ids.borrow_mut().insert(id);
+                }
+            }
+            let content = match storage::parse_note(result) {
+                Content::Absence if notes.unreadable_ids.borrow().contains(&id) => Content::Failure,
+                content => content,
+            };
+            notes.apply(id, content);
         });
     }
 
@@ -364,13 +472,14 @@ impl Notes {
             return;
         };
         let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
-        self.writer.submit(Job::Write {
-            path: storage::note_path(&self.directory, id),
-            bytes: text.as_str().as_bytes().to_vec(),
-        });
+        self.store
+            .write(&storage::note_name(id), text.as_str().as_bytes().to_vec());
     }
 
     fn queue_index(&self) {
+        if !self.is_loaded.get() {
+            return;
+        }
         let entries = self
             .notes
             .borrow()
@@ -395,10 +504,7 @@ impl Notes {
         if *self.last_index.borrow() == text {
             return;
         }
-        self.writer.submit(Job::Write {
-            path: storage::index_path(&self.directory),
-            bytes: text.clone().into_bytes(),
-        });
+        self.store.write(storage::INDEX, text.clone().into_bytes());
         self.last_index.replace(text);
     }
 }

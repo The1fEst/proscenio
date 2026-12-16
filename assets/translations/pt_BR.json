@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Não foi possível abrir os arquivos criptografados",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Eles estão danificados ou a chave deles não está no seu chaveiro. Eles foram mantidos com “.unreadable” acrescentado ao nome, e novos arquivos foram criados.",
   "Your notes and notifications are not encrypted": "Suas notas e notificações não estão criptografadas",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Nenhum serviço de chaveiro está em execução para guardar a chave, então elas são salvas em arquivos sem criptografia."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Nenhum serviço de chaveiro está em execução para guardar a chave, então elas são salvas em arquivos sem criptografia.",
+  "Your notes open once the keyring is unlocked": "Suas notas abrem assim que o chaveiro for desbloqueado",
+  "Not encrypted, because there is no keyring service": "Sem criptografia, porque não há serviço de chaveiro",
+  "Your notes could not be read": "Não foi possível ler suas notas"
 }

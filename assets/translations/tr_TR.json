@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Şifreli dosyalar açılamadı",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Dosyalar bozuk ya da anahtarları anahtar halkanızda değil. Adlarına “.unreadable” eklenerek saklandılar ve yeni dosyalar oluşturuldu.",
   "Your notes and notifications are not encrypted": "Notlarınız ve bildirimleriniz şifreli değil",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Anahtarı saklayacak bir anahtar halkası hizmeti çalışmıyor, bu yüzden şifrelenmeden kaydediliyorlar."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Anahtarı saklayacak bir anahtar halkası hizmeti çalışmıyor, bu yüzden şifrelenmeden kaydediliyorlar.",
+  "Your notes open once the keyring is unlocked": "Notlarınız, anahtar halkasının kilidi açılınca açılır",
+  "Not encrypted, because there is no keyring service": "Şifreli değil, çünkü anahtar halkası hizmeti yok",
+  "Your notes could not be read": "Notlarınız okunamadı"
 }

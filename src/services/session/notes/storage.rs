@@ -1,15 +1,29 @@
 use serde_json::{Value, json};
 use std::collections::HashSet;
-use std::fs::File;
-use std::io::{self, Read, Write};
-use std::path::{Path, PathBuf};
+use std::io;
 
+use crate::services::files::encryption::{FileGroup, Listing};
+
+pub const FOLDER: &str = "state/notes";
+pub const INDEX: &str = "state/notes/index.json";
 pub const MAX_NOTE_BYTES: u64 = 2 * 1024 * 1024;
 pub const MAX_TITLE_CHARS: usize = 60;
-const MAX_INDEX_BYTES: u64 = 1024 * 1024;
 const MAX_ID: u64 = u32::MAX as u64;
 const INDEX_NAME: &str = "index.json";
 const NOTE_EXTENSION: &str = ".txt";
+
+pub const FILE_GROUPS: [FileGroup; 2] = [
+    FileGroup {
+        folder: FOLDER,
+        contains: |file_name| file_name == INDEX_NAME,
+        merge: merge_index_files,
+    },
+    FileGroup {
+        folder: FOLDER,
+        contains: |file_name| parse_note_file_name(file_name).is_some(),
+        merge: merge_note_files,
+    },
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -34,16 +48,8 @@ pub enum Content {
     Failure,
 }
 
-pub fn directory() -> PathBuf {
-    crate::core::paths::state().join("notes")
-}
-
-pub fn index_path(directory: &Path) -> PathBuf {
-    directory.join(INDEX_NAME)
-}
-
-pub fn note_path(directory: &Path, id: u64) -> PathBuf {
-    directory.join(note_file_name(id))
+pub fn note_name(id: u64) -> String {
+    format!("{FOLDER}/{}", note_file_name(id))
 }
 
 fn note_file_name(id: u64) -> String {
@@ -140,92 +146,96 @@ pub fn parse_index(text: &str) -> Option<Index> {
     })
 }
 
-pub fn load_index(directory: &Path) -> Index {
-    let mut index = read_limited(&index_path(directory), MAX_INDEX_BYTES)
-        .ok()
-        .flatten()
-        .and_then(|bytes| parse_index(&String::from_utf8_lossy(&bytes)))
-        .unwrap_or_default();
-    adopt_orphans(directory, &mut index);
+pub fn restore_index(contents: Option<&[u8]>, listing: &Listing) -> Index {
+    let mut index = contents.and_then(parse_index_bytes).unwrap_or_default();
+    let mut listed_ids: HashSet<u64> = index.entries.iter().map(|entry| entry.id).collect();
+    let mut orphan_ids: Vec<u64> = collect_note_ids(&listing.readable_names)
+        .filter(|id| listed_ids.insert(*id))
+        .collect();
+    orphan_ids.sort_unstable();
+    for id in collect_note_ids(&listing.other_names).chain(orphan_ids.iter().copied()) {
+        index.next_id = index.next_id.max(id.saturating_add(1));
+    }
+    index.entries.extend(orphan_ids.into_iter().map(|id| Entry {
+        id,
+        custom_title: None,
+        derived_title: None,
+        cursor: 0,
+    }));
+    if !listed_ids.contains(&index.active_id) {
+        index.active_id = index.entries.first().map_or(0, |entry| entry.id);
+    }
     index
 }
 
-fn adopt_orphans(directory: &Path, index: &mut Index) {
-    let known: HashSet<u64> = index.entries.iter().map(|entry| entry.id).collect();
-    let mut orphans: Vec<u64> = std::fs::read_dir(directory)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|item| parse_note_file_name(item.file_name().to_str()?))
-        .filter(|id| !known.contains(id))
-        .collect();
-    orphans.sort_unstable();
-    for id in orphans {
-        index.next_id = index.next_id.max(id.saturating_add(1));
-        index.entries.push(Entry {
-            id,
-            custom_title: None,
-            derived_title: None,
-            cursor: 0,
-        });
-    }
-    if !index
-        .entries
+pub fn collect_note_ids(file_names: &[String]) -> impl Iterator<Item = u64> {
+    file_names
         .iter()
-        .any(|entry| entry.id == index.active_id)
-    {
-        index.active_id = index.entries.first().map_or(0, |entry| entry.id);
-    }
+        .filter_map(|file_name| parse_note_file_name(file_name))
 }
 
-pub fn read_note(directory: &Path, id: u64) -> Content {
-    match read_limited(&note_path(directory, id), MAX_NOTE_BYTES) {
+fn parse_index_bytes(bytes: &[u8]) -> Option<Index> {
+    parse_index(&String::from_utf8_lossy(bytes))
+}
+
+fn merge_index_files(stored_bytes: &[u8], recent_bytes: &[u8]) -> Vec<u8> {
+    let Some(stored_index) = parse_index_bytes(stored_bytes) else {
+        return recent_bytes.to_vec();
+    };
+    let Some(mut recent_index) = parse_index_bytes(recent_bytes) else {
+        return stored_bytes.to_vec();
+    };
+    recent_index.entries.retain(has_content);
+    let recent_ids: HashSet<u64> = recent_index.entries.iter().map(|entry| entry.id).collect();
+    let mut entries = stored_index.entries;
+    entries.retain(|entry| !recent_ids.contains(&entry.id));
+    entries.extend(recent_index.entries);
+    let index = Index {
+        active_id: if recent_ids.contains(&recent_index.active_id) {
+            recent_index.active_id
+        } else {
+            stored_index.active_id
+        },
+        next_id: stored_index.next_id.max(recent_index.next_id),
+        entries,
+    };
+    serialize_index(&index).into_bytes()
+}
+
+fn has_content(entry: &Entry) -> bool {
+    entry.custom_title.is_some() || entry.derived_title.is_some() || entry.cursor > 0
+}
+
+fn merge_note_files(stored_bytes: &[u8], recent_bytes: &[u8]) -> Vec<u8> {
+    if stored_bytes == recent_bytes || recent_bytes.is_empty() {
+        return stored_bytes.to_vec();
+    }
+    if stored_bytes.is_empty() {
+        return recent_bytes.to_vec();
+    }
+    [stored_bytes, b"\n\n", recent_bytes].concat()
+}
+
+pub fn parse_note(result: io::Result<Option<Vec<u8>>>) -> Content {
+    match result {
         Ok(Some(bytes)) if bytes.contains(&0) => Content::Failure,
         Ok(Some(bytes)) => String::from_utf8(bytes).map_or(Content::Failure, Content::Text),
-        Ok(None) => Content::Overflow,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Content::Absence,
+        Ok(None) => Content::Absence,
+        Err(error) if error.kind() == io::ErrorKind::FileTooLarge => Content::Overflow,
         Err(_) => Content::Failure,
     }
-}
-
-fn read_limited(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
-    let mut bytes = Vec::new();
-    File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
-    Ok((bytes.len() as u64 <= limit).then_some(bytes))
-}
-
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(io::ErrorKind::InvalidInput.into());
-    };
-    std::fs::create_dir_all(parent)?;
-    let mut staging_name = name.to_os_string();
-    staging_name.push(".tmp");
-    let staging_path = path.with_file_name(staging_name);
-    let result =
-        write_synced(&staging_path, bytes).and_then(|()| std::fs::rename(&staging_path, path));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&staging_path);
-    }
-    result
-}
-
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn create_scratch_directory(name: &str) -> PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("proscenio-notes-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        folder
+    fn make_listing(readable_names: &[&str], other_names: &[&str]) -> Listing {
+        let to_names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        Listing {
+            readable_names: to_names(readable_names),
+            other_names: to_names(other_names),
+        }
     }
 
     fn make_entry(
@@ -294,7 +304,6 @@ mod tests {
 
     #[test]
     fn ids_too_large_to_count_on_are_ignored() {
-        let folder = create_scratch_directory("ids");
         let index = parse_index(
             r#"{"active": 1, "next": 18446744073709551615, "notes": [
                 {"id": 1}, {"id": 18446744073709551615}
@@ -303,9 +312,8 @@ mod tests {
         .unwrap();
         assert_eq!(index.entries, vec![make_entry(1, None, None, 0)]);
         assert_eq!(index.next_id, MAX_ID);
-        std::fs::write(folder.join("18446744073709551615.txt"), "text").unwrap();
-        assert_eq!(load_index(&folder), Index::default());
-        let _ = std::fs::remove_dir_all(&folder);
+        let listing = make_listing(&["18446744073709551615.txt"], &[]);
+        assert_eq!(restore_index(None, &listing), Index::default());
     }
 
     #[test]
@@ -317,19 +325,19 @@ mod tests {
 
     #[test]
     fn a_missing_or_broken_index_is_rebuilt_from_the_note_files() {
-        let folder = create_scratch_directory("recovery");
-        assert_eq!(load_index(&folder), Index::default());
-        for name in [
-            "3.txt",
-            "11.txt",
-            "7.txt",
-            "007.txt",
-            "notes.txt",
-            "4.txt.tmp",
-            "index.json.tmp",
-        ] {
-            std::fs::write(folder.join(name), "text").unwrap();
-        }
+        assert_eq!(restore_index(None, &Listing::default()), Index::default());
+        let listing = make_listing(
+            &[
+                "3.txt",
+                "11.txt",
+                "7.txt",
+                "007.txt",
+                "notes.txt",
+                "4.txt.tmp",
+                "index.json",
+            ],
+            &[],
+        );
         let expected = Index {
             active_id: 3,
             next_id: 12,
@@ -339,29 +347,21 @@ mod tests {
                 make_entry(11, None, None, 0),
             ],
         };
-        assert_eq!(load_index(&folder), expected);
-        std::fs::write(index_path(&folder), "{ broken").unwrap();
-        assert_eq!(load_index(&folder), expected);
-        std::fs::write(
-            index_path(&folder),
-            vec![b' '; MAX_INDEX_BYTES as usize + 1],
-        )
-        .unwrap();
-        assert_eq!(load_index(&folder), expected);
-        let _ = std::fs::remove_dir_all(&folder);
+        assert_eq!(restore_index(None, &listing), expected);
+        assert_eq!(restore_index(Some(b"{ broken"), &listing), expected);
     }
 
     #[test]
     fn a_note_file_the_index_does_not_list_is_kept() {
-        let folder = create_scratch_directory("orphan");
         let listed = Index {
             active_id: 2,
             next_id: 3,
             entries: vec![make_entry(2, Some("Kept"), None, 5)],
         };
-        write_atomic(&index_path(&folder), serialize_index(&listed).as_bytes()).unwrap();
-        std::fs::write(folder.join("9.txt"), "stray").unwrap();
-        let index = load_index(&folder);
+        let index = restore_index(
+            Some(serialize_index(&listed).as_bytes()),
+            &make_listing(&["2.txt", "9.txt"], &[]),
+        );
         assert_eq!(index.active_id, 2);
         assert_eq!(index.next_id, 10);
         assert_eq!(
@@ -371,68 +371,120 @@ mod tests {
                 make_entry(9, None, None, 0)
             ]
         );
-        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
-    fn a_note_larger_than_the_limit_is_not_read() {
-        let folder = create_scratch_directory("limit");
-        let cases = [
-            (MAX_NOTE_BYTES as usize, true),
-            (MAX_NOTE_BYTES as usize + 1, false),
-        ];
-        for (index, (size, is_read)) in cases.into_iter().enumerate() {
-            std::fs::write(note_path(&folder, index as u64), vec![b'a'; size]).unwrap();
-            let content = read_note(&folder, index as u64);
-            assert_eq!(matches!(content, Content::Text(_)), is_read, "{size}");
-            assert_eq!(content == Content::Overflow, !is_read, "{size}");
-        }
-        let _ = std::fs::remove_dir_all(&folder);
+    fn a_new_note_never_takes_the_id_of_a_file_that_cannot_be_read() {
+        let index = restore_index(None, &make_listing(&["1.txt"], &["14.txt", "2.txt"]));
+        assert_eq!(index.entries, vec![make_entry(1, None, None, 0)]);
+        assert_eq!(index.next_id, 15);
     }
 
     #[test]
-    fn a_note_reads_back_as_written_and_odd_files_are_told_apart() {
-        let folder = create_scratch_directory("read");
-        write_atomic(&note_path(&folder, 1), "строка\n日本語".as_bytes()).unwrap();
-        assert_eq!(
-            read_note(&folder, 1),
-            Content::Text("строка\n日本語".to_owned())
+    fn two_indexes_become_one_with_every_note() {
+        let stored_index = Index {
+            active_id: 1,
+            next_id: 9,
+            entries: vec![
+                make_entry(1, Some("First"), None, 4),
+                make_entry(2, None, Some("Old title"), 0),
+            ],
+        };
+        let recent_index = Index {
+            active_id: 3,
+            next_id: 4,
+            entries: vec![
+                make_entry(2, None, Some("New title"), 7),
+                make_entry(3, None, None, 2),
+            ],
+        };
+        let (stored_text, recent_text) = (
+            serialize_index(&stored_index),
+            serialize_index(&recent_index),
         );
-        assert_eq!(read_note(&folder, 2), Content::Absence);
-        std::fs::write(note_path(&folder, 3), [0xff, 0xfe, b'a']).unwrap();
-        assert_eq!(read_note(&folder, 3), Content::Failure);
-        std::fs::write(note_path(&folder, 5), b"before\0after").unwrap();
-        assert_eq!(read_note(&folder, 5), Content::Failure);
-        std::fs::create_dir(note_path(&folder, 4)).unwrap();
-        assert_eq!(read_note(&folder, 4), Content::Failure);
-        let _ = std::fs::remove_dir_all(&folder);
+        let merged_bytes = merge_index_files(stored_text.as_bytes(), recent_text.as_bytes());
+        assert_eq!(
+            parse_index_bytes(&merged_bytes),
+            Some(Index {
+                active_id: 3,
+                next_id: 9,
+                entries: vec![
+                    make_entry(1, Some("First"), None, 4),
+                    make_entry(2, None, Some("New title"), 7),
+                    make_entry(3, None, None, 2),
+                ],
+            })
+        );
+        for (stored_bytes, recent_bytes) in [
+            (stored_text.as_bytes(), &b"{ broken"[..]),
+            (b"{ broken", stored_text.as_bytes()),
+        ] {
+            assert_eq!(
+                merge_index_files(stored_bytes, recent_bytes),
+                stored_text.as_bytes()
+            );
+        }
     }
 
     #[test]
-    fn a_write_replaces_the_file_whole_and_leaves_no_staging_file() {
-        let folder = create_scratch_directory("atomic");
-        let path = folder.join("nested/1.txt");
-        write_atomic(&path, b"first version, the longer one").unwrap();
-        write_atomic(&path, b"second").unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"second");
-        let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
-            .unwrap()
-            .flatten()
-            .map(|item| item.file_name())
-            .collect();
-        assert_eq!(names, ["1.txt"]);
-        let _ = std::fs::remove_dir_all(&folder);
+    fn the_empty_note_of_a_start_without_a_keyring_is_not_added() {
+        let stored_index = Index {
+            active_id: 1,
+            next_id: 2,
+            entries: vec![make_entry(1, None, Some("Kept"), 4)],
+        };
+        let recent_index = Index {
+            active_id: 2,
+            next_id: 3,
+            entries: vec![make_entry(2, None, None, 0)],
+        };
+        let merged_bytes = merge_index_files(
+            serialize_index(&stored_index).as_bytes(),
+            serialize_index(&recent_index).as_bytes(),
+        );
+        assert_eq!(
+            parse_index_bytes(&merged_bytes),
+            Some(Index {
+                next_id: 3,
+                ..stored_index
+            })
+        );
     }
 
     #[test]
-    fn a_failed_write_keeps_the_old_file_and_cleans_up() {
-        let folder = create_scratch_directory("failed");
-        let path = folder.join("1.txt");
-        write_atomic(&path, b"kept").unwrap();
-        std::fs::create_dir(folder.join("2.txt")).unwrap();
-        assert!(write_atomic(&folder.join("2.txt"), b"lost").is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), b"kept");
-        assert!(!folder.join("2.txt.tmp").exists());
-        let _ = std::fs::remove_dir_all(&folder);
+    fn two_texts_of_one_note_are_both_kept() {
+        let cases = [
+            ("stored", "recent", "stored\n\nrecent"),
+            ("same", "same", "same"),
+            ("", "recent", "recent"),
+            ("stored", "", "stored"),
+        ];
+        for (stored_text, recent_text, merged_text) in cases {
+            assert_eq!(
+                merge_note_files(stored_text.as_bytes(), recent_text.as_bytes()),
+                merged_text.as_bytes(),
+                "{stored_text:?} {recent_text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_note_reads_as_text_or_tells_why_not() {
+        let text = "строка\n日本語";
+        let cases = [
+            (
+                Ok(Some(text.as_bytes().to_vec())),
+                Content::Text(text.to_owned()),
+            ),
+            (Ok(None), Content::Absence),
+            (Ok(Some(vec![0xff, 0xfe, b'a'])), Content::Failure),
+            (Ok(Some(b"before\0after".to_vec())), Content::Failure),
+            (Err(io::ErrorKind::FileTooLarge.into()), Content::Overflow),
+            (Err(io::ErrorKind::InvalidData.into()), Content::Failure),
+            (Err(io::ErrorKind::IsADirectory.into()), Content::Failure),
+        ];
+        for (result, content) in cases {
+            assert_eq!(parse_note(result), content);
+        }
     }
 }

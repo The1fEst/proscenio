@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use crate::core::i18n::{tr, trf, trn};
+use crate::services::files::encryption::Protection;
 use crate::services::session::notes::storage::MAX_NOTE_BYTES;
 use crate::services::session::notes::{Notes, Status};
 use crate::ui::theme::pixel_size;
@@ -19,7 +20,7 @@ const WARNING_DURATION: Duration = Duration::from_millis(1500);
 
 struct Binding {
     id: u64,
-    status: Status,
+    status: Option<Status>,
     connection: Option<(gtk4::TextBuffer, glib::SignalHandlerId)>,
 }
 
@@ -28,6 +29,7 @@ pub struct Editor {
     view: gtk4::TextView,
     message: gtk4::Label,
     counts: gtk4::Label,
+    unencrypted_label: gtk4::Label,
     notes: Rc<Notes>,
     blank: gtk4::TextBuffer,
     binding: RefCell<Option<Binding>>,
@@ -77,15 +79,27 @@ impl Editor {
         counts.set_xalign(0.0);
         counts.set_margin_start(FOOTER_MARGIN);
 
+        let unencrypted_label = text::styled_sized(
+            &tr("Not encrypted, because there is no keyring service"),
+            pixel_size::SMALLER,
+        );
+        text::set_color(&unencrypted_label, "colSubtext");
+        unencrypted_label.set_xalign(0.0);
+        unencrypted_label.set_wrap(true);
+        unencrypted_label.set_margin_start(FOOTER_MARGIN);
+        unencrypted_label.set_visible(false);
+
         let column = gtk4::Box::new(gtk4::Orientation::Vertical, FOOTER_MARGIN);
         column.append(&page);
         column.append(&counts);
+        column.append(&unencrypted_label);
 
         Rc::new(Editor {
             widget: column.upcast(),
             view,
             message,
             counts,
+            unencrypted_label,
             notes: notes.clone(),
             blank,
             binding: RefCell::new(None),
@@ -94,20 +108,23 @@ impl Editor {
     }
 
     pub fn refresh(self: &Rc<Self>) {
+        self.unencrypted_label
+            .set_visible(self.notes.protection() == Protection::Unencrypted);
         let id = self.notes.active_id();
-        let Some(status) = self.notes.status(id) else {
-            return;
-        };
+        let status = self.notes.status(id);
         let is_bound = self
             .binding
             .borrow()
             .as_ref()
             .is_some_and(|binding| binding.id == id && binding.status == status);
-        if is_bound {
+        if is_bound && status.is_some() {
             return;
         }
         self.unbind();
-        let buffer = self.notes.buffer(id).filter(|_| status == Status::Text);
+        let buffer = self
+            .notes
+            .buffer(id)
+            .filter(|_| status == Some(Status::Text));
         let Some(buffer) = buffer else {
             self.view.set_buffer(Some(&self.blank));
             self.view.set_editable(false);
@@ -194,13 +211,17 @@ impl Editor {
         }
     }
 
-    fn show_message(&self, status: Status) {
+    fn show_message(&self, status: Option<Status>) {
         let message = match status {
-            Status::Overflow => trf(
+            None if self.notes.protection() == Protection::Waiting => {
+                tr("Your notes open once the keyring is unlocked")
+            }
+            None if self.notes.has_failed_load() => tr("Your notes could not be read"),
+            Some(Status::Overflow) => trf(
                 "This note is larger than %1 MB and was not opened.",
                 &[&(MAX_NOTE_BYTES / MEGABYTE).to_string()],
             ),
-            Status::Failure => tr("This note could not be read."),
+            Some(Status::Failure) => tr("This note could not be read."),
             _ => String::new(),
         };
         self.message.set_text(&message);

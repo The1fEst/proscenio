@@ -116,6 +116,10 @@ impl Tabs {
         if !is_unchanged {
             self.rebuild(&summaries);
         }
+        if summaries.is_empty() {
+            self.last_active_id.set(None);
+            return;
+        }
         for (tab, summary) in self.items.borrow().iter().zip(&summaries) {
             let title = summary
                 .title()

@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Berkas terenkripsi tidak dapat dibuka",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Berkas itu rusak atau kuncinya tidak ada di keyring Anda. Berkas itu disimpan dengan tambahan “.unreadable” pada namanya, dan berkas baru telah dibuat.",
   "Your notes and notifications are not encrypted": "Catatan dan notifikasi Anda tidak dienkripsi",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Tidak ada layanan keyring yang berjalan untuk menyimpan kuncinya, jadi semuanya disimpan sebagai berkas biasa."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Tidak ada layanan keyring yang berjalan untuk menyimpan kuncinya, jadi semuanya disimpan sebagai berkas biasa.",
+  "Your notes open once the keyring is unlocked": "Catatan Anda terbuka setelah keyring dibuka kuncinya",
+  "Not encrypted, because there is no keyring service": "Tidak dienkripsi, karena tidak ada layanan keyring",
+  "Your notes could not be read": "Catatan Anda tidak dapat dibaca"
 }

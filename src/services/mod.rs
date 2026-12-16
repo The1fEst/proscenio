@@ -53,7 +53,7 @@ use crate::services::session::background::BackgroundTasks;
 use crate::services::session::darkmode::DarkModeSchedule;
 use crate::services::session::gameinhibitor::GameInhibitor;
 use crate::services::session::location::Location;
-use crate::services::session::notes::Notes;
+use crate::services::session::notes::{self, Notes};
 use crate::services::session::states::States;
 use crate::services::session::timer::Timer;
 use crate::services::session::weather::Weather;
@@ -122,7 +122,11 @@ impl Services {
         let encrypted_store = EncryptedStore::new(
             std::sync::Arc::new(SecretService::new(session.clone())),
             Folders::for_shell(),
-            notifications::FILE_GROUPS.to_vec(),
+            [
+                &notifications::FILE_GROUPS[..],
+                &notes::storage::FILE_GROUPS,
+            ]
+            .concat(),
             Some(notifications::appnames::IMPORTER),
         );
         process::subscribe_restart({
@@ -182,7 +186,7 @@ impl Services {
             updates: Updates::new(),
             easyeffects: EasyEffects::new(),
             warp: Warp::new(),
-            notes: Notes::new(),
+            notes: Notes::new(&encrypted_store),
             agenda: Agenda::new(session_for_agenda),
             timer: Timer::new(),
             mpris,

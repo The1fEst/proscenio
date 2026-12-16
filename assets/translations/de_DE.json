@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Verschlüsselte Dateien konnten nicht geöffnet werden",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Sie sind beschädigt, oder ihr Schlüssel ist nicht in deinem Schlüsselbund. Sie wurden mit dem Zusatz „.unreadable“ im Namen aufbewahrt, und neue Dateien wurden angelegt.",
   "Your notes and notifications are not encrypted": "Deine Notizen und Benachrichtigungen sind nicht verschlüsselt",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Es läuft kein Schlüsselbunddienst, der den Schlüssel aufbewahrt, daher werden sie als unverschlüsselte Dateien gespeichert."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Es läuft kein Schlüsselbunddienst, der den Schlüssel aufbewahrt, daher werden sie als unverschlüsselte Dateien gespeichert.",
+  "Your notes open once the keyring is unlocked": "Deine Notizen öffnen sich, sobald der Schlüsselbund entsperrt ist",
+  "Not encrypted, because there is no keyring service": "Nicht verschlüsselt, weil es keinen Schlüsselbunddienst gibt",
+  "Your notes could not be read": "Deine Notizen konnten nicht gelesen werden"
 }

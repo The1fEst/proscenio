@@ -68,7 +68,7 @@ impl LeftSidebar {
     }
 
     pub fn open_note(self: &Rc<Self>, id: u64) -> bool {
-        if self.notes.status(id).is_none() {
+        if self.notes.is_loaded() && self.notes.status(id).is_none() {
             return false;
         }
         self.notes.select(id);
@@ -146,6 +146,9 @@ impl LeftSidebar {
     }
 
     fn request_close(self: &Rc<Self>, id: u64) {
+        if self.notes.status(id).is_none() {
+            return;
+        }
         if self.notes.is_empty(id) {
             self.notes.remove(id);
             return;

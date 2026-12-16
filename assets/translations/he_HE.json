@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "לא ניתן לפתוח קבצים מוצפנים",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "הם פגומים או שהמפתח שלהם אינו בשרשרת המפתחות שלך. הם נשמרו עם התוספת ‎“.unreadable”‎ לשמם, ונוצרו קבצים חדשים.",
   "Your notes and notifications are not encrypted": "הפתקים וההתראות שלך אינם מוצפנים",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "לא פועל שירות שרשרת מפתחות שישמור את המפתח, ולכן הם נשמרים כקבצים לא מוצפנים."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "לא פועל שירות שרשרת מפתחות שישמור את המפתח, ולכן הם נשמרים כקבצים לא מוצפנים.",
+  "Your notes open once the keyring is unlocked": "הפתקים שלך ייפתחו לאחר ביטול הנעילה של שרשרת המפתחות",
+  "Not encrypted, because there is no keyring service": "לא מוצפן, כי אין שירות שרשרת מפתחות",
+  "Your notes could not be read": "לא ניתן היה לקרוא את הפתקים שלך"
 }

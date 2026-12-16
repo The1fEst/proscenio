@@ -56,6 +56,12 @@ impl Folders {
     }
 }
 
+#[derive(Debug, Default, PartialEq)]
+pub struct Listing {
+    pub readable_names: Vec<String>,
+    pub other_names: Vec<String>,
+}
+
 #[derive(Clone)]
 pub enum Job {
     Write { name: String, bytes: glib::Bytes },
@@ -185,6 +191,30 @@ impl Disk {
             remove_if_present(&self.folders.resolve_sealed(name))?;
         }
         remove_if_present(&self.folders.resolve(name))
+    }
+
+    pub(super) fn has_unconverted_copy(&self, name: &str) -> io::Result<bool> {
+        Ok(self.is_encrypted() && self.folders.resolve(name).try_exists()?)
+    }
+
+    pub(super) fn list(&self, folder: &str) -> io::Result<Listing> {
+        let mut listing = Listing::default();
+        for file_name in self.folders.list(folder)? {
+            let (name, suffix) = match file_name.split_once(SEALED_SUFFIX) {
+                Some((name, suffix)) => (name, Some(suffix)),
+                None => (file_name.as_str(), None),
+            };
+            let is_readable = match suffix {
+                Some(suffix) => suffix.is_empty() && self.is_encrypted(),
+                None => !self.is_encrypted(),
+            };
+            if is_readable {
+                listing.readable_names.push(name.to_owned());
+            } else {
+                listing.other_names.push(name.to_owned());
+            }
+        }
+        Ok(listing)
     }
 }
 

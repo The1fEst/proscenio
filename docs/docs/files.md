@@ -73,7 +73,7 @@ array of its plural forms. Where both have a string, the catalog's wins.
 | `~/.local/state/proscenio/states.json` | Timers and the stopwatch, the idle inhibitor and its end, the end of a timed Do Not Disturb, the calendar's last tab, the remembered screenshot region, whether the missing keyring service has been reported, and the Hyprland instance proscenio last ran in |
 | `~/.local/state/proscenio/notification-apps.json.enc` | The names of the apps that have sent notifications, [encrypted](#encryption) |
 | `~/.local/state/proscenio/frecency.json` | How often and when each app was last started from the launcher; see [Apps](overview.md#apps) |
-| `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt` each, and `index.json` with their order and the open tab; see [Left sidebar](sidebar-left.md#what-is-kept) |
+| `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt.enc` each, and `index.json.enc` with their order and the open tab, [encrypted](#encryption); see [Left sidebar](sidebar-left.md#what-is-kept) |
 | `~/.local/state/proscenio/shaders/<filter>.frag` | The color filter shaders the accessibility settings hand to Hyprland's `decoration:screen_shader` |
 | `~/.local/state/proscenio/dotfiles.toml` | Written by a dotfiles installer, not by the shell: the registration of a dotfiles repository; see [Registering dotfiles](settings-system.md#registering-dotfiles) |
 | `~/.local/state/proscenio/first_run.txt` | Present once the welcome window has been shown |
@@ -108,15 +108,15 @@ The files in `generated/`:
 
 ## Encryption
 
-The shell encrypts the notification history, the images notifications send, and the list of apps
-that have sent notifications. The names of encrypted files end in `.enc`.
+The shell encrypts the personal files it writes: the notes, the notification history, the images
+notifications send, and the list of apps that have sent notifications. Their names end in `.enc`.
 
 This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
-does not show the notifications. It does not protect them from programs running as the same user,
-which can ask the keyring for the key just as the shell does.
+shows neither the notes nor the notifications. It does not protect them from programs running as the
+same user, which can ask the keyring for the key just as the shell does.
 
 Everything else is plain: `config.toml`, the generated colors, `states.json`, `frecency.json`, the
-notes, the album art, and the runtime files, which are in memory and go with the session.
+album art, and the runtime files, which are in memory and go with the session.
 
 ### The key
 
@@ -130,8 +130,8 @@ What the shell does depends on the keyring:
 | Keyring | Files |
 |---|---|
 | Unlocked | Read and written encrypted. Once open, they stay open until the shell exits, even when the keyring is locked again |
-| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory. Once the keyring is unlocked, the stored history returns under the new notifications |
-| No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time. Encrypted files from before stay as they are |
+| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications |
+| No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time, and the notepad shows it under the editor. Encrypted files from before stay as they are |
 
 Opening the encrypted files never brings up a dialog: one the keyring asks for is dismissed. A
 keyring without a default collection, or one that asks for a confirmation before it stores or hands
@@ -164,9 +164,10 @@ after restoring the old key, close the shell, remove the new key from the keyrin
 | last 16 | The Poly1305 tag |
 
 The cipher is XChaCha20-Poly1305. The header and the path of the file relative to its folder, such
-as `cache/notifications.json`, are authenticated with it, so a file changed or moved under another
-name is refused. Files have the mode 0600 and the folder `notifications/` 0700, and every write goes
-to a `.tmp` file beside the target first and replaces it in one rename.
+as `state/notes/3.txt` or `cache/notifications.json`, are authenticated with it, so a file changed
+or moved under another name is refused. Files have the mode 0600 and the folders `notes/` and
+`notifications/` 0700, and every write goes to a `.tmp` file beside the target first and replaces it
+in one rename.
 
 ## Runtime
 

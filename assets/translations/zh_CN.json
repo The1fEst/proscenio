@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "无法打开加密文件",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "文件已损坏，或其密钥不在您的密钥环中。这些文件已保留，文件名后加上了“.unreadable”，并已新建文件。",
   "Your notes and notifications are not encrypted": "您的笔记和通知未加密",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "没有正在运行的密钥环服务来保存密钥，因此它们以普通文件保存。"
+  "No keyring service is running to keep the key, so they are saved as plain files.": "没有正在运行的密钥环服务来保存密钥，因此它们以普通文件保存。",
+  "Your notes open once the keyring is unlocked": "解锁密钥环后即可打开您的笔记",
+  "Not encrypted, because there is no keyring service": "未加密，因为没有密钥环服务",
+  "Your notes could not be read": "无法读取您的笔记"
 }

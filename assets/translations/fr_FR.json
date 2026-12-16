@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Impossible d'ouvrir les fichiers chiffrés",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Ils sont endommagés ou leur clé n'est pas dans votre trousseau. Ils ont été conservés avec « .unreadable » ajouté à leur nom, et de nouveaux fichiers ont été créés.",
   "Your notes and notifications are not encrypted": "Vos notes et notifications ne sont pas chiffrées",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Aucun service de trousseau n'est actif pour garder la clé : elles sont donc enregistrées dans des fichiers en clair."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Aucun service de trousseau n'est actif pour garder la clé : elles sont donc enregistrées dans des fichiers en clair.",
+  "Your notes open once the keyring is unlocked": "Vos notes s'ouvriront une fois le trousseau déverrouillé",
+  "Not encrypted, because there is no keyring service": "Non chiffré, faute de service de trousseau",
+  "Your notes could not be read": "Impossible de lire vos notes"
 }

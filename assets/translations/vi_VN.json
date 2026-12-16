@@ -1796,5 +1796,8 @@
   "Encrypted files could not be opened": "Không thể mở các tệp đã mã hóa",
   "They are damaged or their key is not in your keyring. They were kept with “.unreadable” added to their names, and new files were started.": "Chúng bị hỏng hoặc khóa của chúng không có trong chùm khóa của bạn. Chúng được giữ lại với “.unreadable” thêm vào tên, và các tệp mới đã được tạo.",
   "Your notes and notifications are not encrypted": "Ghi chú và thông báo của bạn không được mã hóa",
-  "No keyring service is running to keep the key, so they are saved as plain files.": "Không có dịch vụ chùm khóa nào đang chạy để giữ khóa, nên chúng được lưu dưới dạng tệp thường."
+  "No keyring service is running to keep the key, so they are saved as plain files.": "Không có dịch vụ chùm khóa nào đang chạy để giữ khóa, nên chúng được lưu dưới dạng tệp thường.",
+  "Your notes open once the keyring is unlocked": "Ghi chú của bạn sẽ mở khi chùm khóa được mở khóa",
+  "Not encrypted, because there is no keyring service": "Không được mã hóa vì không có dịch vụ chùm khóa",
+  "Your notes could not be read": "Không thể đọc ghi chú của bạn"
 }
