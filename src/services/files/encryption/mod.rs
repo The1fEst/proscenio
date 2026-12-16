@@ -8,7 +8,7 @@ mod segments;
 
 use gtk4::gio;
 use gtk4::glib;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
 use std::rc::Rc;
@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::security::keysource::KeySource;
-pub use disk::{Disk, Folders, Listing, create_private_file, create_private_folder};
+pub use disk::{Disk, Folders, Listing, create_private_file, create_private_folder, remove_folder};
 use disk::{Job, QueuedWrite};
 pub use document::Document;
 pub use migration::{FileGroup, Merge};
@@ -148,6 +148,7 @@ pub struct EncryptedStore {
     groups: Vec<FileGroup>,
     importers: Vec<Importer>,
     storage: Arc<Storage>,
+    disk: RefCell<Option<Disk>>,
     protection: Cell<Protection>,
     opening_count: Cell<u64>,
     is_refreshing: Cell<bool>,
@@ -172,6 +173,7 @@ impl EncryptedStore {
             groups,
             importers,
             storage: Arc::default(),
+            disk: RefCell::new(None),
             protection: Cell::new(Protection::Waiting),
             opening_count: Cell::new(0),
             is_refreshing: Cell::new(false),
@@ -196,6 +198,10 @@ impl EncryptedStore {
 
     pub fn protection(&self) -> Protection {
         self.protection.get()
+    }
+
+    pub fn disk(&self) -> Option<Disk> {
+        self.disk.borrow().clone()
     }
 
     pub fn opening_count(&self) -> u64 {
@@ -249,6 +255,7 @@ impl EncryptedStore {
                 return;
             }
             self.protection.set(Protection::Waiting);
+            self.disk.replace(None);
             self.listeners.notify();
         }
         let (source, folders) = (self.source.clone(), self.folders.clone());
@@ -280,14 +287,13 @@ impl EncryptedStore {
             )
             .inspect_err(|error| eprintln!("encrypted files: {error}"))
             .ok()??;
-            let is_encrypted = disk.is_encrypted();
             storage.forget_queued_writes(&queued_writes);
-            *storage.lock_disk() = Some(disk);
-            Some((is_encrypted, imported_names))
+            *storage.lock_disk() = Some(disk.clone());
+            Some((disk, imported_names))
         })
         .await;
         self.announce_set_aside();
-        let Ok(Some((is_encrypted, imported_names))) = result else {
+        let Ok(Some((disk, imported_names))) = result else {
             return;
         };
         for importer in &self.importers {
@@ -295,11 +301,12 @@ impl EncryptedStore {
                 (importer.remove)();
             }
         }
-        self.protection.set(if is_encrypted {
+        self.protection.set(if disk.is_encrypted() {
             Protection::Encrypted
         } else {
             Protection::Unencrypted
         });
+        self.disk.replace(Some(disk));
         self.opening_count.set(self.opening_count.get() + 1);
         self.drain();
         self.listeners.notify();
@@ -376,7 +383,7 @@ impl EncryptedStore {
         });
     }
 
-    fn announce_set_aside(&self) {
+    pub fn announce_set_aside(&self) {
         if self.storage.has_set_aside.swap(false, Ordering::Relaxed) {
             self.set_aside_listeners.notify();
         }

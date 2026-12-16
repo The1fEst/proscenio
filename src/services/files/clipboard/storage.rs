@@ -360,6 +360,10 @@ pub mod tests {
         EntryStorage::new(build_disk(scratch), FOLDER, limits)
     }
 
+    pub fn lock_index(storage: &EntryStorage) -> MutexGuard<'_, ()> {
+        lock(&storage.index_lock)
+    }
+
     pub fn build_png(width: i32, height: i32) -> Vec<u8> {
         let pixbuf = Pixbuf::new(Colorspace::Rgb, false, 8, width, height).unwrap();
         pixbuf.fill(0x3366_99ff);

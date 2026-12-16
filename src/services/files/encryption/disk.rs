@@ -187,6 +187,10 @@ impl Disk {
         result
     }
 
+    pub fn remove_folder(&self, folder: &str) -> io::Result<()> {
+        remove_folder(&self.folders.resolve(folder))
+    }
+
     pub fn set_aside_damaged(&self, name: &str) -> io::Result<()> {
         self.set_aside(&self.resolve(name)).map(drop)
     }
@@ -312,6 +316,13 @@ pub(super) fn prepare_parent(path: &Path) -> io::Result<&Path> {
 
 pub fn create_private_folder(path: &Path) -> io::Result<()> {
     DirBuilder::new().recursive(true).mode(0o700).create(path)
+}
+
+pub fn remove_folder(path: &Path) -> io::Result<()> {
+    match std::fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {

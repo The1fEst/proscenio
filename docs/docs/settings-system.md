@@ -78,7 +78,7 @@ the shell exits. There is nothing to set.
 | Text | Meaning |
 |---|---|
 | Encrypted with the key in your keyring | The files are read and written encrypted. A plain file that could not be converted stays plain until the next start of the shell, which tries again |
-| Waiting for the keyring to be unlocked | The keyring is locked or does not answer, or the encrypted files could not be opened, which the shell prints to its log. The files are neither read nor written |
+| Waiting for the keyring to be unlocked | The keyring is locked or does not answer, or the encrypted files could not be opened, which the shell prints to its log. The files are neither read nor written, except for [new copies of the clipboard history](files.md#encryption) |
 | Not encrypted, because there is no keyring service | The files are written as plain files |
 
 [Encryption](files.md#encryption) lists the files and describes each state.

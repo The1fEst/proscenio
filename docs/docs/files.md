@@ -104,6 +104,8 @@ The files in `generated/`:
 |---|---|
 | `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
 | `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
+| `~/.cache/proscenio/clipboard/` | The shell's own clipboard history, written only when `PROSCENIO_CLIPBOARD_HISTORY=1` is set in the shell's environment, [encrypted](#encryption): one `<id>.enc` per copy with all its types, `<id>.thumbnail.enc` for an image, and `index.json.enc`. It holds at most 750 copies and 256 MiB, and the oldest are removed first; a type that would take a copy past 64 MiB is left out. Copies a password manager marks as secret are not read |
+| `~/.cache/proscenio/clipboard-held/` | Copies made while the keyring is locked, at most 50 and 64 MiB, encrypted with a key that only the running shell has. They move to `clipboard/` once the keyring is unlocked, and are lost when the shell exits before that |
 | `~/.cache/proscenio/package/` | The shell's own update: the downloaded `PKGBUILD`, the build and the built `*.pkg.tar.*` packages with their `.sig` files. At each shell start, all but the two most recently built packages of each package name are removed with their signatures; files that are not named like a package stay |
 | `~/.cache/proscenio/pacman/` | The package databases the update check downloads, so that it needs no root; refreshed by each check and never removed |
 | `~/.cache/proscenio/shell.git/` | A bare mirror of the proscenio repository that lists the commits an update brings; fetched by each check and never removed |
@@ -114,8 +116,8 @@ The files in `generated/`:
 ## Encryption
 
 The shell encrypts the personal files it writes: the notes, the notification history, the images
-notifications send, the list of apps that have sent notifications, the launcher's statistics, and
-the last known position. Their names end in `.enc`.
+notifications send, the list of apps that have sent notifications, the launcher's statistics, the
+last known position, and its own clipboard history. Their names end in `.enc`.
 
 This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
 shows none of their contents. It does not protect them from programs running as the same user, which
@@ -137,7 +139,7 @@ What the shell does depends on the keyring:
 | Keyring | Files |
 |---|---|
 | Unlocked | Read and written encrypted. Once open, they stay open until the shell exits, even when the keyring is locked again |
-| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory, the launcher ranks the apps without the stored counts, schedules that follow the sun use their fixed times until GeoClue answers or the keyring is unlocked, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications, and the launches since the start are added to the stored counts |
+| Locked, or not answering | Neither read nor written, except for `clipboard-held/`, which takes new copies of the clipboard history under a temporary key. The shell does not ask for the keyring's password. New notifications are kept in memory, the launcher ranks the apps without the stored counts, schedules that follow the sun use their fixed times until GeoClue answers or the keyring is unlocked, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications, and the launches since the start are added to the stored counts |
 | No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time, and the notepad shows it under the editor. Encrypted files from before stay as they are |
 
 **Settings › Privacy & Security** shows the current state under
@@ -149,7 +151,8 @@ out the key, counts as locked until that is settled in the keyring's own program
 
 When a keyring becomes available, the plain files are encrypted: each one is written encrypted, read
 back and compared, and only then deleted. Where an encrypted file of the same name exists, the two
-are merged; of two positions, the plain one is kept.
+are merged; of two positions, the plain one is kept. Plain copies of the clipboard history join the
+encrypted ones instead, without being read back; of two equal copies only the newer stays.
 
 ### A lost key
 
@@ -175,9 +178,25 @@ after restoring the old key, close the shell, remove the new key from the keyrin
 
 The cipher is XChaCha20-Poly1305. The header and the path of the file relative to its folder, such
 as `state/notes/3.txt` or `cache/notifications.json`, are authenticated with it, so a file changed
-or moved under another name is refused. Files have the mode 0600 and the folders `notes/` and
-`notifications/` 0700, and every write goes to a `.tmp` file beside the target first and replaces it
-in one rename.
+or moved under another name is refused. Files have the mode 0600 and the folders `notes/`,
+`notifications/`, `clipboard/` and `clipboard-held/` 0700, and every write goes to a `.tmp` file beside
+the target first and replaces it in one rename.
+
+The copies in `clipboard/` and `clipboard-held/` have the format version 2, which is written and
+read in chunks, so that a large one is never in memory whole. Numbers are little-endian unless
+noted:
+
+| Part | Content |
+|---|---|
+| 17 bytes | `PROSCENC`, the version 2 and the key's ID |
+| One segment for each distinct content of the copy | A random 19-byte nonce prefix, then chunks of 64 KiB, the last one shorter, each followed by its 16-byte Poly1305 tag |
+| The metadata segment | The same, holding JSON: the copy's types, size, time and digest, the first 100 characters of a text, the dimensions of an image, and where each segment starts |
+| 8 bytes | The offset of the metadata segment |
+
+The nonce of a chunk is the segment's prefix, the number of the chunk as a big-endian 32-bit integer
+and a byte that is 1 for the last chunk. The header, the path of the file and the number of the
+segment are authenticated with every chunk, so chunks or files that were swapped, reordered or cut
+off are refused, and a chunk is handed to the program that pastes only after it was authenticated.
 
 ## Runtime
 
@@ -187,6 +206,8 @@ These last only as long as the session; most are removed as soon as their job is
 |---|---|
 | `$XDG_RUNTIME_DIR/proscenio/screenshot/image-<monitor>` | A monitor's full capture while a region is being chosen |
 | `$XDG_RUNTIME_DIR/proscenio/cliphist/` | Clipboard images decoded for the launcher; removed when the overview closes |
+| `$XDG_RUNTIME_DIR/proscenio/clipboard/<id>` | A copied image while its thumbnail is made, for the clipboard history described under [Cache](#cache) |
+| `$XDG_RUNTIME_DIR/proscenio/clipboard-entry` | The Hyprland instance and the ID of the last copy in that history, which a restarted shell offers again in the same session |
 | `$XDG_RUNTIME_DIR/proscenio/encryption.lock` | Locked while the shell creates its [encryption key](#encryption), so that only one is created |
 | `$XDG_RUNTIME_DIR/proscenio/cava.conf` | The `cava` config behind the media controls' audio wave |
 | `$XDG_RUNTIME_DIR/proscenio/micgate.png` | The icon of the microphone notification |

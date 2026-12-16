@@ -14,7 +14,7 @@ use crate::core::config::Config;
 use crate::core::process;
 use crate::platform::hyprland::hypr::Events;
 use crate::platform::security::secretservice::SecretService;
-use crate::services::files::clipboard;
+use crate::services::files::clipboard::{self, ClipboardHistory};
 use crate::services::files::cliphist::Cliphist;
 use crate::services::files::encryption::notices;
 use crate::services::files::encryption::{EncryptedStore, Folders};
@@ -82,6 +82,7 @@ pub struct Services {
     pub device_usage: DeviceUsage,
     pub light: Light,
     pub cliphist: Cliphist,
+    _clipboard_history: Option<std::rc::Rc<ClipboardHistory>>,
     pub launch_history: std::rc::Rc<LaunchHistory>,
     pub net: Net,
     pub bluez: Bluez,
@@ -201,6 +202,7 @@ impl Services {
             device_usage,
             light: Light::new(&color, system.clone()),
             cliphist: Cliphist::new(),
+            _clipboard_history: clipboard::start_if_enabled(&encrypted_store),
             launch_history: LaunchHistory::new(&encrypted_store),
             net: Net::new(),
             bluez,

@@ -28,6 +28,7 @@ const DISPATCH_PERIOD: Duration = Duration::from_millis(10);
 #[derive(Clone)]
 pub enum FakeContent {
     Bytes(Vec<u8>),
+    StalledBytes(Vec<u8>),
 }
 
 #[derive(Clone)]
@@ -42,6 +43,8 @@ struct ClipboardState {
     devices: Vec<(ClientId, ObjectId)>,
     source_mime_types: HashMap<ObjectId, Vec<String>>,
     selection: Option<Selection>,
+    requested_mime_types: Vec<String>,
+    stalled_destinations: Vec<OwnedFd>,
 }
 
 type SharedState = Arc<Mutex<ClipboardState>>;
@@ -109,7 +112,10 @@ fn announce(
         );
         return;
     };
-    let data = Arc::new(OfferData { selection });
+    let data = Arc::new(OfferData {
+        state: state.clone(),
+        selection,
+    });
     let Ok(offer) = handle.create_object::<()>(
         client.clone(),
         &EXT_DATA_CONTROL_OFFER_V1_INTERFACE,
@@ -126,6 +132,7 @@ fn announce(
 }
 
 struct OfferData {
+    state: SharedState,
     selection: Selection,
 }
 
@@ -142,6 +149,7 @@ impl ObjectData<()> for OfferData {
             (args.next(), args.next())
         {
             let name = name.into_string().unwrap();
+            lock(&self.state).requested_mime_types.push(name.clone());
             match &self.selection {
                 Selection::Client { source } => {
                     let fd = Argument::Fd(destination.as_raw_fd());
@@ -153,7 +161,7 @@ impl ObjectData<()> for OfferData {
                         .iter()
                         .find(|(other_name, _)| *other_name == name)
                         .unwrap();
-                    Self::write(content.1.clone(), destination);
+                    self.write(content.1.clone(), destination);
                 }
             }
         }
@@ -164,13 +172,17 @@ impl ObjectData<()> for OfferData {
 }
 
 impl OfferData {
-    fn write(content: FakeContent, destination: OwnedFd) {
+    fn write(&self, content: FakeContent, destination: OwnedFd) {
         let mut file = File::from(destination);
         match content {
             FakeContent::Bytes(bytes) => {
                 std::thread::spawn(move || {
                     let _ = file.write_all(&bytes);
                 });
+            }
+            FakeContent::StalledBytes(bytes) => {
+                let _ = file.write_all(&bytes);
+                lock(&self.state).stalled_destinations.push(file.into());
             }
         }
     }
@@ -352,8 +364,20 @@ impl FakeCompositor {
         reader
     }
 
+    pub fn client_mime_types(&self) -> Option<Vec<String>> {
+        let state = lock(&self.state);
+        match &state.selection {
+            Some(Selection::Client { source }) => Some(state.source_mime_types[source].clone()),
+            _ => None,
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         lock(&self.state).selection.is_none()
+    }
+
+    pub fn requested_mime_types(&self) -> Vec<String> {
+        lock(&self.state).requested_mime_types.clone()
     }
 
     fn set_selection(&self, selection: Option<Selection>) {
