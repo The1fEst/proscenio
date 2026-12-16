@@ -65,7 +65,9 @@ impl SegmentFile {
         self.file
             .read_exact_at(buffer, offset)
             .map_err(|error| match error.kind() {
-                io::ErrorKind::UnexpectedEof => io::ErrorKind::InvalidData.into(),
+                io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidInput => {
+                    io::ErrorKind::InvalidData.into()
+                }
                 _ => error,
             })
     }
@@ -563,8 +565,14 @@ mod tests {
             ..segments[0]
         };
         scratch.write(PATH, &sealed_bytes);
-        let error = read(&open(&disk, NAME), &shortened_segment).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        let unreachable_segment = Segment {
+            offset: u64::MAX,
+            ..segments[0]
+        };
+        for segment in [shortened_segment, unreachable_segment] {
+            let error = read(&open(&disk, NAME), &segment).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        }
     }
 
     #[test]

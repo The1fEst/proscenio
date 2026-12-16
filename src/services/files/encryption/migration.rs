@@ -20,7 +20,7 @@ pub type Merge = fn(stored_bytes: &[u8], recent_bytes: &[u8]) -> Vec<u8>;
 pub struct FileGroup {
     pub folder: &'static str,
     pub contains: fn(&str) -> bool,
-    pub merge: Merge,
+    pub merge: Option<Merge>,
 }
 
 pub struct Import {
@@ -176,7 +176,8 @@ fn merge_queued_write(
         .iter()
         .find(|group| group.folder == folder && (group.contains)(file_name))
         .ok_or(io::ErrorKind::InvalidInput)?;
-    write_merged(disk, &write.name, &write.bytes, group.merge)?;
+    let merge = group.merge.ok_or(io::ErrorKind::InvalidInput)?;
+    write_merged(disk, &write.name, &write.bytes, merge)?;
     remove_if_present(&folders.resolve(&write.name))
 }
 
@@ -189,7 +190,9 @@ fn migrate(disk: &Disk, folders: &Folders, groups: &[FileGroup]) {
         for file_name in file_names {
             let name = format!("{}/{file_name}", group.folder);
             if (group.contains)(&file_name) {
-                report(&name, migrate_file(disk, folders, &name, group.merge));
+                if let Some(merge) = group.merge {
+                    report(&name, migrate_file(disk, folders, &name, merge));
+                }
             } else if [STAGING_SUFFIX, LEGACY_STAGING_SUFFIX]
                 .iter()
                 .filter_map(|suffix| file_name.strip_suffix(suffix))

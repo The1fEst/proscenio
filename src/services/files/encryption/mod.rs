@@ -4,7 +4,6 @@ mod document;
 pub mod fakes;
 mod migration;
 pub mod notices;
-#[cfg_attr(not(test), expect(dead_code))]
 mod segments;
 
 use gtk4::gio;
@@ -19,11 +18,12 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::security::keysource::KeySource;
-use disk::{Disk, Job, QueuedWrite};
-pub use disk::{Folders, Listing};
+pub use disk::{Disk, Folders, Listing, create_private_file, create_private_folder};
+use disk::{Job, QueuedWrite};
 pub use document::Document;
 pub use migration::{FileGroup, Merge};
 use migration::{Import, OpenResult};
+pub use segments::{SealedFile, Segment, SegmentReader, SegmentStream, SegmentWriter};
 
 const REFRESH_PAUSE: Duration = Duration::from_secs(1);
 

@@ -17,7 +17,7 @@ const IMAGE_FOLDER: &str = "cache/notifications";
 pub(super) const FILE_GROUP: FileGroup = FileGroup {
     folder: IMAGE_FOLDER,
     contains: is_image_file_name,
-    merge: |_, recent_bytes| recent_bytes.to_vec(),
+    merge: Some(|_, recent_bytes| recent_bytes.to_vec()),
 };
 
 #[derive(Debug, PartialEq)]

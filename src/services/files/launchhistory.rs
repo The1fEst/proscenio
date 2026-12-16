@@ -9,7 +9,7 @@ const FILE_NAME: &str = "state/frecency.json";
 pub const FILE_GROUP: FileGroup = FileGroup {
     folder: "state",
     contains: |file_name| file_name == "frecency.json",
-    merge: frecency::merge_files,
+    merge: Some(frecency::merge_files),
 };
 
 pub struct LaunchHistory {

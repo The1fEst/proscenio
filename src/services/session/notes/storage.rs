@@ -16,12 +16,12 @@ pub const FILE_GROUPS: [FileGroup; 2] = [
     FileGroup {
         folder: FOLDER,
         contains: |file_name| file_name == INDEX_NAME,
-        merge: merge_index_files,
+        merge: Some(merge_index_files),
     },
     FileGroup {
         folder: FOLDER,
         contains: |file_name| parse_note_file_name(file_name).is_some(),
-        merge: merge_note_files,
+        merge: Some(merge_note_files),
     },
 ];
 

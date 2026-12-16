@@ -24,7 +24,7 @@ const CACHE_LOAD_TIMEOUT: Duration = Duration::from_secs(5);
 pub const FILE_GROUP: FileGroup = FileGroup {
     folder: "state",
     contains: |file_name| file_name == "location.json",
-    merge: |stored_bytes, recent_bytes| pick_valid(recent_bytes, stored_bytes),
+    merge: Some(|stored_bytes, recent_bytes| pick_valid(recent_bytes, stored_bytes)),
 };
 
 pub const IMPORTER: Importer = Importer {
@@ -376,9 +376,12 @@ mod tests {
         );
         assert_eq!((IMPORTER.merge)(&stored_bytes, &legacy_bytes), stored_bytes);
         assert_eq!((IMPORTER.merge)(b"{ broken", &legacy_bytes), legacy_bytes);
-        assert_eq!((FILE_GROUP.merge)(&stored_bytes, b""), stored_bytes);
         assert_eq!(
-            (FILE_GROUP.merge)(&legacy_bytes, &stored_bytes),
+            (FILE_GROUP.merge.unwrap())(&stored_bytes, b""),
+            stored_bytes
+        );
+        assert_eq!(
+            (FILE_GROUP.merge.unwrap())(&legacy_bytes, &stored_bytes),
             stored_bytes
         );
     }

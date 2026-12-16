@@ -231,12 +231,12 @@ pub fn build_groups() -> Vec<FileGroup> {
         FileGroup {
             folder: "state",
             contains: |file_name| file_name == "log.txt",
-            merge: append,
+            merge: Some(append),
         },
         FileGroup {
             folder: "state/notes",
             contains: |file_name| file_name.ends_with(".txt"),
-            merge: append,
+            merge: Some(append),
         },
     ]
 }

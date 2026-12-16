@@ -1,0 +1,86 @@
+use serde_json::{Value, json};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::entry::{Entry, EntryId};
+
+#[derive(Clone, Copy)]
+pub struct Limits {
+    pub entry_count: usize,
+    pub total_bytes: u64,
+    pub entry_bytes: u64,
+}
+
+#[derive(Default)]
+pub struct Index {
+    pub entries: Vec<Entry>,
+}
+
+impl Index {
+    pub fn parse(bytes: &[u8]) -> Option<Self> {
+        let value: Value = serde_json::from_slice(bytes).ok()?;
+        let entries = value["entries"]
+            .as_array()?
+            .iter()
+            .map(Entry::from_json)
+            .collect::<Option<_>>()?;
+        Some(Index { entries })
+    }
+
+    pub fn serialize(&self) -> Vec<u8> {
+        let entries: Vec<Value> = self.entries.iter().map(Entry::to_json).collect();
+        json!({ "entries": entries }).to_string().into_bytes()
+    }
+
+    pub fn add(&mut self, entry: Entry) -> Vec<EntryId> {
+        let (equal_entries, other_entries) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition::<Vec<Entry>, _>(|other_entry| {
+                other_entry.digest == entry.digest || other_entry.id == entry.id
+            });
+        self.entries = other_entries;
+        let mut entries = equal_entries;
+        entries.push(entry);
+        entries.sort_by_key(|entry| entry.time_ms);
+        let Some(newest_entry) = entries.pop() else {
+            return Vec::new();
+        };
+        let index = self
+            .entries
+            .partition_point(|other_entry| other_entry.time_ms > newest_entry.time_ms);
+        let newest_id = newest_entry.id.clone();
+        self.entries.insert(index, newest_entry);
+        entries
+            .into_iter()
+            .map(|entry| entry.id)
+            .filter(|id| *id != newest_id)
+            .collect()
+    }
+
+    pub fn evict(&mut self, limits: &Limits) -> Vec<EntryId> {
+        let mut total_bytes = 0;
+        let kept_count = self
+            .entries
+            .iter()
+            .take(limits.entry_count)
+            .take_while(|entry| {
+                total_bytes += entry.size_bytes;
+                total_bytes <= limits.total_bytes
+            })
+            .count()
+            .max(1)
+            .min(self.entries.len());
+        self.entries
+            .split_off(kept_count)
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect()
+    }
+
+    pub fn compute_next_time(&self) -> u64 {
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as u64);
+        let newest_ms = self.entries.first().map_or(0, |entry| entry.time_ms);
+        now_ms.max(newest_ms + 1)
+    }
+}

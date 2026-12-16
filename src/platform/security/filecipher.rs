@@ -1,9 +1,10 @@
 use chacha20poly1305::aead::AeadInOut;
 use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
+use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use std::io;
 
-use super::keysource::Key;
+use super::keysource::{KEY_BYTES, Key};
 
 const VERSION: &[u8; 9] = b"PROSCENC\x01";
 const CHUNKED_VERSION: &[u8; 9] = b"PROSCENC\x02";
@@ -55,6 +56,14 @@ impl FileCipher {
 
     pub fn chunked_header(&self) -> &[u8; HEADER_BYTES] {
         &self.chunked_header
+    }
+
+    pub fn derive_key(&self, purpose: &str) -> [u8; KEY_BYTES] {
+        let mut key = [0; KEY_BYTES];
+        Hkdf::<Sha256>::new(None, self.key.as_bytes())
+            .expand(purpose.as_bytes(), &mut key)
+            .expect("the length is valid for SHA-256");
+        key
     }
 
     pub fn seal(

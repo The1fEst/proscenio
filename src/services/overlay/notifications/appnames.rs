@@ -10,7 +10,7 @@ pub(super) const FILE_NAME: &str = "state/notification-apps.json";
 pub(super) const FILE_GROUP: FileGroup = FileGroup {
     folder: "state",
     contains: |file_name| file_name == "notification-apps.json",
-    merge: merge_app_name_files,
+    merge: Some(merge_app_name_files),
 };
 
 pub const IMPORTER: Importer = Importer {

@@ -11,6 +11,7 @@ use crate::core::paths;
 use crate::platform::security::filecipher::{
     FileCipher, HEADER_BYTES, NO_SOURCE, OVERHEAD_BYTES, OpenedFile, SourceDigest,
 };
+use crate::platform::security::keysource::KEY_BYTES;
 
 pub(super) const SEALED_SUFFIX: &str = ".enc";
 const UNREADABLE_SUFFIX: &str = ".unreadable";
@@ -101,7 +102,7 @@ pub struct Disk {
 }
 
 impl Disk {
-    pub(super) fn new(
+    pub fn new(
         folders: Folders,
         cipher: Option<FileCipher>,
         has_set_aside: Arc<AtomicBool>,
@@ -113,7 +114,6 @@ impl Disk {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn to_plain(&self) -> Self {
         Disk {
             cipher: None,
@@ -121,7 +121,7 @@ impl Disk {
         }
     }
 
-    pub(super) fn is_encrypted(&self) -> bool {
+    pub fn is_encrypted(&self) -> bool {
         self.cipher.is_some()
     }
 
@@ -132,7 +132,7 @@ impl Disk {
         }
     }
 
-    pub(super) fn read(&self, name: &str, max_bytes: u64) -> io::Result<Option<OpenedFile>> {
+    pub fn read(&self, name: &str, max_bytes: u64) -> io::Result<Option<OpenedFile>> {
         let Some(cipher) = &self.cipher else {
             let bytes = read_limited(&self.folders.resolve(name), max_bytes)?;
             return Ok(bytes.map(|bytes| OpenedFile {
@@ -158,12 +158,43 @@ impl Disk {
         ))
     }
 
-    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn derive_key(&self, purpose: &str) -> [u8; KEY_BYTES] {
+        self.cipher
+            .as_ref()
+            .map_or([0; KEY_BYTES], |cipher| cipher.derive_key(purpose))
+    }
+
+    pub fn runtime_folder(&self) -> &Path {
+        &self.folders.runtime
+    }
+
+    pub fn remove_staging_files(&self, folder: &str) -> io::Result<()> {
+        self.remove_matching(folder, |file_name| file_name.ends_with(STAGING_SUFFIX))
+    }
+
+    pub fn remove_unreadable_files(&self, folder: &str) -> io::Result<()> {
+        self.remove_matching(folder, |file_name| file_name.contains(UNREADABLE_SUFFIX))
+    }
+
+    fn remove_matching(&self, folder: &str, is_match: impl Fn(&str) -> bool) -> io::Result<()> {
+        let mut result = Ok(());
+        for file_name in self.folders.list(folder)? {
+            if is_match(&file_name) {
+                let path = self.folders.resolve(&format!("{folder}/{file_name}"));
+                result = result.and(remove_if_present(&path));
+            }
+        }
+        result
+    }
+
+    pub fn set_aside_damaged(&self, name: &str) -> io::Result<()> {
+        self.set_aside(&self.resolve(name)).map(drop)
+    }
+
     pub fn create_segments(&self, name: &str) -> io::Result<SegmentWriter> {
         SegmentWriter::create(self.resolve(name), name, self.cipher.clone())
     }
 
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn open_segments(&self, name: &str) -> io::Result<Option<SegmentReader>> {
         SegmentReader::open(&self.resolve(name), name, self.cipher.clone())
     }
@@ -198,12 +229,7 @@ impl Disk {
         Ok(unreadable_path)
     }
 
-    pub(super) fn write(
-        &self,
-        name: &str,
-        bytes: &[u8],
-        source_digest: &SourceDigest,
-    ) -> io::Result<()> {
+    pub fn write(&self, name: &str, bytes: &[u8], source_digest: &SourceDigest) -> io::Result<()> {
         let path = self.resolve(name);
         match &self.cipher {
             Some(cipher) => replace_file(&path, &cipher.seal(name, bytes, source_digest)?),
@@ -211,18 +237,18 @@ impl Disk {
         }
     }
 
-    fn remove(&self, name: &str) -> io::Result<()> {
+    pub fn remove(&self, name: &str) -> io::Result<()> {
         if self.is_encrypted() {
             remove_if_present(&self.folders.resolve_sealed(name))?;
         }
         remove_if_present(&self.folders.resolve(name))
     }
 
-    pub(super) fn has_unconverted_copy(&self, name: &str) -> io::Result<bool> {
+    pub fn has_unconverted_copy(&self, name: &str) -> io::Result<bool> {
         Ok(self.is_encrypted() && self.folders.resolve(name).try_exists()?)
     }
 
-    pub(super) fn list(&self, folder: &str) -> io::Result<Listing> {
+    pub fn list(&self, folder: &str) -> io::Result<Listing> {
         let mut listing = Listing::default();
         for file_name in self.folders.list(folder)? {
             let (name, suffix) = match file_name.split_once(SEALED_SUFFIX) {
@@ -280,11 +306,12 @@ fn rename_unreadable(path: &Path) -> io::Result<PathBuf> {
 
 pub(super) fn prepare_parent(path: &Path) -> io::Result<&Path> {
     let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(parent)?;
+    create_private_folder(parent)?;
     Ok(parent)
+}
+
+pub fn create_private_folder(path: &Path) -> io::Result<()> {
+    DirBuilder::new().recursive(true).mode(0o700).create(path)
 }
 
 fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -305,7 +332,7 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.sync_all()
 }
 
-pub(super) fn create_private_file(path: &Path) -> io::Result<File> {
+pub fn create_private_file(path: &Path) -> io::Result<File> {
     remove_if_present(path)?;
     OpenOptions::new()
         .read(true)

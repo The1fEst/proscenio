@@ -14,6 +14,7 @@ use crate::core::config::Config;
 use crate::core::process;
 use crate::platform::hyprland::hypr::Events;
 use crate::platform::security::secretservice::SecretService;
+use crate::services::files::clipboard;
 use crate::services::files::cliphist::Cliphist;
 use crate::services::files::encryption::notices;
 use crate::services::files::encryption::{EncryptedStore, Folders};
@@ -130,7 +131,11 @@ impl Services {
             [
                 &notifications::FILE_GROUPS[..],
                 &notes::storage::FILE_GROUPS,
-                &[launchhistory::FILE_GROUP, location::FILE_GROUP],
+                &[
+                    launchhistory::FILE_GROUP,
+                    location::FILE_GROUP,
+                    clipboard::FILE_GROUP,
+                ],
             ]
             .concat(),
             vec![notifications::appnames::IMPORTER, location::IMPORTER],

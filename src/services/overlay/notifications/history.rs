@@ -12,7 +12,7 @@ pub(super) const FILE_NAME: &str = "cache/notifications.json";
 pub(super) const FILE_GROUP: FileGroup = FileGroup {
     folder: "cache",
     contains: |file_name| file_name == "notifications.json",
-    merge: merge_history_files,
+    merge: Some(merge_history_files),
 };
 
 pub(super) type HistoryKey = (u32, i64);
