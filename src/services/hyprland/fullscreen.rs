@@ -53,19 +53,32 @@ fn find_covered_monitors(snapshot: &Snapshot) -> HashSet<String> {
         .iter()
         .filter_map(|monitor| {
             let name = monitor.get("name").and_then(Value::as_str)?;
-            let active_workspace_id = monitor
-                .pointer("/activeWorkspace/id")
-                .and_then(Value::as_i64)?;
             clients
                 .iter()
                 .any(|client| {
                     client.get("fullscreen").and_then(Value::as_i64) == Some(2)
-                        && client.pointer("/workspace/id").and_then(Value::as_i64)
-                            == Some(active_workspace_id)
+                        && is_on_shown_workspace(monitor, client)
                 })
                 .then(|| name.to_owned())
         })
         .collect()
+}
+
+pub fn is_on_shown_workspace(monitor: &Value, client: &Value) -> bool {
+    let shown_special_name = monitor
+        .pointer("/specialWorkspace/name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty());
+    if shown_special_name.is_some()
+        && client.pointer("/workspace/name").and_then(Value::as_str) == shown_special_name
+    {
+        return true;
+    }
+    let active_workspace_id = monitor
+        .pointer("/activeWorkspace/id")
+        .and_then(Value::as_i64);
+    active_workspace_id.is_some()
+        && client.pointer("/workspace/id").and_then(Value::as_i64) == active_workspace_id
 }
 
 #[cfg(test)]
@@ -97,5 +110,30 @@ mod tests {
             ..snapshot
         };
         assert!(find_covered_monitors(&unread_snapshot).is_empty());
+    }
+
+    #[test]
+    fn a_fullscreen_window_on_a_shown_special_workspace_covers_its_monitor() {
+        let empty_workspace = json!({"address": "", "type": "", "name": ""});
+        let snapshot = Snapshot {
+            monitors: Some(vec![
+                json!({"name": "DP-1", "activeWorkspace": {"id": 1}, "specialWorkspace": {
+                    "address": "special:games", "type": "special", "name": "special:games"}}),
+                json!({"name": "DP-2", "activeWorkspace": {"id": 2}, "specialWorkspace": empty_workspace}),
+                json!({"name": "HDMI-A-1", "activeWorkspace": {"id": 3}, "specialWorkspace": {
+                    "address": "special:other", "type": "special", "name": "special:other"}}),
+            ]),
+            clients: Some(vec![
+                json!({"fullscreen": 2, "workspace": {
+                    "address": "special:games", "type": "special", "name": "special:games"}}),
+                json!({"fullscreen": 2, "workspace": {
+                    "address": "special:hidden", "type": "special", "name": "special:hidden"}}),
+            ]),
+            ..Snapshot::default()
+        };
+        assert_eq!(
+            find_covered_monitors(&snapshot),
+            HashSet::from(["DP-1".to_owned()])
+        );
     }
 }

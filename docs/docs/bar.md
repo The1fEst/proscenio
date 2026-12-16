@@ -44,9 +44,9 @@ surfaces, so no sidebar, dock or desktop background either.
 
 The bar hides:
 
-- while a fullscreen window covers the active workspace of its screen. A 1×1 transparent surface on
-  the background layer (namespace `proscenio:barReserve`) keeps the bar's exclusive zone in the
-  meantime;
+- while a fullscreen window covers the active workspace of its screen or the special workspace
+  shown there. A 1×1 transparent surface on the background layer (namespace `proscenio:barReserve`)
+  keeps the bar's exclusive zone in the meantime;
 - when told to, on every screen at once:
 
 | Shortcut | IPC call | Effect |

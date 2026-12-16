@@ -27,8 +27,8 @@ Most of what follows is set on the **Appearance › Background** page of the set
   once.
 
 **Fullscreen windows.** With `background.hideWhenFullscreen` on (the default, *Hide when a window
-is fullscreen*), the background hides while a fullscreen window is on the workspace the monitor
-shows. Only real fullscreen counts; a maximized window does not.
+is fullscreen*), the background hides while a fullscreen window is on the workspace, or the
+special workspace, the monitor shows. Only real fullscreen counts; a maximized window does not.
 
 **Video wallpapers.** A `wallpaperPath` ending in `.mp4`, `.webm`, `.mkv`, `.avi` or `.mov` is
 played by `mpvpaper`, one instance per monitor, started when the wallpaper is picked (see

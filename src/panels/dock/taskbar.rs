@@ -1,10 +1,10 @@
 use gtk4::glib;
 use gtk4::glib::IntoGStr;
 use serde_json::Value;
-use std::collections::HashMap;
 
 use crate::panels::dock::preview::Target;
 use crate::platform::hyprland::hypr;
+use crate::services::hyprland::fullscreen::is_on_shown_workspace;
 
 pub(super) const SEPARATOR: &str = "SEPARATOR";
 
@@ -27,7 +27,7 @@ pub(super) struct WindowList {
     pub(super) focused_address: String,
     pub(super) clients: Vec<Value>,
     pub(super) shown_special_workspaces: Option<Vec<String>>,
-    pub(super) visible_workspace_ids: HashMap<String, Vec<i64>>,
+    pub(super) monitors: Vec<Value>,
 }
 
 pub(super) fn fetch_windows() -> WindowList {
@@ -55,37 +55,25 @@ pub(super) fn fetch_windows() -> WindowList {
             .map(str::to_owned)
             .collect()
     });
-    let visible_workspace_ids = monitors
-        .iter()
-        .flatten()
-        .filter_map(|monitor| {
-            let name = monitor.get("name")?.as_str()?.to_owned();
-            let ids = ["/activeWorkspace/id", "/specialWorkspace/id"]
-                .iter()
-                .filter_map(|pointer| monitor.pointer(pointer)?.as_i64())
-                .filter(|id| *id != 0)
-                .collect();
-            Some((name, ids))
-        })
-        .collect();
     WindowList {
         focused_address,
         clients,
         shown_special_workspaces,
-        visible_workspace_ids,
+        monitors: monitors.unwrap_or_default(),
     }
 }
 
 pub(super) fn is_monitor_idle(windows: &WindowList, connector: &str) -> bool {
-    let Some(visible_ids) = windows.visible_workspace_ids.get(connector) else {
+    let Some(monitor) = windows
+        .monitors
+        .iter()
+        .find(|monitor| monitor.get("name").and_then(Value::as_str) == Some(connector))
+    else {
         return true;
     };
     !windows.clients.iter().any(|client| {
         client.get("mapped").and_then(Value::as_bool) != Some(false)
-            && client
-                .pointer("/workspace/id")
-                .and_then(Value::as_i64)
-                .is_some_and(|id| visible_ids.contains(&id))
+            && is_on_shown_workspace(monitor, client)
     })
 }
 
@@ -293,7 +281,7 @@ mod tests {
                     client("0x4", "kitty", false),
                 ],
                 shown_special_workspaces: None,
-                visible_workspace_ids: HashMap::new(),
+                monitors: Vec::new(),
             },
             |_| false,
         );
@@ -342,7 +330,7 @@ mod tests {
                         client("0x3", "special", "special:magic"),
                     ],
                     shown_special_workspaces,
-                    visible_workspace_ids: HashMap::new(),
+                    monitors: Vec::new(),
                 },
                 |_| false,
             );
@@ -369,27 +357,55 @@ mod tests {
 
     #[test]
     fn a_monitor_is_idle_while_no_mapped_window_is_on_the_workspaces_it_shows() {
-        let client = |workspace_id: i64, is_mapped: bool| serde_json::json!({"mapped": is_mapped, "workspace": {"id": workspace_id}});
+        let make_special_workspace =
+            |name: &str| serde_json::json!({"address": name, "type": "special", "name": name});
+        let empty_workspace = serde_json::json!({"address": "", "type": "", "name": ""});
+        let client = |workspace: Value, is_mapped: bool| serde_json::json!({"mapped": is_mapped, "workspace": workspace});
+        let make_normal_workspace = |id: i64| serde_json::json!({"id": id, "name": id.to_string()});
         let is_idle = |client: Value| {
             is_monitor_idle(
                 &WindowList {
                     focused_address: "0x1".to_owned(),
                     clients: vec![client],
                     shown_special_workspaces: None,
-                    visible_workspace_ids: HashMap::from([
-                        ("DP-1".to_owned(), vec![1, -98]),
-                        ("DP-2".to_owned(), vec![2, -97]),
-                    ]),
+                    monitors: vec![
+                        serde_json::json!({"name": "DP-1", "activeWorkspace": {"id": 1}, "specialWorkspace": make_special_workspace("special:games")}),
+                        serde_json::json!({"name": "DP-2", "activeWorkspace": {"id": 2}, "specialWorkspace": empty_workspace}),
+                        serde_json::json!({"name": "HDMI-A-1", "activeWorkspace": {"id": 3}, "specialWorkspace": make_special_workspace("special:magic")}),
+                    ],
                 },
                 "DP-2",
             )
         };
-        assert!(is_idle(client(1, true)));
-        assert!(is_idle(client(-98, true)));
-        assert!(is_idle(client(-99, true)));
-        assert!(is_idle(client(2, false)));
-        assert!(!is_idle(client(2, true)));
-        assert!(!is_idle(client(-97, true)));
+        assert!(is_idle(client(make_normal_workspace(1), true)));
+        assert!(is_idle(client(
+            make_special_workspace("special:games"),
+            true
+        )));
+        assert!(is_idle(client(make_normal_workspace(2), false)));
+        assert!(!is_idle(client(make_normal_workspace(2), true)));
+
+        let is_hdmi_idle = |client: Value| {
+            is_monitor_idle(
+                &WindowList {
+                    focused_address: "0x1".to_owned(),
+                    clients: vec![client],
+                    shown_special_workspaces: None,
+                    monitors: vec![
+                        serde_json::json!({"name": "HDMI-A-1", "activeWorkspace": {"id": 3}, "specialWorkspace": make_special_workspace("special:magic")}),
+                    ],
+                },
+                "HDMI-A-1",
+            )
+        };
+        assert!(!is_hdmi_idle(client(
+            make_special_workspace("special:magic"),
+            true
+        )));
+        assert!(is_hdmi_idle(client(
+            make_special_workspace("special:games"),
+            true
+        )));
     }
 
     #[test]
@@ -457,7 +473,7 @@ mod tests {
                 focused_address: String::new(),
                 clients: vec![client("0x1"), client("0x2")],
                 shown_special_workspaces: None,
-                visible_workspace_ids: HashMap::new(),
+                monitors: Vec::new(),
             },
             |address| address == "0x2",
         );

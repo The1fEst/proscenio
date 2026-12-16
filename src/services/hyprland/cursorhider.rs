@@ -3,6 +3,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::platform::hyprland::hypr::{self, Events};
+use crate::services::hyprland::fullscreen::is_on_shown_workspace;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 
 const OPTION: &str = "cursor:hide_on_key_press";
@@ -121,14 +122,11 @@ fn is_fullscreen_focused(snapshot: &Snapshot) -> bool {
         return false;
     };
     let monitor_id = monitor.get("id").and_then(Value::as_i64);
-    let workspace_id = monitor
-        .pointer("/activeWorkspace/id")
-        .and_then(Value::as_i64);
     clients.iter().any(|client| {
         client.get("focusHistoryID").and_then(Value::as_i64) == Some(0)
             && client.get("fullscreen").and_then(Value::as_i64) == Some(FULLSCREEN_MODE)
             && client.get("monitor").and_then(Value::as_i64) == monitor_id
-            && client.pointer("/workspace/id").and_then(Value::as_i64) == workspace_id
+            && is_on_shown_workspace(monitor, client)
     })
 }
 
@@ -179,5 +177,26 @@ mod tests {
         assert!(!is_fullscreen_focused(&snapshot(client(0, 2, 1, 2))));
         assert!(!is_fullscreen_focused(&snapshot(client(0, 2, 0, 3))));
         assert!(!is_fullscreen_focused(&Snapshot::default()));
+    }
+
+    #[test]
+    fn a_focused_fullscreen_window_on_the_shown_special_workspace_counts() {
+        let special_workspace =
+            json!({"address": "special:games", "type": "special", "name": "special:games"});
+        let empty_workspace = json!({"address": "", "type": "", "name": ""});
+        let is_focused = |shown_workspace: &Value, workspace: &Value| {
+            is_fullscreen_focused(&Snapshot {
+                monitors: Some(vec![json!({
+                    "id": 0, "focused": true,
+                    "activeWorkspace": {"id": 1}, "specialWorkspace": shown_workspace,
+                })]),
+                clients: Some(vec![json!({
+                    "focusHistoryID": 0, "fullscreen": 2, "monitor": 0, "workspace": workspace,
+                })]),
+                ..Snapshot::default()
+            })
+        };
+        assert!(is_focused(&special_workspace, &special_workspace));
+        assert!(!is_focused(&empty_workspace, &special_workspace));
     }
 }

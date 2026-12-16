@@ -230,10 +230,11 @@ delays. The bar's clock keeps its own timer, aligned to the minute, or ticking e
 
 ## Fullscreen windows
 
-On a monitor whose active workspace shows a real fullscreen window (Hyprland's `fullscreen` state 2),
-the permanent surfaces step aside: the bar, the dock with its trigger strip, and the screen corners
-hide, and so does the background unless `background.hideWhenFullscreen` is off. The corners stay when
-`appearance.fakeScreenRounding` is 1, which asks for them over fullscreen windows too.
+On a monitor whose active workspace, or shown special workspace, holds a real fullscreen window
+(Hyprland's `fullscreen` state 2), the permanent surfaces step aside: the bar, the dock with its
+trigger strip, and the screen corners hide, and so does the background unless
+`background.hideWhenFullscreen` is off. The corners stay when `appearance.fakeScreenRounding` is 1,
+which asks for them over fullscreen windows too.
 
 `src/services/hyprland/fullscreen.rs` keeps the set of covered monitors. It reads them from the
 snapshot in `src/services/hyprland/hyprstate.rs`, which reads `monitors`, `workspaces` and `clients` over
