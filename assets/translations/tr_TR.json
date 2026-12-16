@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Notlarınız okunamadı",
   "Shell data": "Kabuk verileri",
   "Encrypted with the key in your keyring": "Anahtar halkanızdaki anahtarla şifreli",
-  "Waiting for the keyring to be unlocked": "Anahtar halkasının kilidinin açılması bekleniyor"
+  "Waiting for the keyring to be unlocked": "Anahtar halkasının kilidinin açılması bekleniyor",
+  "Linear light blending": "Doğrusal ışıkta harmanlama",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ekranlarda; açık kenarlar ve metin daha kalın görünür, karartma ise daha zayıftır"
 }

@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "לא ניתן היה לקרוא את הפתקים שלך",
   "Shell data": "נתוני המעטפת",
   "Encrypted with the key in your keyring": "מוצפן במפתח שבשרשרת המפתחות שלך",
-  "Waiting for the keyring to be unlocked": "ממתין לביטול הנעילה של שרשרת המפתחות"
+  "Waiting for the keyring to be unlocked": "ממתין לביטול הנעילה של שרשרת המפתחות",
+  "Linear light blending": "מיזוג באור ליניארי",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "בצגי HDR; קצוות בהירים וטקסט נראים עבים יותר, וההעמעום חלש יותר"
 }

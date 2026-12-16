@@ -5,8 +5,9 @@ use std::rc::Rc;
 use super::primary::{can_turn_off, find_primary_for_mirror, next_primary};
 use super::rules::{keyed_combo, keyed_combo_in, option_spin};
 use super::{
-    AUTO_HDR, AUTO_HDR_MODES, GLOBAL_VRR, GLOBAL_VRR_MODES, MainWidgets, ROTATIONS, State, TEARING,
-    VRR, Widgets, ZERO_SCALING, show_write_errors,
+    AUTO_HDR, AUTO_HDR_MODES, GLOBAL_VRR, GLOBAL_VRR_MODES, LINEAR_BLENDING, MainWidgets,
+    ROTATIONS, State, TEARING, VRR, Widgets, ZERO_SCALING, is_linear_blending_on,
+    show_write_errors, to_linear_blending_value,
 };
 use crate::core::i18n::tr;
 use crate::panels::settings::arrangement::Arrangement;
@@ -303,6 +304,18 @@ pub fn build(context: &Context) -> Rc<Page> {
             }
         }
     });
+    let linear_blending_switch = hyprrows::option_switch(
+        &page,
+        &all_displays_section,
+        &state.options,
+        ("contrast", tr("Linear light blending")),
+        |options| is_linear_blending_on(options.number_or(LINEAR_BLENDING, 0.0)),
+        |options, is_on| options.set(LINEAR_BLENDING, to_linear_blending_value(is_on)),
+    );
+    page.tip(
+        &linear_blending_switch.button,
+        &tr("On HDR displays; light edges and text look thicker, and dimming is weaker"),
+    );
     let global_vrr_section = page.subsection(
         &all_displays_section,
         &tr("Variable refresh rate"),
@@ -371,6 +384,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             vrr_notice,
             auto_hdr_root: Page::subsection_root(&auto_hdr_section),
             auto_hdr_combo,
+            linear_blending_root: linear_blending_switch.button.clone().upcast(),
             global_vrr_combo,
             global_vrr_notice,
         }),

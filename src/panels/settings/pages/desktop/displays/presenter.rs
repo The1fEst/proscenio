@@ -5,8 +5,8 @@ use std::rc::Rc;
 use super::primary::can_turn_off;
 use super::rules::{DEPTHS, EOTFS, FORCE_MODES};
 use super::{
-    AUTO_HDR, AUTO_HDR_MODES, ColorWidgets, GLOBAL_VRR, MainWidgets, ROTATIONS, State, VRR,
-    can_change_global_vrr, color_profiles,
+    AUTO_HDR, AUTO_HDR_MODES, ColorWidgets, GLOBAL_VRR, LINEAR_BLENDING, MainWidgets, ROTATIONS,
+    State, VRR, can_change_global_vrr, color_profiles, is_linear_blending_on,
 };
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::Choice;
@@ -203,6 +203,11 @@ impl State {
         let is_auto_hdr_changed = self.options.number_or(AUTO_HDR, 1.0) as i64 != 1;
         widgets.auto_hdr_root.set_visible(
             is_auto_hdr_changed || enabled_monitors().any(|other| self.offers_hdr(other)),
+        );
+        let is_linear_blending_changed =
+            is_linear_blending_on(self.options.number_or(LINEAR_BLENDING, 0.0));
+        widgets.linear_blending_root.set_visible(
+            is_linear_blending_changed || enabled_monitors().any(|other| self.offers_hdr(other)),
         );
         widgets.vrr_combo.set_items(
             &labels(&VRR),

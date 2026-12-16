@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "メモを読み込めませんでした",
   "Shell data": "シェルのデータ",
   "Encrypted with the key in your keyring": "キーリングの鍵で暗号化されています",
-  "Waiting for the keyring to be unlocked": "キーリングのロック解除を待っています"
+  "Waiting for the keyring to be unlocked": "キーリングのロック解除を待っています",
+  "Linear light blending": "リニア光ブレンド",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ディスプレイでは、明るい縁や文字が太く見え、暗くする効果が弱まります"
 }

@@ -184,6 +184,25 @@ pub fn write_options(area: Area, pairs: &[(String, String)]) -> std::io::Result<
     write(area, &text)
 }
 
+pub fn write_default_option(area: Area, option: &str, value: &str) -> std::io::Result<bool> {
+    let Some(reply) = hypr::json(&format!("getoption {option}")) else {
+        return Ok(false);
+    };
+    let text = read_for_edit(area)?;
+    if !should_write_default(&reply, &text, option) {
+        return Ok(false);
+    }
+    write(area, &set_option(&text, option, value))?;
+    Ok(true)
+}
+
+fn should_write_default(reply: &Value, file_text: &str, option: &str) -> bool {
+    let is_known = KINDS.iter().any(|kind| reply.get(*kind).is_some());
+    let is_set = reply.get("set").and_then(Value::as_bool) != Some(false);
+    let prefix = prefix_for(option);
+    is_known && !is_set && !file_text.lines().any(|line| line.starts_with(&prefix))
+}
+
 pub fn lua_string(text: &str) -> String {
     let mut literal = String::from("\"");
     for character in text.chars() {
@@ -607,6 +626,38 @@ pub fn add_settings_loader() -> std::io::Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_default_is_written_only_for_a_known_option_nobody_set() {
+        let option = "render:use_fp16";
+        let line = "hl.config({ render = { use_fp16 = 0 } })\n";
+        for (reply, text, expected) in [
+            (
+                r#"{"option":"render:use_fp16","int":2,"set":false}"#,
+                "",
+                true,
+            ),
+            (
+                r#"{"option":"render:use_fp16","int":2,"set":true}"#,
+                "",
+                false,
+            ),
+            (
+                r#"{"option":"render:use_fp16","int":2,"set":false}"#,
+                line,
+                false,
+            ),
+            (r#"{"option":"render:use_fp16","set":false}"#, "", false),
+            (r#"{"option":"render:use_fp16","int":2}"#, "", false),
+        ] {
+            let reply: Value = serde_json::from_str(reply).unwrap();
+            assert_eq!(
+                should_write_default(&reply, text, option),
+                expected,
+                "{reply} {text:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_config_that_does_not_load_the_settings_gets_the_loader_at_its_end() {

@@ -131,12 +131,18 @@ rate show as chosen.
 | Control | Choices | Option |
 |---|---|---|
 | Auto HDR | Off, HDR, HDR (display profile); switches to HDR while a fullscreen window shows HDR content | `render:cm_auto_hdr`: 0, 1 (default), 2 |
+| Linear light blending | on writes 2 (Hyprland's automatic choice), off writes 0, and any other value shows as on; on an HDR display, blending in linear light makes light edges and text look thicker and dimming weaker | `render:use_fp16`: 0 (default), 2 |
 | Variable refresh rate | Off, On, Fullscreen only, Fullscreen games and video; what a display set to follow the global setting does | `misc:vrr`: 0 to 3 |
 | Allow tearing | lets a game draw a frame before the display is ready for it, trading a torn line for latency | `general:allow_tearing` |
 | Keep X11 apps sharp on scaled displays | draws X11 apps unscaled instead of stretched; they look sharp, and small unless they scale themselves (`GDK_SCALE`, `QT_SCALE_FACTOR`) | `xwayland:force_zero_scaling` |
 
 **Auto HDR** shows only while a display that is on shows the HDR rows described under Color, or
-while its option is set to something other than its default.
+while its option is set to something other than its default. **Linear light blending** shows under
+the same rule.
+
+At start the shell writes `render:use_fp16 = 0` to `displays.lua` and reloads Hyprland once, when
+Hyprland knows the option, no config sets it, and `displays.lua` does not hold it yet. Nothing is
+written while Hyprland does not answer.
 
 The global **Variable refresh rate** is disabled, with the note "No display that is on supports
 variable refresh rate.", while no display that is on has its own Variable refresh rate

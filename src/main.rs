@@ -132,6 +132,13 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
             Ok(false) => {}
             Err(error) => eprintln!("hyprland.lua: {error}"),
         }
+        match settings::pages::write_default_options() {
+            Ok(true) => {
+                hypr::request("reload");
+            }
+            Ok(false) => {}
+            Err(error) => eprintln!("displays.lua: {error}"),
+        }
         switchwall::refresh_bar_colors();
     });
     gsettings::sync_button_layout();

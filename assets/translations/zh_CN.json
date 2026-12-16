@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "无法读取您的笔记",
   "Shell data": "外壳数据",
   "Encrypted with the key in your keyring": "已使用密钥环中的密钥加密",
-  "Waiting for the keyring to be unlocked": "正在等待密钥环解锁"
+  "Waiting for the keyring to be unlocked": "正在等待密钥环解锁",
+  "Linear light blending": "线性光混合",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "在 HDR 显示器上；亮边和文字显得更粗，变暗效果更弱"
 }

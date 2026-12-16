@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
-use crate::platform::hyprland::hyprconfig::Area;
+use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::settingsmigration;
 use crate::services::updates::Job;
 use crate::ui::widgets::display::text;
@@ -600,6 +600,14 @@ fn area_of(option: &str) -> Option<Area> {
 pub fn migrate_settings_files() -> std::io::Result<()> {
     settingsmigration::split_legacy(area_of)?;
     settingsmigration::move_misplaced(area_of)
+}
+
+pub fn write_default_options() -> std::io::Result<bool> {
+    hyprconfig::write_default_option(
+        Area::Displays,
+        desktop::displays::LINEAR_BLENDING,
+        desktop::displays::LINEAR_BLENDING_DEFAULT,
+    )
 }
 
 pub fn ancestors(id: &str) -> Vec<&'static str> {

@@ -172,7 +172,7 @@ files at start writes nothing while any of them cannot be read.
 | File | Holds |
 |---|---|
 | `appearance.lua` | Window options (borders, rounding, blur, shadows, dimming, opacity), the border color lines, the shadow color line, the fullscreen window rules, the title bar button side and window lines, the cursor and icon theme variables, the workspace group rules |
-| `displays.lua` | HDR, VRR, tearing and XWayland scaling, the monitor rules and the primary display |
+| `displays.lua` | HDR, linear light blending, VRR, tearing and XWayland scaling, the monitor rules and the primary display |
 | `multitasking.lua` | Layout, gap, snapping, focus, workspace and workspace swipe options, and smart gaps |
 | `keyboard.lua` | Layouts, variants, XKB options, Num Lock at start, binds resolved by symbol |
 | `accessibility.lua` | Animations, key repeat, zoom, the screen shader, the bell sound |

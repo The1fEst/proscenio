@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Не вдалося прочитати нотатки",
   "Shell data": "Дані оболонки",
   "Encrypted with the key in your keyring": "Зашифровано ключем із вашого сховища ключів",
-  "Waiting for the keyring to be unlocked": "Очікування розблокування сховища ключів"
+  "Waiting for the keyring to be unlocked": "Очікування розблокування сховища ключів",
+  "Linear light blending": "Змішування в лінійному світлі",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "На HDR-дисплеях світлі краї й текст виглядають товщими, а затемнення слабшим"
 }

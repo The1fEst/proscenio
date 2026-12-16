@@ -22,10 +22,13 @@ use crate::ui::widgets::input::selection::Selection;
 use crate::ui::widgets::input::spinbox::SpinBox;
 
 const AUTO_HDR: &str = "render:cm_auto_hdr";
+pub const LINEAR_BLENDING: &str = "render:use_fp16";
+pub const LINEAR_BLENDING_DEFAULT: &str = "0";
+const LINEAR_BLENDING_ON: &str = "2";
 const GLOBAL_VRR: &str = "misc:vrr";
 const ZERO_SCALING: &str = "xwayland:force_zero_scaling";
 const TEARING: &str = "general:allow_tearing";
-pub const OPTIONS: [&str; 4] = [AUTO_HDR, GLOBAL_VRR, TEARING, ZERO_SCALING];
+pub const OPTIONS: [&str; 5] = [AUTO_HDR, LINEAR_BLENDING, GLOBAL_VRR, TEARING, ZERO_SCALING];
 const GLOBAL_VRR_MODES: [(&str, &str); 4] = [
     ("Off", "0"),
     ("On", "1"),
@@ -56,6 +59,7 @@ pub(super) struct MainWidgets {
     vrr_notice: gtk4::Box,
     auto_hdr_root: gtk4::Widget,
     auto_hdr_combo: Rc<ComboBox>,
+    linear_blending_root: gtk4::Widget,
     global_vrr_combo: Rc<ComboBox>,
     global_vrr_notice: gtk4::Box,
 }
@@ -133,6 +137,18 @@ pub(super) fn color_profiles(monitor: &Monitor, includes_hdr: bool) -> Vec<(Stri
 
 fn can_show_hdr(is_capable: Option<bool>, force_mode: i64, profile: &str) -> bool {
     is_capable.unwrap_or(true) || force_mode == 1 || profile.starts_with("hdr")
+}
+
+fn is_linear_blending_on(value: f64) -> bool {
+    value != 0.0
+}
+
+fn to_linear_blending_value(is_on: bool) -> &'static str {
+    if is_on {
+        LINEAR_BLENDING_ON
+    } else {
+        LINEAR_BLENDING_DEFAULT
+    }
 }
 
 fn can_change_vrr(is_capable: Option<bool>, mode: i64) -> bool {
@@ -261,6 +277,15 @@ pub fn show_write_errors(displays: &Rc<Displays>, parent: &gtk4::Box) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linear_blending_is_on_for_any_value_but_zero() {
+        for (value, expected) in [(0.0, false), (1.0, true), (2.0, true)] {
+            assert_eq!(is_linear_blending_on(value), expected, "{value}");
+        }
+        assert_eq!(to_linear_blending_value(true), "2");
+        assert_eq!(to_linear_blending_value(false), "0");
+    }
 
     #[test]
     fn hdr_rows_show_for_a_display_that_can_do_hdr_or_is_set_to() {

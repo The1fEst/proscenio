@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Catatan Anda tidak dapat dibaca",
   "Shell data": "Data shell",
   "Encrypted with the key in your keyring": "Dienkripsi dengan kunci di keyring Anda",
-  "Waiting for the keyring to be unlocked": "Menunggu keyring dibuka kuncinya"
+  "Waiting for the keyring to be unlocked": "Menunggu keyring dibuka kuncinya",
+  "Linear light blending": "Pencampuran cahaya linear",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Pada layar HDR; tepi terang dan teks tampak lebih tebal, dan peredupan lebih lemah"
 }

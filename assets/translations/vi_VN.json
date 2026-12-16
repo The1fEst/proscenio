@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Không thể đọc ghi chú của bạn",
   "Shell data": "Dữ liệu của shell",
   "Encrypted with the key in your keyring": "Được mã hóa bằng khóa trong chùm khóa của bạn",
-  "Waiting for the keyring to be unlocked": "Đang chờ mở khóa chùm khóa"
+  "Waiting for the keyring to be unlocked": "Đang chờ mở khóa chùm khóa",
+  "Linear light blending": "Hòa trộn ánh sáng tuyến tính",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Trên màn hình HDR; viền sáng và chữ trông dày hơn, và độ làm tối yếu hơn"
 }

@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Impossible de lire vos notes",
   "Shell data": "Données du shell",
   "Encrypted with the key in your keyring": "Chiffré avec la clé de votre trousseau",
-  "Waiting for the keyring to be unlocked": "En attente du déverrouillage du trousseau"
+  "Waiting for the keyring to be unlocked": "En attente du déverrouillage du trousseau",
+  "Linear light blending": "Mélange en lumière linéaire",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Sur les écrans HDR ; les bords clairs et le texte paraissent plus épais, et l'assombrissement est plus faible"
 }

@@ -1802,5 +1802,7 @@
   "Your notes could not be read": "Your notes could not be read",
   "Shell data": "Shell data",
   "Encrypted with the key in your keyring": "Encrypted with the key in your keyring",
-  "Waiting for the keyring to be unlocked": "Waiting for the keyring to be unlocked"
+  "Waiting for the keyring to be unlocked": "Waiting for the keyring to be unlocked",
+  "Linear light blending": "Linear light blending",
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "On HDR displays; light edges and text look thicker, and dimming is weaker"
 }
