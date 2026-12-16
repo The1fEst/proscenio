@@ -4,6 +4,8 @@ mod document;
 pub mod fakes;
 mod migration;
 pub mod notices;
+#[cfg_attr(not(test), expect(dead_code))]
+mod segments;
 
 use gtk4::gio;
 use gtk4::glib;

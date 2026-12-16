@@ -6,11 +6,12 @@ use std::io;
 use super::keysource::Key;
 
 const VERSION: &[u8; 9] = b"PROSCENC\x01";
+const CHUNKED_VERSION: &[u8; 9] = b"PROSCENC\x02";
 const KEY_ID_BYTES: usize = 8;
 const KEY_ID_CONTEXT: &[u8] = b"proscenio key id";
 pub const HEADER_BYTES: usize = VERSION.len() + KEY_ID_BYTES;
-const NONCE_BYTES: usize = 24;
-const TAG_BYTES: usize = 16;
+pub(super) const NONCE_BYTES: usize = 24;
+pub(super) const TAG_BYTES: usize = 16;
 const DIGEST_BYTES: usize = 32;
 pub const OVERHEAD_BYTES: u64 = (HEADER_BYTES + NONCE_BYTES + DIGEST_BYTES + TAG_BYTES) as u64;
 
@@ -27,6 +28,7 @@ pub struct OpenedFile {
 pub struct FileCipher {
     key: Key,
     header: [u8; HEADER_BYTES],
+    chunked_header: [u8; HEADER_BYTES],
 }
 
 impl FileCipher {
@@ -34,14 +36,25 @@ impl FileCipher {
         let key_digest = Sha256::new_with_prefix(KEY_ID_CONTEXT)
             .chain_update(key.as_bytes())
             .finalize();
-        let mut header = [0; HEADER_BYTES];
-        header[..VERSION.len()].copy_from_slice(VERSION);
-        header[VERSION.len()..].copy_from_slice(&key_digest[..KEY_ID_BYTES]);
-        FileCipher { key, header }
+        let build_header = |version: &[u8; VERSION.len()]| {
+            let mut header = [0; HEADER_BYTES];
+            header[..VERSION.len()].copy_from_slice(version);
+            header[VERSION.len()..].copy_from_slice(&key_digest[..KEY_ID_BYTES]);
+            header
+        };
+        FileCipher {
+            key,
+            header: build_header(VERSION),
+            chunked_header: build_header(CHUNKED_VERSION),
+        }
     }
 
     pub fn has_sealed(&self, file_start: &[u8]) -> bool {
-        file_start.starts_with(&self.header)
+        file_start.starts_with(&self.header) || file_start.starts_with(&self.chunked_header)
+    }
+
+    pub fn chunked_header(&self) -> &[u8; HEADER_BYTES] {
+        &self.chunked_header
     }
 
     pub fn seal(
@@ -89,7 +102,11 @@ impl FileCipher {
         [self.header.as_slice(), identity.as_bytes()].concat()
     }
 
-    fn build_cipher(&self) -> XChaCha20Poly1305 {
+    pub(super) fn build_chunk_associated_data(&self, identity: &str) -> Vec<u8> {
+        [self.chunked_header.as_slice(), identity.as_bytes()].concat()
+    }
+
+    pub(super) fn build_cipher(&self) -> XChaCha20Poly1305 {
         XChaCha20Poly1305::new(self.key.as_bytes().into())
     }
 }

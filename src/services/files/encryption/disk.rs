@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::segments::{SegmentReader, SegmentWriter};
 use crate::core::paths;
 use crate::platform::security::filecipher::{
     FileCipher, HEADER_BYTES, NO_SOURCE, OVERHEAD_BYTES, OpenedFile, SourceDigest,
@@ -92,9 +93,10 @@ impl Job {
     }
 }
 
+#[derive(Clone)]
 pub struct Disk {
     folders: Folders,
-    cipher: Option<FileCipher>,
+    cipher: Option<Arc<FileCipher>>,
     has_set_aside: Arc<AtomicBool>,
 }
 
@@ -106,8 +108,16 @@ impl Disk {
     ) -> Self {
         Disk {
             folders,
-            cipher,
+            cipher: cipher.map(Arc::new),
             has_set_aside,
+        }
+    }
+
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn to_plain(&self) -> Self {
+        Disk {
+            cipher: None,
+            ..self.clone()
         }
     }
 
@@ -148,6 +158,23 @@ impl Disk {
         ))
     }
 
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn create_segments(&self, name: &str) -> io::Result<SegmentWriter> {
+        SegmentWriter::create(self.resolve(name), name, self.cipher.clone())
+    }
+
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn open_segments(&self, name: &str) -> io::Result<Option<SegmentReader>> {
+        SegmentReader::open(&self.resolve(name), name, self.cipher.clone())
+    }
+
+    fn resolve(&self, name: &str) -> PathBuf {
+        match self.cipher {
+            Some(_) => self.folders.resolve_sealed(name),
+            None => self.folders.resolve(name),
+        }
+    }
+
     #[cfg(test)]
     pub(super) fn has_set_aside(&self) -> bool {
         self.has_set_aside.load(Ordering::Relaxed)
@@ -177,12 +204,10 @@ impl Disk {
         bytes: &[u8],
         source_digest: &SourceDigest,
     ) -> io::Result<()> {
+        let path = self.resolve(name);
         match &self.cipher {
-            Some(cipher) => replace_file(
-                &self.folders.resolve_sealed(name),
-                &cipher.seal(name, bytes, source_digest)?,
-            ),
-            None => replace_file(&self.folders.resolve(name), bytes),
+            Some(cipher) => replace_file(&path, &cipher.seal(name, bytes, source_digest)?),
+            None => replace_file(&path, bytes),
         }
     }
 
@@ -253,12 +278,17 @@ fn rename_unreadable(path: &Path) -> io::Result<PathBuf> {
     Ok(free_path)
 }
 
-fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn prepare_parent(path: &Path) -> io::Result<&Path> {
     let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(parent)?;
+    Ok(parent)
+}
+
+fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = prepare_parent(path)?;
     let staging_path = with_suffix(path, STAGING_SUFFIX);
     let result = write_synced(&staging_path, bytes)
         .and_then(|()| std::fs::rename(&staging_path, path))
@@ -270,14 +300,19 @@ fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = create_private_file(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+pub(super) fn create_private_file(path: &Path) -> io::Result<File> {
     remove_if_present(path)?;
-    let mut file = OpenOptions::new()
+    OpenOptions::new()
+        .read(true)
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+        .open(path)
 }
 
 pub(super) fn remove_if_present(path: &Path) -> io::Result<()> {
@@ -293,7 +328,7 @@ pub(super) fn restrict_folder(path: &Path) {
     }
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub(super) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut path = path.as_os_str().to_owned();
     path.push(suffix);
     path.into()

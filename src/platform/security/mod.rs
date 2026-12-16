@@ -1,3 +1,4 @@
+pub mod chunkcipher;
 pub mod crypt;
 pub mod filecipher;
 pub mod keysource;
