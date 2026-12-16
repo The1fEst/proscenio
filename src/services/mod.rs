@@ -17,6 +17,7 @@ use crate::platform::security::secretservice::SecretService;
 use crate::services::files::cliphist::Cliphist;
 use crate::services::files::encryption::notices;
 use crate::services::files::encryption::{EncryptedStore, Folders};
+use crate::services::files::launchhistory::{self, LaunchHistory};
 use crate::services::files::wallpapers::Wallpapers;
 use crate::services::hardware::battery::Battery;
 use crate::services::hardware::brightness::Light;
@@ -78,6 +79,7 @@ pub struct Services {
     pub device_usage: DeviceUsage,
     pub light: Light,
     pub cliphist: Cliphist,
+    pub launch_history: std::rc::Rc<LaunchHistory>,
     pub net: Net,
     pub bluez: Bluez,
     pub bluez_agent: std::rc::Rc<BluezAgent>,
@@ -125,6 +127,7 @@ impl Services {
             [
                 &notifications::FILE_GROUPS[..],
                 &notes::storage::FILE_GROUPS,
+                &[launchhistory::FILE_GROUP],
             ]
             .concat(),
             Some(notifications::appnames::IMPORTER),
@@ -176,6 +179,7 @@ impl Services {
             device_usage,
             light: Light::new(&color, system.clone()),
             cliphist: Cliphist::new(),
+            launch_history: LaunchHistory::new(&encrypted_store),
             net: Net::new(),
             bluez,
             power: Power::new(system.clone()),

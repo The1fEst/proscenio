@@ -148,7 +148,8 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         ],
     );
     std::mem::forget(DeviceNotifications::start());
-    let launcher = launcher::Launcher::new(&services.cliphist, &services.net);
+    let launcher =
+        launcher::Launcher::new(&services.cliphist, &services.net, &services.launch_history);
     let osd = osd::Osd::new(app, &services, &theme);
     let region = regionselector::RegionSelector::new(
         app,

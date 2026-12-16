@@ -77,8 +77,11 @@ is its launch count, capped at 10, times a weight for the time since its last la
 days, 70 within 14, 50 within 31, 30 within 90 and 10 beyond. The search adds up to 10 points of
 frecency to the fuzzy score, or 0.1 to the Levenshtein score, so between two alike matches the app
 used more and more recently comes first, while a clearly better match stays ahead. With only the app
-prefix typed and the fuzzy search on, the apps are listed by frecency. The counts and last launch times of the 200 apps with
-the highest frecency are kept in `~/.local/state/proscenio/frecency.json`.
+prefix typed and the fuzzy search on, the apps are listed by frecency. The counts and last launch
+times of the 200 apps with the highest frecency are kept in
+`~/.local/state/proscenio/frecency.json.enc`, [encrypted](files.md#encryption). While the keyring is
+locked, the search ranks by the launches since the shell started; they are added to the stored
+counts once it is unlocked.
 
 ### Math
 

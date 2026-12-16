@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::core::config::{self, Config};
 use crate::core::dmenu::{Reply, Request, Responder, Sessions};
-use crate::core::frecency::{self, UsageHistory};
+use crate::core::frecency;
 use crate::core::fuzzy::{self, SearchTarget};
 use crate::core::i18n::{tr, trf};
 use crate::core::levenshtein;
@@ -16,6 +16,7 @@ use crate::core::process;
 use crate::platform::dbus::notify::{self, Notification};
 use crate::platform::system::desktop::{self, DesktopAction, DesktopEntry};
 use crate::services::files::cliphist::{self, Cliphist};
+use crate::services::files::launchhistory::LaunchHistory;
 use crate::services::network::net::Net;
 
 use super::pathcomplete;
@@ -100,7 +101,7 @@ pub struct Launcher {
     math_generation: Rc<Cell<u64>>,
     apps: Rc<RefCell<Vec<Rc<App>>>>,
     app_names: Rc<RefCell<Vec<SearchTarget>>>,
-    history: Rc<RefCell<UsageHistory>>,
+    launch_history: Rc<LaunchHistory>,
     emojis: Rc<RefCell<Option<Rc<Emojis>>>>,
     emoji_generation: Rc<Cell<u64>>,
     is_emoji_loading: Rc<Cell<bool>>,
@@ -111,7 +112,7 @@ pub struct Launcher {
 }
 
 impl Launcher {
-    pub fn new(cliphist: &Cliphist, net: &Net) -> Self {
+    pub fn new(cliphist: &Cliphist, net: &Net, launch_history: &Rc<LaunchHistory>) -> Self {
         let launcher = Launcher {
             query: Rc::new(RefCell::new(String::new())),
             math_answer: Rc::new(RefCell::new(String::new())),
@@ -119,7 +120,7 @@ impl Launcher {
             math_generation: Rc::new(Cell::new(0)),
             apps: Rc::new(RefCell::new(Vec::new())),
             app_names: Rc::new(RefCell::new(Vec::new())),
-            history: Rc::default(),
+            launch_history: launch_history.clone(),
             emojis: Rc::new(RefCell::new(None)),
             emoji_generation: Rc::new(Cell::new(0)),
             is_emoji_loading: Rc::new(Cell::new(false)),
@@ -184,14 +185,12 @@ impl Launcher {
 
     pub fn load(&self) {
         self.reload_apps();
-        self.history.replace(UsageHistory::load());
         self.cliphist.load();
     }
 
     pub fn release(&self) {
         self.apps.replace(Vec::new());
         self.app_names.replace(Vec::new());
-        self.history.replace(UsageHistory::default());
         self.emojis.replace(None);
         self.emoji_generation.set(self.emoji_generation.get() + 1);
         self.is_emoji_loading.set(false);
@@ -459,11 +458,11 @@ impl Launcher {
             let references: Vec<&SearchTarget> = names.iter().collect();
             (fuzzy::go_with_scores(search, &references), FUZZY_BONUS)
         };
-        let history = self.history.borrow();
         let now_secs = frecency::now_secs();
         let indices = order_by_frecency(matches, bonus, |index| {
-            apps.get(index)
-                .map_or(0.0, |app| history.score(&app.entry.id, now_secs))
+            apps.get(index).map_or(0.0, |app| {
+                self.launch_history.score(&app.entry.id, now_secs)
+            })
         });
         indices
             .into_iter()
@@ -611,7 +610,7 @@ impl Launcher {
     pub fn execute(&self, run: &Run) {
         match run {
             Run::App(app) => {
-                record_launch(&app.entry.id);
+                self.launch_history.record(&app.entry.id);
                 if !app.entry.runs_in_terminal() {
                     desktop::launch(&app.entry);
                     return;
@@ -623,7 +622,7 @@ impl Launcher {
             }
             Run::AppAction(app, index) => {
                 if let Some(action) = app.actions.get(*index) {
-                    record_launch(&app.entry.id);
+                    self.launch_history.record(&app.entry.id);
                     desktop::launch_action(&app.entry, action);
                 }
             }
@@ -727,12 +726,6 @@ fn scripts() -> Vec<(String, String)> {
     script_entries
 }
 
-fn record_launch(id: &str) {
-    let mut history = UsageHistory::load();
-    history.record(id, frecency::now_secs());
-    history.save();
-}
-
 fn order_by_frecency(
     matches: Vec<(usize, f64)>,
     bonus: f64,
@@ -783,6 +776,7 @@ fn replace_sudo(command: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::frecency::UsageHistory;
 
     #[test]
     fn a_sudo_command_asks_for_the_password_through_polkit() {

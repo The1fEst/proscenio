@@ -1,6 +1,5 @@
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_ENTRIES: usize = 200;
@@ -22,19 +21,8 @@ pub struct UsageHistory {
 }
 
 impl UsageHistory {
-    pub fn load() -> Self {
-        Self::read_from(&path())
-    }
-
-    pub fn save(&self) {
-        self.write_to(&path());
-    }
-
-    fn read_from(path: &Path) -> Self {
-        let Ok(text) = std::fs::read_to_string(path) else {
-            return Self::default();
-        };
-        let Ok(Value::Object(object)) = serde_json::from_str::<Value>(&text) else {
+    pub fn parse(bytes: &[u8]) -> Self {
+        let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(bytes) else {
             return Self::default();
         };
         let entries = object
@@ -50,10 +38,7 @@ impl UsageHistory {
         UsageHistory { entries }
     }
 
-    fn write_to(&self, path: &Path) {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
+    pub fn serialize(&self) -> Vec<u8> {
         let object: serde_json::Map<String, Value> = self
             .entries
             .iter()
@@ -62,7 +47,29 @@ impl UsageHistory {
                 (id.clone(), value)
             })
             .collect();
-        let _ = std::fs::write(path, Value::Object(object).to_string());
+        Value::Object(object).to_string().into_bytes()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    #[cfg(test)]
+    pub fn count(&self, id: &str) -> u32 {
+        self.entries.get(id).map_or(0, |usage| usage.count)
+    }
+
+    pub fn merge(&mut self, added_history: UsageHistory, now_secs: u64) {
+        for (id, added_usage) in added_history.entries {
+            self.entries
+                .entry(id)
+                .and_modify(|usage| {
+                    usage.count = usage.count.saturating_add(added_usage.count);
+                    usage.last_used_secs = usage.last_used_secs.max(added_usage.last_used_secs);
+                })
+                .or_insert(added_usage);
+        }
+        self.trim(None, now_secs);
     }
 
     pub fn record(&mut self, id: &str, now_secs: u64) {
@@ -72,7 +79,7 @@ impl UsageHistory {
         });
         usage.count = usage.count.saturating_add(1);
         usage.last_used_secs = now_secs;
-        self.trim(id, now_secs);
+        self.trim(Some(id), now_secs);
     }
 
     pub fn score(&self, id: &str, now_secs: u64) -> f64 {
@@ -81,7 +88,7 @@ impl UsageHistory {
             .map_or(0.0, |usage| usage_score(usage, now_secs))
     }
 
-    fn trim(&mut self, recorded_id: &str, now_secs: u64) {
+    fn trim(&mut self, recorded_id: Option<&str>, now_secs: u64) {
         let excess = self.entries.len().saturating_sub(MAX_ENTRIES);
         if excess == 0 {
             return;
@@ -89,7 +96,7 @@ impl UsageHistory {
         let mut candidates: Vec<(f64, u64, String)> = self
             .entries
             .iter()
-            .filter(|(id, _)| id.as_str() != recorded_id)
+            .filter(|(id, _)| Some(id.as_str()) != recorded_id)
             .map(|(id, usage)| {
                 (
                     usage_score(usage, now_secs),
@@ -112,8 +119,10 @@ pub fn now_secs() -> u64 {
         .map_or(0, |elapsed| elapsed.as_secs())
 }
 
-fn path() -> PathBuf {
-    crate::core::paths::state().join("frecency.json")
+pub fn merge_files(stored_bytes: &[u8], recent_bytes: &[u8]) -> Vec<u8> {
+    let mut history = UsageHistory::parse(stored_bytes);
+    history.merge(UsageHistory::parse(recent_bytes), now_secs());
+    history.serialize()
 }
 
 fn recency_weight(age_secs: u64) -> u32 {
@@ -264,30 +273,49 @@ mod tests {
     }
 
     #[test]
-    fn the_history_survives_a_round_trip_through_its_file() {
-        let folder =
-            std::env::temp_dir().join(format!("proscenio-frecency-{}", std::process::id()));
-        let file = folder.join("nested/frecency.json");
-        let mut original = UsageHistory::default();
-        original.record("firefox.desktop", NOW_SECS - 5);
-        original.record("firefox.desktop", NOW_SECS);
-        original.record("kitty.desktop", NOW_SECS);
-        original.write_to(&file);
-        let copy = UsageHistory::read_from(&file);
-        assert_eq!(copy.entries, original.entries);
-        std::fs::write(
-            &file,
-            r#"{"ok.desktop": {"count": 3, "lastUsed": 7}, "bad.desktop": {"count": "x"}}"#,
-        )
-        .unwrap();
-        assert_eq!(UsageHistory::read_from(&file).entries.len(), 1);
-        std::fs::write(&file, "not json").unwrap();
-        assert!(UsageHistory::read_from(&file).entries.is_empty());
-        assert!(
-            UsageHistory::read_from(&folder.join("missing.json"))
-                .entries
-                .is_empty()
+    fn the_history_survives_a_round_trip_and_broken_entries_are_skipped() {
+        let mut history = UsageHistory::default();
+        history.record("firefox.desktop", NOW_SECS - 5);
+        history.record("firefox.desktop", NOW_SECS);
+        history.record("kitty.desktop", NOW_SECS);
+        assert_eq!(
+            UsageHistory::parse(&history.serialize()).entries,
+            history.entries
         );
-        let _ = std::fs::remove_dir_all(&folder);
+        let text = r#"{"ok.desktop": {"count": 3, "lastUsed": 7}, "bad.desktop": {"count": "x"}}"#;
+        assert_eq!(UsageHistory::parse(text.as_bytes()).entries.len(), 1);
+        for bytes in [&b"not json"[..], b"[]", b""] {
+            assert!(UsageHistory::parse(bytes).is_empty());
+        }
+    }
+
+    #[test]
+    fn merged_files_add_up_the_counts_and_keep_the_latest_launch() {
+        let stored_history = build_history(&[("both", 3, 2), ("stored", 1, 9)]);
+        let recent_history = build_history(&[("both", 4, 5), ("recent", 2, 0)]);
+        let merged_bytes = merge_files(&stored_history.serialize(), &recent_history.serialize());
+        assert_eq!(
+            UsageHistory::parse(&merged_bytes).entries,
+            build_history(&[("both", 7, 2), ("stored", 1, 9), ("recent", 2, 0)]).entries
+        );
+        let kept_bytes = merge_files(&stored_history.serialize(), b"{ broken");
+        assert_eq!(
+            UsageHistory::parse(&kept_bytes).entries,
+            stored_history.entries
+        );
+    }
+
+    #[test]
+    fn a_merge_stays_within_the_cap() {
+        let build_full_history = |prefix: &str| -> UsageHistory {
+            let mut history = UsageHistory::default();
+            for index in 0..MAX_ENTRIES {
+                history.record(&format!("{prefix}-{index}"), NOW_SECS);
+            }
+            history
+        };
+        let mut history = build_full_history("stored");
+        history.merge(build_full_history("recent"), NOW_SECS);
+        assert_eq!(history.entries.len(), MAX_ENTRIES);
     }
 }

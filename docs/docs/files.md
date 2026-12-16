@@ -72,7 +72,7 @@ array of its plural forms. Where both have a string, the catalog's wins.
 | `~/.local/state/proscenio/generated/` | The colors generated from the wallpaper; see [Colors from the wallpaper](colors.md) |
 | `~/.local/state/proscenio/states.json` | Timers and the stopwatch, the idle inhibitor and its end, the end of a timed Do Not Disturb, the calendar's last tab, the remembered screenshot region, whether the missing keyring service has been reported, and the Hyprland instance proscenio last ran in |
 | `~/.local/state/proscenio/notification-apps.json.enc` | The names of the apps that have sent notifications, [encrypted](#encryption) |
-| `~/.local/state/proscenio/frecency.json` | How often and when each app was last started from the launcher; see [Apps](overview.md#apps) |
+| `~/.local/state/proscenio/frecency.json.enc` | How often and when each app was last started from the launcher, [encrypted](#encryption); see [Apps](overview.md#apps) |
 | `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt.enc` each, and `index.json.enc` with their order and the open tab, [encrypted](#encryption); see [Left sidebar](sidebar-left.md#what-is-kept) |
 | `~/.local/state/proscenio/shaders/<filter>.frag` | The color filter shaders the accessibility settings hand to Hyprland's `decoration:screen_shader` |
 | `~/.local/state/proscenio/dotfiles.toml` | Written by a dotfiles installer, not by the shell: the registration of a dotfiles repository; see [Registering dotfiles](settings-system.md#registering-dotfiles) |
@@ -109,14 +109,15 @@ The files in `generated/`:
 ## Encryption
 
 The shell encrypts the personal files it writes: the notes, the notification history, the images
-notifications send, and the list of apps that have sent notifications. Their names end in `.enc`.
+notifications send, the list of apps that have sent notifications, and the launcher's statistics.
+Their names end in `.enc`.
 
 This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
-shows neither the notes nor the notifications. It does not protect them from programs running as the
-same user, which can ask the keyring for the key just as the shell does.
+shows none of their contents. It does not protect them from programs running as the same user, which
+can ask the keyring for the key just as the shell does.
 
-Everything else is plain: `config.toml`, the generated colors, `states.json`, `frecency.json`, the
-album art, and the runtime files, which are in memory and go with the session.
+Everything else is plain: `config.toml`, the generated colors, `states.json`, the album art, and the
+runtime files, which are in memory and go with the session.
 
 ### The key
 
@@ -130,7 +131,7 @@ What the shell does depends on the keyring:
 | Keyring | Files |
 |---|---|
 | Unlocked | Read and written encrypted. Once open, they stay open until the shell exits, even when the keyring is locked again |
-| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications |
+| Locked, or not answering | Neither read nor written, and the shell does not ask for the keyring's password. New notifications are kept in memory, the launcher ranks the apps without the stored counts, and the notes cannot be edited. Once the keyring is unlocked, the stored history returns under the new notifications, and the launches since the start are added to the stored counts |
 | No keyring service, running or startable | Written as plain files, under the names above without `.enc`. A notification says so the first time, and the notepad shows it under the editor. Encrypted files from before stay as they are |
 
 Opening the encrypted files never brings up a dialog: one the keyring asks for is dismissed. A
