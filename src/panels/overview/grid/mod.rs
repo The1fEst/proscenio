@@ -517,7 +517,9 @@ impl Grid {
             }
         };
         match move_target {
-            Some((workspace, None)) => hypr::move_to_workspace(&drag.address, workspace),
+            Some((workspace, None)) => {
+                hypr::move_to_workspace(&drag.address, workspace);
+            }
             Some((_, Some((x, y)))) => hypr::move_window(&drag.address, x, y),
             None => {}
         }

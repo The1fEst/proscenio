@@ -38,6 +38,10 @@ enum Rule {
     Display(DisplayChoice),
 }
 
+pub fn is_built_in_class(class: &str) -> bool {
+    class.starts_with("steam_app_") || class == "gamescope"
+}
+
 fn format_disabled_prefix(is_enabled: bool) -> &'static str {
     if is_enabled { "" } else { DISABLED_PREFIX }
 }
@@ -561,6 +565,20 @@ mod tests {
         );
         assert!(!path.exists());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn only_the_classes_of_the_built_in_pattern_are_built_in() {
+        for (class, is_expected) in [
+            ("steam_app_620", true),
+            ("steam_app_", true),
+            ("gamescope", true),
+            ("gamescope2", false),
+            ("xsteam_app_1", false),
+            ("dota2", false),
+        ] {
+            assert_eq!(is_built_in_class(class), is_expected, "{class}");
+        }
     }
 
     #[test]

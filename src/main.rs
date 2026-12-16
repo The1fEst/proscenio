@@ -286,6 +286,10 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         let picker = game_picker.clone();
         move || picker.toggle()
     });
+    ipc.add("games", "toggleMark", {
+        let picker = game_picker.clone();
+        move || picker.toggle_mark()
+    });
     let keyboard = osk::Osk::new(app, &theme, &services.states, &services.xkb);
     let keyboard_actions: [OskAction; 3] = [
         (
@@ -361,7 +365,15 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     actions::add(
         "gamesToggle",
         "Hides the focused game, shows the only one or opens a picker for several",
-        move || game_picker.toggle(),
+        {
+            let picker = game_picker.clone();
+            move || picker.toggle()
+        },
+    );
+    actions::add(
+        "gameMarkToggle",
+        "Marks the focused window as a game and sends it to the games workspace, or returns the focused game to the regular workspace",
+        move || game_picker.toggle_mark(),
     );
     if let Some(audio) = services.audio.clone() {
         actions::add("micMuteToggle", "Toggles the microphone", move || {

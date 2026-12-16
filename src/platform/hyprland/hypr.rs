@@ -62,17 +62,21 @@ pub fn toggle_special_workspace(name: &str) {
     ));
 }
 
-pub fn move_to_workspace(address: &str, workspace: i32) {
-    request(&format!(
-        "dispatch hl.dsp.window.move({{ workspace = {workspace}, follow = false, window = \"address:{address}\" }})"
-    ));
+fn is_accepted(reply: Option<String>) -> bool {
+    reply.is_some_and(|reply| reply.trim() == "ok")
 }
 
-pub fn move_to_special_workspace(address: &str, workspace: &str, should_follow: bool) {
-    request(&format!(
+pub fn move_to_workspace(address: &str, workspace: i32) -> bool {
+    is_accepted(request(&format!(
+        "dispatch hl.dsp.window.move({{ workspace = {workspace}, follow = false, window = \"address:{address}\" }})"
+    )))
+}
+
+pub fn move_to_special_workspace(address: &str, workspace: &str, should_follow: bool) -> bool {
+    is_accepted(request(&format!(
         "dispatch hl.dsp.window.move({{ workspace = {}, follow = {should_follow}, window = \"address:{address}\" }})",
         lua_string(workspace)
-    ));
+    )))
 }
 
 pub fn move_window(address: &str, x: f64, y: f64) {
@@ -184,6 +188,26 @@ async fn forward(reader: gio::DataInputStream, handlers: Rc<Listeners<(String, S
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn only_the_ok_reply_accepts_a_dispatch() {
+        for (reply, is_expected) in [
+            (Some("ok"), true),
+            (Some("ok\n"), true),
+            (
+                Some("[string \"hl.dsp.nothing\"]:1: unexpected symbol"),
+                false,
+            ),
+            (Some(""), false),
+            (None, false),
+        ] {
+            assert_eq!(
+                is_accepted(reply.map(str::to_owned)),
+                is_expected,
+                "{reply:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_reply_that_is_not_utf8_still_arrives() {

@@ -17,6 +17,7 @@ use crate::platform::system::appicon;
 use crate::platform::wayland::capture::{Capture, MAX_FAILURES, choose_retry_delay};
 use crate::platform::wayland::grab::Grab;
 use crate::services::Services;
+use crate::services::hyprland::gamemark;
 use crate::services::hyprland::games::{Game, Games};
 use crate::services::hyprland::hyprstate::HyprState;
 use crate::services::session::states::States;
@@ -286,6 +287,13 @@ impl GamePicker {
             Some(Action::OpenSettings) => self.settings_window.open(Some(SETTINGS_PAGE)),
             None => {}
         }
+    }
+
+    pub fn toggle_mark(&self) {
+        if self.states.is_screen_locked.get() {
+            return;
+        }
+        gamemark::toggle(|| self.settings_window.open(Some(SETTINGS_PAGE)));
     }
 
     fn open(self: &Rc<Self>, games: Vec<Game>, focused_monitor: &str) {

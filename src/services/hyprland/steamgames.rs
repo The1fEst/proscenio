@@ -5,20 +5,14 @@ use std::path::{Component, Path};
 use std::rc::Rc;
 
 use crate::core::listeners::{Listeners, Subscription};
-use crate::platform::hyprland::gamerules::{self, Settings, WORKSPACE};
-use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::gamerules::{self, Settings};
+use crate::services::hyprland::gamemark::{GameWindow, add_games};
 use crate::services::hyprland::games::is_game;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 
 const PROC: &str = "/proc";
 const APP_ID_VARIABLE: &str = "SteamAppId";
 const STEAM_FOLDERS: [&str; 2] = ["steamapps", "compatibilitytools.d"];
-
-#[derive(Debug, PartialEq)]
-struct SteamWindow {
-    address: String,
-    class: String,
-}
 
 #[derive(Clone)]
 pub struct SteamGameDetector {
@@ -60,30 +54,9 @@ impl SteamGameDetector {
         if windows.is_empty() {
             return;
         }
-        let result = gamerules::update(|stored| {
-            for window in &windows {
-                if !stored.game_classes.contains(&window.class) {
-                    stored.game_classes.push(window.class.clone());
-                }
-            }
-        });
-        match result {
-            Ok(is_changed) => {
-                if is_changed {
-                    hypr::request("reload");
-                }
-            }
-            Err(error) => {
-                eprintln!("games: cannot add a Steam game: {error}");
-                return;
-            }
+        if add_games(&windows, &settings, !settings.is_silent) {
+            self.listeners.notify();
         }
-        if settings.has_own_workspace {
-            for window in &windows {
-                hypr::move_to_special_workspace(&window.address, WORKSPACE, !settings.is_silent);
-            }
-        }
-        self.listeners.notify();
     }
 }
 
@@ -92,7 +65,7 @@ fn find_steam_windows(
     settings: &Settings,
     examined_addresses: &mut HashSet<String>,
     proc_root: &Path,
-) -> Vec<SteamWindow> {
+) -> Vec<GameWindow> {
     if !settings.is_enabled {
         examined_addresses.clear();
         return Vec::new();
@@ -125,13 +98,17 @@ fn find_steam_windows(
         }
         let pid = client.get("pid").and_then(Value::as_u64);
         if pid.is_some_and(|pid| is_steam_process(proc_root, pid)) {
-            windows.push(SteamWindow {
+            windows.push(GameWindow {
                 address: address.to_owned(),
                 class: class.to_owned(),
             });
         }
     }
     windows
+}
+
+pub fn is_steam_pid(pid: u64) -> bool {
+    is_steam_process(Path::new(PROC), pid)
 }
 
 fn is_steam_process(proc_root: &Path, pid: u64) -> bool {
@@ -246,7 +223,7 @@ mod tests {
         };
         assert_eq!(
             find_steam_windows(&clients, &settings, &mut HashSet::new(), &root),
-            vec![SteamWindow {
+            vec![GameWindow {
                 address: "0x1".to_owned(),
                 class: "dota2".to_owned()
             }]

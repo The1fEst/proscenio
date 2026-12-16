@@ -196,6 +196,13 @@ it is created again.
 subpage does: a field with a box under it that lists the classes of the windows open now, and **Add**.
 A class matches only itself, and a class in both lists is not treated as a game.
 
+The `gameMarkToggle` [shortcut](shortcuts.md#games) edits the lists for the focused window. On a
+window that is not a game it adds the window's class to **Treat as a game**, removes it from **Do not
+treat as a game**, reloads Hyprland and moves the window to the games workspace, which opens even
+with **Open in the background**. On a game it removes the class from **Treat as a game**, adds it to
+**Do not treat as a game** when the class is `steam_app_` followed by anything or `gamescope`, or when
+the window is a Steam game, and returns the window to the workspace shown on its monitor.
+
 While **Recognize games** is on, the shell examines each open window once. A window whose process
 has `SteamAppId` set to a nonzero number in its environment, and whose executable lies in a folder
 named `steamapps` or `compatibilitytools.d`, is a Steam game: the shell adds its class to **Treat as
