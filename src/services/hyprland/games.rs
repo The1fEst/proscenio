@@ -54,8 +54,23 @@ impl Games {
         self.games.borrow().is_empty()
     }
 
+    pub fn is_on_screen(&self, monitor: &str) -> bool {
+        self.games
+            .borrow()
+            .iter()
+            .any(|game| game.is_visible_on(monitor))
+    }
+
     pub fn list(&self) -> Vec<Game> {
         self.games.borrow().clone()
+    }
+
+    #[cfg(test)]
+    pub fn new_detached(games: Vec<Game>) -> Self {
+        Games {
+            games: Rc::new(RefCell::new(games)),
+            listeners: Rc::default(),
+        }
     }
 
     pub fn fetch(&self) -> Vec<Game> {
@@ -204,6 +219,23 @@ mod tests {
                 build_game("0x1", "special:magic", None, false),
             ])
         );
+    }
+
+    #[test]
+    fn a_game_is_on_screen_only_on_the_monitor_that_shows_it() {
+        let build_game = |monitor: Option<&str>, is_last_focused: bool| Game {
+            visible_monitor: monitor.map(str::to_owned),
+            is_last_focused,
+            ..Game::default()
+        };
+        let games = Games::new_detached(vec![
+            build_game(Some("DP-1"), false),
+            build_game(None, true),
+        ]);
+        assert!(games.is_on_screen("DP-1"));
+        assert!(!games.is_on_screen("DP-2"));
+        assert!(!Games::new_detached(vec![build_game(None, true)]).is_on_screen("DP-1"));
+        assert!(!Games::new_detached(Vec::new()).is_on_screen("DP-1"));
     }
 
     #[test]

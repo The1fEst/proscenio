@@ -173,6 +173,11 @@ Everything starts off.
 | Display | **Automatic**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
 | Game content and tearing | Marks game windows as game content (`content = "game"`) and lets them draw without waiting for the screen (`immediate = true`). |
 | Show games in the bar | Ends the bar's workspace row with a [gamepad cell](workspaces.md#the-games-cell) while a game window is open; a click on it [switches to a game](workspaces.md#switching-to-a-game). Stored as `bar.workspaces.showGames` in `config.toml`, apart from the window rules. |
+| Hide the on-screen display over games | Does not show the [on-screen display](osd.md#where-and-for-how-long) on a monitor that has a game on screen. Stored as `games.hideOsd` in `config.toml`, off by default, apart from the window rules. |
+
+A game is on screen on a monitor while that monitor shows the workspace the game window is on, the
+games workspace included. Focus does not matter, and a game on a workspace no monitor shows is not on
+screen.
 
 **Display** binds the workspace to that display, as long as the workspace is created while the
 display is connected. A display that is stored but not connected is listed as its name followed by

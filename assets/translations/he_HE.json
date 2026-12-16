@@ -1784,5 +1784,6 @@
   "%1 (not connected)": "%1 (לא מחובר)",
   "Show games in the bar": "הצגת משחקים בסרגל",
   "Apps the close shortcut leaves open": "אפליקציות שקיצור הסגירה משאיר פתוחות",
-  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "רק קיצור הסגירה מדלג עליהן. הדוק, סקירת החלונות ופס הכותרת עדיין סוגרים אותן"
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "רק קיצור הסגירה מדלג עליהן. הדוק, סקירת החלונות ופס הכותרת עדיין סוגרים אותן",
+  "Hide the on-screen display over games": "הסתר את תצוגת המסך מעל משחקים"
 }

@@ -1784,5 +1784,6 @@
   "%1 (not connected)": "%1(未接続)",
   "Show games in the bar": "ゲームをバーに表示",
   "Apps the close shortcut leaves open": "閉じるショートカットで閉じないアプリ",
-  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "スキップされるのは閉じるショートカットだけです。ドック、概要、タイトルバーからは引き続き閉じられます"
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "スキップされるのは閉じるショートカットだけです。ドック、概要、タイトルバーからは引き続き閉じられます",
+  "Hide the on-screen display over games": "ゲームの上では画面表示を隠す"
 }

@@ -79,6 +79,7 @@ struct Rows {
     monitor_names: RefCell<Vec<String>>,
     content_switch: Rc<ConfigSwitch>,
     bar_switch: Rc<ConfigSwitch>,
+    hide_osd_switch: Rc<ConfigSwitch>,
     lists: [gtk4::Box; 2],
 }
 
@@ -110,6 +111,7 @@ impl Rows {
         self.content_switch.set(settings.is_game_content);
         self.content_switch.set_enabled(is_enabled);
         self.bar_switch.set_enabled(is_enabled);
+        self.hide_osd_switch.set_enabled(is_enabled);
         for list in &self.lists {
             let root = Page::subsection_root(list);
             root.set_sensitive(is_enabled);
@@ -249,6 +251,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/bar/workspaces/showGames",
         false,
     );
+    let hide_osd_switch = page.config_switch(
+        &games_section,
+        "volume_off",
+        &tr("Hide the on-screen display over games"),
+        config::GAMES_HIDE_OSD,
+        false,
+    );
     let class_tip = tr(
         "The application is matched by its window class, which is what hyprctl clients calls class",
     );
@@ -263,6 +272,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         monitor_names: RefCell::new(Vec::new()),
         content_switch,
         bar_switch,
+        hide_osd_switch,
         lists: [
             add_list(
                 &page,

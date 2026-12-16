@@ -21,6 +21,7 @@ pub const OSD_KEYBOARD_LAYOUT: &str = "/osd/keyboardLayout";
 pub const OSD_MICROPHONE: &str = "/osd/microphone";
 pub const OSD_AUDIO_OUTPUT: &str = "/osd/audioOutput";
 pub const OSD_POWER_PROFILE: &str = "/osd/powerProfile";
+pub const GAMES_HIDE_OSD: &str = "/games/hideOsd";
 pub const TIME_FORMAT: &str = "hh:mm";
 pub const DATE_FORMAT: &str = "ddd, dd/MM";
 pub const DOCK_PINNED_APPS: [&str; 3] = ["org.kde.dolphin", "brave-origin", "kitty"];

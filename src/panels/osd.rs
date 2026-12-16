@@ -8,13 +8,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use crate::core::config;
 use crate::core::i18n::tr;
+use crate::core::{config, watch};
 use crate::panels::dock::{GAPS_OUT, compute_plate_top};
 use crate::panels::sidebar::toggles;
 use crate::services::Services;
 use crate::services::hardware::brightness::Change;
 use crate::services::hardware::xkb::LockKey;
+use crate::services::hyprland::games::Games;
 use crate::services::media::audio::Output;
 use crate::services::session::states;
 use crate::ui::anim::{EMPHASIZED_DECEL, Tween};
@@ -403,6 +404,7 @@ pub struct Osd {
     message: RefCell<String>,
     hide_timer: RefCell<Option<glib::SourceId>>,
     popup: RefCell<Option<Shown>>,
+    games_watch: RefCell<Option<watch::Watch>>,
 }
 
 impl Osd {
@@ -419,6 +421,7 @@ impl Osd {
             message: RefCell::new(String::new()),
             hide_timer: RefCell::new(None),
             popup: RefCell::new(None),
+            games_watch: RefCell::new(None),
         });
 
         services
@@ -499,6 +502,22 @@ impl Osd {
                 .detach();
         }
         services
+            .games
+            .subscribe({
+                let osd = osd.clone();
+                move || osd.close_over_game()
+            })
+            .detach();
+        osd.games_watch
+            .replace(Some(watch::config(config::GAMES_HIDE_OSD, {
+                let osd = Rc::downgrade(&osd);
+                move || {
+                    if let Some(osd) = osd.upgrade() {
+                        osd.close_over_game();
+                    }
+                }
+            })));
+        services
             .states
             .on_osd_close({
                 let osd = osd.clone();
@@ -529,6 +548,25 @@ impl Osd {
             })
             .detach();
         osd
+    }
+
+    fn is_hidden_over_game(&self, connector: &str) -> bool {
+        is_hidden_by_game(
+            config::value_bool(config::GAMES_HIDE_OSD, false),
+            &self.services.games,
+            connector,
+        )
+    }
+
+    fn close_over_game(&self) {
+        let connector = self
+            .popup
+            .borrow()
+            .as_ref()
+            .map(|popup| popup.connector.clone());
+        if connector.is_some_and(|connector| self.is_hidden_over_game(&connector)) {
+            self.hide();
+        }
     }
 
     fn show_indicator(self: &Rc<Self>, indicator: Indicator) {
@@ -649,6 +687,9 @@ impl Osd {
             let Some(monitor) = focused_monitor() else {
                 return;
             };
+            if self.is_hidden_over_game(&crate::connector(&monitor)) {
+                return;
+            }
             let popup = self.open(&monitor, indicator, &reading);
             self.popup.replace(Some(popup));
         }
@@ -738,6 +779,10 @@ fn compute_bottom_margin(
     bar_height + dock_height + GAPS_OUT - ELEVATION
 }
 
+fn is_hidden_by_game(is_enabled: bool, games: &Games, connector: &str) -> bool {
+    is_enabled && games.is_on_screen(connector)
+}
+
 fn focused_monitor() -> Option<gdk::Monitor> {
     let focused_connector = crate::platform::hyprland::hypr::focused_monitor();
     let monitors = gdk::Display::default()?.monitors();
@@ -818,6 +863,7 @@ fn build_keyboard_backlight_reading(level: f64) -> Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::hyprland::games::Game;
 
     #[test]
     fn the_pill_sits_one_gap_above_the_dock_or_the_bar() {
@@ -937,6 +983,31 @@ mod tests {
         for kind in [Indicator::Volume, Indicator::Brightness, Indicator::Gamma] {
             assert_eq!(kind.switch(), None, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn the_pill_is_hidden_only_on_a_monitor_with_a_game_on_screen_while_the_switch_is_on() {
+        let build_game = |monitor: Option<&str>| Game {
+            visible_monitor: monitor.map(str::to_owned),
+            ..Game::default()
+        };
+        let games = Games::new_detached(vec![build_game(Some("DP-1")), build_game(None)]);
+        for (is_enabled, connector, expected) in [
+            (true, "DP-1", true),
+            (true, "DP-2", false),
+            (false, "DP-1", false),
+        ] {
+            assert_eq!(
+                is_hidden_by_game(is_enabled, &games, connector),
+                expected,
+                "{is_enabled} {connector}"
+            );
+        }
+        assert!(!is_hidden_by_game(
+            true,
+            &Games::new_detached(vec![build_game(None)]),
+            "DP-1"
+        ));
     }
 
     #[test]

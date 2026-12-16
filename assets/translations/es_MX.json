@@ -1784,5 +1784,6 @@
   "%1 (not connected)": "%1 (no conectado)",
   "Show games in the bar": "Mostrar los juegos en la barra",
   "Apps the close shortcut leaves open": "Apps que el atajo de cierre deja abiertas",
-  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Solo el atajo de cierre las omite. El dock, la vista general y la barra de título siguen cerrándolas"
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Solo el atajo de cierre las omite. El dock, la vista general y la barra de título siguen cerrándolas",
+  "Hide the on-screen display over games": "Ocultar la visualización en pantalla sobre los juegos"
 }

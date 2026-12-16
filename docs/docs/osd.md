@@ -92,6 +92,11 @@ It stays for `osd.timeout` milliseconds (default 1000), counted again from every
 setting is *Stays on screen for (ms)* on the **Notifications** page of the settings app, under
 *On-screen display* (see [System settings](settings-system.md)).
 
+With **Hide the on-screen display over games** (`games.hideOsd`, off by default) on, the indicator
+does not show on a monitor that has a [game on screen](settings-apps.md#games), and one that is
+showing there closes when the game appears. The `osdVolume` shortcuts and IPC functions show nothing
+there either. The volume, brightness and the other values still change.
+
 It closes early when:
 
 - the pointer touches it;

@@ -1784,5 +1784,6 @@
   "%1 (not connected)": "%1 (tidak tersambung)",
   "Show games in the bar": "Tampilkan game di bilah",
   "Apps the close shortcut leaves open": "Aplikasi yang dibiarkan terbuka oleh pintasan tutup",
-  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Hanya pintasan tutup yang melewatinya. Dock, ikhtisar, dan bilah judul tetap menutupnya"
+  "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Hanya pintasan tutup yang melewatinya. Dock, ikhtisar, dan bilah judul tetap menutupnya",
+  "Hide the on-screen display over games": "Sembunyikan tampilan di layar di atas game"
 }
