@@ -208,12 +208,16 @@ pub fn build(context: &Context) -> Rc<Page> {
 }
 
 fn side(page: &Page, audio: &Audio, is_sink: bool) -> Rc<Side> {
-    let (icon, title, slider_icon, mute_icon) = if is_sink {
-        ("volume_up", "Output", "volume_up", "volume_off")
+    let (slider_icon, mute_icon) = if is_sink {
+        ("volume_up", "volume_off")
     } else {
-        ("mic", "Input", "mic", "mic_off")
+        ("mic", "mic_off")
     };
-    let section = page.section(icon, &tr(title));
+    let section = if is_sink {
+        page.section("volume_up", &tr("Output"))
+    } else {
+        page.section("mic", &tr("Input"))
+    };
     let group = page.subsection(&section, &tr("Device"), "");
     let combo = page.combo(&group, if is_sink { "speaker" } else { "mic" });
     let alias_field = page.text_field(

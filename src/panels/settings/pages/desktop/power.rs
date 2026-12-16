@@ -329,15 +329,24 @@ fn buttons_section(page: &Rc<Page>) {
         let Some(page) = page.upgrade() else {
             return;
         };
-        let mut keys = vec![(powersettings::POWER_KEY, "Power button")];
-        if buttons.has_lid {
-            keys.extend(powersettings::LID_KEYS.iter().copied().zip([
-                "Lid closed",
+        let keys = [
+            (powersettings::POWER_KEY, "Power button", false),
+            (powersettings::LID_KEYS[0], "Lid closed", true),
+            (
+                powersettings::LID_KEYS[1],
                 "Lid closed on the charger",
+                true,
+            ),
+            (
+                powersettings::LID_KEYS[2],
                 "Lid closed with an external display",
-            ]));
-        }
-        for (key, title) in keys {
+                true,
+            ),
+        ];
+        for (key, title, needs_lid) in keys {
+            if needs_lid && !buttons.has_lid {
+                continue;
+            }
             let current = buttons.action(key);
             let mut choices: Vec<Choice> = powersettings::ACTIONS
                 .iter()

@@ -29,26 +29,30 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/appearance/wallpaperTheming/enableAppsAndShell",
         true,
     );
-    let mut themed_apps = vec![
+    let themed_apps = [
         (
             "tv_options_input_settings",
             "Qt apps",
             "/appearance/wallpaperTheming/enableQtApps",
+            true,
         ),
         (
             "terminal",
             "Terminal",
             "/appearance/wallpaperTheming/enableTerminal",
+            true,
         ),
-    ];
-    if sone::is_installed() {
-        themed_apps.push((
+        (
             "music_note",
             "sone",
             "/appearance/wallpaperTheming/enableSone",
-        ));
-    }
-    for (icon, label, pointer) in themed_apps {
+            sone::is_installed(),
+        ),
+    ];
+    for (icon, label, pointer, is_installed) in themed_apps {
+        if !is_installed {
+            continue;
+        }
         let switch = page.config_switch(&themed_section, icon, &tr(label), pointer, true);
         page.tip(
             &switch.button,

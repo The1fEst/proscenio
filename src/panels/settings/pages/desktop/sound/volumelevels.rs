@@ -17,13 +17,13 @@ pub fn build(context: &Context) -> Rc<Page> {
     let mpris = context.services.mpris.clone();
 
     let lists = [true, false].map(|is_sink| {
-        let (icon, title) = if is_sink {
-            ("volume_up", "Playback")
-        } else {
-            ("mic", "Recording")
-        };
         let list = StreamList::new(&context.theme, &audio, &mpris, is_sink);
-        page.section(icon, &tr(title)).append(&list.root);
+        let section = if is_sink {
+            page.section("volume_up", &tr("Playback"))
+        } else {
+            page.section("mic", &tr("Recording"))
+        };
+        section.append(&list.root);
         list
     });
     let refresh = {

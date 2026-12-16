@@ -1,10 +1,31 @@
 #[path = "src/panels/settings/scan.rs"]
 mod scan;
+#[path = "src/panels/settings/sources.rs"]
+mod sources;
 
 use std::fmt::Write;
 use std::process::Command;
 
 const PAGES: &str = "src/panels/settings/pages";
+const ASSIGNED_SOURCES: [(&str, &str); 4] = [
+    ("desktop/displays/builder.rs", "displays"),
+    ("administration/system/updates/hyprlandplugin.rs", "updates"),
+    ("administration/system/users/others.rs", "users"),
+    ("software/notifications/applications.rs", "notificationapps"),
+];
+const UNRESOLVED_TITLES: [(&str, &str); 2] = [
+    ("desktop/power.rs", "title"),
+    ("input/keyboard/mod.rs", "title"),
+];
+const EXCLUDED_SOURCES: [&str; 7] = [
+    "mod.rs",
+    "administration/system/updates/commits.rs",
+    "administration/system/updates/dotfiles.rs",
+    "desktop/displays/primary.rs",
+    "connectivity/network/connection/interfaces.rs",
+    "connectivity/network/connection/vpn.rs",
+    "connectivity/network/connection/wireguard.rs",
+];
 
 fn main() {
     println!("cargo:rerun-if-changed=protocols/hyprland-ctm-control-v1.xml");
@@ -43,14 +64,32 @@ fn settings_index() {
     println!("cargo:rerun-if-changed={PAGES}");
     println!("cargo:rerun-if-changed=src/panels/settings/scan.rs");
     let ids = read_page_ids();
-    let mut files = Vec::new();
-    collect_page_sources(std::path::Path::new(PAGES), &ids, &mut files);
-    files.sort();
+    let mut sources = Vec::new();
+    collect_sources(std::path::Path::new(PAGES), &mut sources);
+    sources.sort();
+    let titles: Vec<(String, Vec<String>)> = sources
+        .iter()
+        .map(|(path, text)| {
+            let found = scan::settings(text).into_iter();
+            (path.clone(), found.map(|setting| setting.title).collect())
+        })
+        .collect();
+    if let Err(problems) = sources::check(&titles, &ids, &ASSIGNED_SOURCES, &EXCLUDED_SOURCES) {
+        panic!("settings index sources:\n{problems}");
+    }
+    let unresolved: Vec<(String, Vec<String>)> = sources
+        .iter()
+        .map(|(path, text)| (path.clone(), scan::find_unresolved_titles(text)))
+        .collect();
+    if let Err(problems) = sources::check_titles(&unresolved, &UNRESOLVED_TITLES) {
+        panic!("settings index titles:\n{problems}");
+    }
     let mut index = String::from("&[\n");
-    for (page, path) in files {
-        println!("cargo:rerun-if-changed={}", path.display());
-        let source = std::fs::read_to_string(&path).expect("a settings page source");
-        for setting in scan::settings(&source) {
+    for (path, text) in &sources {
+        let Some(page) = sources::find_page(path, &ids, &ASSIGNED_SOURCES) else {
+            continue;
+        };
+        for setting in scan::settings(text) {
             let _ = writeln!(
                 index,
                 "    Setting {{ page: {page:?}, path: &{:?}, title: {:?} }},",
@@ -73,28 +112,21 @@ fn read_page_ids() -> Vec<String> {
         .collect()
 }
 
-fn collect_page_sources(
-    directory: &std::path::Path,
-    ids: &[String],
-    sources: &mut Vec<(String, std::path::PathBuf)>,
-) {
+fn collect_sources(directory: &std::path::Path, sources: &mut Vec<(String, String)>) {
     let entries = std::fs::read_dir(directory).expect("a settings pages directory");
     for path in entries.filter_map(|entry| entry.ok().map(|entry| entry.path())) {
         if path.is_dir() {
-            collect_page_sources(&path, ids, sources);
+            collect_sources(&path, sources);
             continue;
         }
         if path.extension().is_none_or(|extension| extension != "rs") {
             continue;
         }
-        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-        let name = if stem == "mod" {
-            directory.file_name().unwrap_or_default().to_string_lossy()
-        } else {
-            stem
-        };
-        if ids.iter().any(|id| *id == name) {
-            sources.push((name.into_owned(), path));
-        }
+        println!("cargo:rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(&path).expect("a settings page source");
+        let relative = path
+            .strip_prefix(PAGES)
+            .expect("a path inside the pages folder");
+        sources.push((relative.to_string_lossy().into_owned(), text));
     }
 }

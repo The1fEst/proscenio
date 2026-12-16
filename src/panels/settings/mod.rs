@@ -7,6 +7,8 @@ pub mod pages;
 mod rail;
 #[cfg(test)]
 mod scan;
+#[cfg(test)]
+mod sources;
 
 use gtk4::gdk;
 use gtk4::glib;

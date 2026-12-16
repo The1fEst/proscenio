@@ -136,6 +136,11 @@ impl Index {
             .iter()
             .filter(|setting| !page_name(setting.page).is_empty())
             .filter(|setting| is_listed(setting.title, self.is_flatpak_installed))
+            .filter(|setting| {
+                !SUBPAGES
+                    .iter()
+                    .any(|subpage| subpage.parent == setting.page && subpage.title == setting.title)
+            })
             .map(|setting| {
                 let trail: Vec<&'static str> = once(page_name(setting.page))
                     .chain(setting.path.iter().copied())
@@ -216,6 +221,71 @@ mod tests {
                 is_setting: true,
             }
         );
+    }
+
+    #[test]
+    fn settings_built_outside_the_page_files_are_found_under_their_page() {
+        for (query, page) in [
+            ("linear light blending", "displays"),
+            ("hyprland plugin", "updates"),
+            ("other users", "users"),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter().any(|hit| hit.page == page && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+        for (query, page, path) in [
+            ("screen snip", "utilitybuttons", &[][..]),
+            (
+                "moving past the last workspace wraps around",
+                "multitasking",
+                &["Workspaces"][..],
+            ),
+            (
+                "font roundness",
+                "background",
+                &["Widget: Clock", "Digital clock settings"][..],
+            ),
+            ("volume", "sidebars", &["Sliders"][..]),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter()
+                    .any(|hit| hit.page == page && hit.path == path && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+        for (query, page, title) in [
+            ("every file type", "apps", "Every file type"),
+            ("every window rule", "apps", "Every window rule"),
+            ("recognize games", "apps", "Recognize games"),
+            ("every app", "notifications", "Every app"),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter()
+                    .any(|hit| hit.page == page && hit.is_setting && hit.title == title),
+                "{query}: {hits:?}"
+            );
+        }
+        let hit = search("en_US", "linear light blending")
+            .into_iter()
+            .find(|hit| hit.page == "displays")
+            .expect("the linear blending switch");
+        assert_eq!(hit.path, &["All displays"]);
+    }
+
+    #[test]
+    fn a_link_row_titled_like_its_subpage_is_found_once() {
+        let hits = search("en_US", "keyboard options");
+        let found: Vec<(&str, bool)> = hits
+            .iter()
+            .filter(|hit| hit.title == "Keyboard options")
+            .map(|hit| (hit.page, hit.is_setting))
+            .collect();
+        assert_eq!(found, [("keyoptions", false)]);
     }
 
     #[test]
