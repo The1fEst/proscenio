@@ -1,7 +1,7 @@
 mod interaction;
 pub mod notification;
 mod options;
-mod ppm;
+pub(in crate::panels) mod ppm;
 mod renderer;
 pub mod screenshot;
 mod scroll;

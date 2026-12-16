@@ -12,6 +12,8 @@ clock, with the password field and a few controls along the bottom edge.
 
 ![The lock screen](/img/screenshots/lock.webp)
 
+The [login screen](login-screen.md) shows the same screen before a session exists.
+
 ## Locking
 
 | Way | Locks |

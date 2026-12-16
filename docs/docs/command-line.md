@@ -1,7 +1,7 @@
 ---
 title: Command line
 sidebar_label: Command line
-description: The proscenio binary's subcommands and their arguments, from the shell itself to ipc, switchwall, colors, record, renderer-check and the root-only commands the settings run through pkexec.
+description: The proscenio binary's subcommands and their arguments, from the shell itself to ipc, switchwall, colors, record, renderer-check, greeter and the root-only commands the settings run through pkexec.
 ---
 
 # Command line
@@ -18,6 +18,7 @@ without starting the shell.
 | `proscenio colors …` | Generates a palette or picks a scheme for an image |
 | `proscenio record …` | Starts or stops a screen recording |
 | `proscenio renderer-check` | Asks whether to keep a renderer on trial |
+| `proscenio greeter` | Shows the login screen for greetd |
 | `proscenio firewall …` | Changes the firewall, as root |
 | `proscenio power-settings …` | Sets a power button action or the battery charge limit, as root |
 | `proscenio set-system-locale …` | Sets the system language, as root |
@@ -186,6 +187,16 @@ on trial it exits at once.
 
 The shell starts this command by itself, with `GSK_RENDERER=cairo`, when it comes up on a renderer
 under trial. [Building and installing](installing.md) describes the renderers.
+
+## greeter
+
+```bash
+proscenio greeter
+```
+
+Shows the [login screen](login-screen.md). greetd's Hyprland runs it; without `GREETD_SOCK` in the
+environment it exits with 1. It exits with 0 once greetd has taken the session to start, and with 1
+when it cannot show the screen or loses greetd.
 
 ## Commands that run as root
 

@@ -72,6 +72,9 @@ fn main() -> glib::ExitCode {
     if command == Some(dmenu::COMMAND) {
         return dmenu::run(APP_ID, &arguments[2..]);
     }
+    if command == Some(lock::greeter::COMMAND) {
+        return lock::greeter::run();
+    }
     paths::prepare();
     match command {
         Some("colors") => return colors::run(&arguments[2..]),

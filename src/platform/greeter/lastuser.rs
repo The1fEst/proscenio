@@ -2,12 +2,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::platform::greeter::passwd::Account;
+use crate::platform::greeter::storage::STATE_ROOT;
 
-const DIRECTORY: &str = "/var/lib/proscenio/greeter-state";
 const FILE: &str = "last-user";
 
 fn find_path() -> PathBuf {
-    Path::new(DIRECTORY).join(FILE)
+    Path::new(STATE_ROOT).join(FILE)
 }
 
 pub fn find_index(accounts: &[Account]) -> usize {

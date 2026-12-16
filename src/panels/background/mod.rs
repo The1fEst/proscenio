@@ -7,6 +7,7 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
@@ -36,6 +37,7 @@ const VIDEOS: [&str; 5] = [".mp4", ".webm", ".mkv", ".avi", ".mov"];
 
 thread_local! {
     static BACKGROUNDS: RefCell<Vec<Weak<Background>>> = const { RefCell::new(Vec::new()) };
+    static STATIC_BACKDROPS: RefCell<HashMap<String, Backdrop>> = RefCell::default();
     static BACKDROP_LISTENERS: Listeners<String> = Listeners::default();
 }
 
@@ -43,6 +45,7 @@ thread_local! {
 pub struct Backdrop {
     pub texture: Option<gdk::Texture>,
     pub blur_texture: Option<gdk::Texture>,
+    pub size: (f64, f64),
     pub origin: (f64, f64),
     pub is_safety_enforced: bool,
     pub clock_random_position: Option<(f64, f64)>,
@@ -52,14 +55,21 @@ pub fn backdrop(connector: &str) -> Option<Backdrop> {
     if connector.is_empty() {
         return None;
     }
-    BACKGROUNDS.with_borrow(|backgrounds| {
-        backgrounds
-            .iter()
-            .rev()
-            .filter_map(Weak::upgrade)
-            .find(|background| background.monitor == connector)
-            .map(|background| background.to_backdrop())
-    })
+    BACKGROUNDS
+        .with_borrow(|backgrounds| {
+            backgrounds
+                .iter()
+                .rev()
+                .filter_map(Weak::upgrade)
+                .find(|background| background.monitor == connector)
+                .map(|background| background.to_backdrop())
+        })
+        .or_else(|| STATIC_BACKDROPS.with_borrow(|backdrops| backdrops.get(connector).cloned()))
+}
+
+pub fn set_static_backdrop(connector: &str, backdrop: Backdrop) {
+    STATIC_BACKDROPS.with_borrow_mut(|backdrops| backdrops.insert(connector.to_owned(), backdrop));
+    notify_backdrop(connector);
 }
 
 pub fn subscribe_backdrops(listener: impl Fn(&str) + 'static) -> Subscription {
@@ -316,6 +326,11 @@ impl Background {
                 .as_ref()
                 .map(|image| image.texture.clone()),
             blur_texture: self.blur_texture.borrow().clone(),
+            size: self
+                .image
+                .borrow()
+                .as_ref()
+                .map_or((0.0, 0.0), |image| (image.width, image.height)),
             origin: (self.x.target().round(), self.y.target().round()),
             is_safety_enforced: self.is_safety_enforced.get(),
             clock_random_position: self.clock.random_position(),

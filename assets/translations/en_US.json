@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.",
   "Delete stored history": "Delete stored history",
   "Delete the clipboard history?": "Delete the clipboard history?",
-  "Every stored copy is removed for good": "Every stored copy is removed for good"
+  "Every stored copy is removed for good": "Every stored copy is removed for good",
+  "Answer": "Answer"
 }

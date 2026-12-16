@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Khi tắt, nội dung bạn sao chép không được đọc cũng không được lưu.\nCác mục đã lưu vẫn ở trong trình khởi chạy và vẫn có thể sao chép, dán và xóa.",
   "Delete stored history": "Xóa lịch sử đã lưu",
   "Delete the clipboard history?": "Xóa lịch sử bảng nhớ tạm?",
-  "Every stored copy is removed for good": "Mọi bản sao đã lưu sẽ bị xóa vĩnh viễn"
+  "Every stored copy is removed for good": "Mọi bản sao đã lưu sẽ bị xóa vĩnh viễn",
+  "Answer": "Câu trả lời"
 }

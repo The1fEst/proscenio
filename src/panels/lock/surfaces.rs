@@ -255,6 +255,9 @@ pub(super) struct SurfaceCallbacks {
     pub(super) on_submit: Rc<dyn Fn(bool)>,
     pub(super) on_suspend: Rc<dyn Fn()>,
     pub(super) on_power: Rc<dyn Fn(Target)>,
+    pub(super) on_cancel: Option<Rc<dyn Fn()>>,
+    pub(super) on_switch_layout: Option<Rc<dyn Fn()>>,
+    pub(super) on_switch_user: Option<Rc<dyn Fn(isize)>>,
 }
 
 pub(super) struct Surface {
@@ -281,6 +284,7 @@ pub(super) struct Surface {
     subscriptions: RefCell<Vec<Subscription>>,
     pub(super) scope: Scope,
     is_syncing: Cell<bool>,
+    is_text_plain: Cell<bool>,
 }
 
 impl Surface {
@@ -297,7 +301,7 @@ impl Surface {
         cr.clip_preserve();
         cr.set_source_color(&theme.colors.col_layer1);
         let _ = cr.fill();
-        if !config::value_bool("/lock/materialShapeChars", true) {
+        if self.is_text_plain.get() {
             return;
         }
         let scroll = self.scroll.get().value(now);
@@ -492,8 +496,19 @@ impl Surface {
         let layout_code_label = text::styled("");
         text::set_color(&layout_code_label, "colOnSurfaceVariant");
         layout_row.append(&Centered::new(&layout_code_label));
+        if let Some(on_switch_layout) = callbacks.on_switch_layout.clone() {
+            let click_gesture = gtk4::GestureClick::new();
+            click_gesture.connect_released(move |_, _, _, _| on_switch_layout());
+            layout_row.add_controller(click_gesture);
+        }
         let left_frame = toolbar::frame();
         left_frame.append(&name_pair);
+        if let Some(on_switch_user) = callbacks.on_switch_user.clone() {
+            let (switch_button, switch_icon) = round_button(theme, "unfold_more", BUTTON_ICON);
+            text::set_color(&switch_icon, "colOnSurfaceVariant");
+            switch_button.connect_clicked(move |_| on_switch_user(1));
+            left_frame.append(&switch_button);
+        }
         left_frame.append(&layout_row);
         let scope = Scope::default();
         if let Some(bus) = sources.tray_bus {
@@ -538,12 +553,18 @@ impl Surface {
         pam_message_label.set_wrap(true);
         pam_message_label.set_max_width_chars(NOTICE_WIDTH_CHARS);
         pam_message_label.set_justify(gtk4::Justification::Center);
+        let info_label = text::styled("");
+        text::set_color(&info_label, "colOnSurface");
+        info_label.set_wrap(true);
+        info_label.set_max_width_chars(NOTICE_WIDTH_CHARS);
+        info_label.set_justify(gtk4::Justification::Center);
         let caps_lock_label = text::styled("");
         text::set_color(&caps_lock_label, "colOnSurfaceVariant");
         let notice_column = gtk4::Box::new(gtk4::Orientation::Vertical, PAIR_SPACING);
         notice_column.set_margin_start(NOTICE_SIDE);
         notice_column.set_margin_end(NOTICE_SIDE);
         notice_column.append(&pam_message_label);
+        notice_column.append(&info_label);
         notice_column.append(&caps_lock_label);
         let notice_frame = toolbar::frame();
         notice_frame.append(&notice_column);
@@ -594,6 +615,7 @@ impl Surface {
             subscriptions: RefCell::new(Vec::new()),
             scope,
             is_syncing: Cell::new(false),
+            is_text_plain: Cell::new(false),
         });
 
         dots.set_draw_func({
@@ -658,10 +680,18 @@ impl Surface {
                 surface.caret.set(caret);
                 name_label.set_text(&context.display_name.borrow());
                 fingerprint_box.set_visible(context.is_fingerprint_active.get());
-                if config::value_bool("/lock/materialShapeChars", true) {
-                    surface.field.remove_css_class("plain");
-                } else {
+                let question = context.question.borrow().clone();
+                let is_text_visible = question
+                    .as_ref()
+                    .is_some_and(|question| !question.is_secret);
+                surface.field.set_visibility(is_text_visible);
+                let is_text_plain =
+                    is_text_visible || !config::value_bool("/lock/materialShapeChars", true);
+                surface.is_text_plain.set(is_text_plain);
+                if is_text_plain {
                     surface.field.add_css_class("plain");
+                } else {
+                    surface.field.remove_css_class("plain");
                 }
                 surface.placeholder_label.set_visible(length == 0);
                 let has_pam_message = {
@@ -669,20 +699,33 @@ impl Surface {
                     pam_message_label.set_text(pam_message.as_deref().unwrap_or_default());
                     pam_message.is_some()
                 };
-                surface.placeholder_label.set_text(&tr(
-                    if context.has_failed.get() && !has_pam_message {
+                surface
+                    .placeholder_label
+                    .set_text(&tr(if question.is_some() {
+                        "Answer"
+                    } else if context.has_failed.get() && !has_pam_message {
                         "Incorrect password"
                     } else {
                         "Enter password"
-                    },
-                ));
+                    }));
                 pam_message_label.set_visible(has_pam_message);
+                let info_text = [
+                    context.info_message.borrow().clone(),
+                    question.map(|question| question.text),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("\n");
+                info_label.set_text(&info_text);
+                info_label.set_visible(!info_text.is_empty());
                 let is_caps_lock_on = keyboard
                     .as_ref()
                     .is_some_and(|keyboard| keyboard.is_caps_locked());
                 caps_lock_label.set_text(&tr("Caps Lock is on"));
                 caps_lock_label.set_visible(is_caps_lock_on);
-                notice_frame.set_visible(has_pam_message || is_caps_lock_on);
+                notice_frame
+                    .set_visible(has_pam_message || !info_text.is_empty() || is_caps_lock_on);
                 let is_busy = context.is_in_progress.get();
                 surface.field.set_sensitive(!is_busy);
                 surface.confirm_button.set_sensitive(!is_busy);
@@ -695,7 +738,11 @@ impl Surface {
                     },
                 );
                 surface.confirm_icon.set_text(match context.target() {
-                    Target::Unlock if context.is_ctrl_held.get() => "coffee",
+                    Target::Unlock
+                        if context.is_ctrl_held.get() && context.can_keep_awake.get() =>
+                    {
+                        "coffee"
+                    }
                     Target::Unlock => "arrow_right_alt",
                     Target::Poweroff => "power_settings_new",
                     Target::Reboot => "restart_alt",
@@ -874,7 +921,10 @@ impl Surface {
         key_controller.connect_key_pressed({
             let context = Rc::downgrade(context);
             let field = field.clone();
-            move |_, key, _, _| {
+            let on_cancel = callbacks.on_cancel;
+            let on_switch_layout = callbacks.on_switch_layout;
+            let on_switch_user = callbacks.on_switch_user;
+            move |_, key, _, modifiers| {
                 let Some(context) = context.upgrade() else {
                     return glib::Propagation::Proceed;
                 };
@@ -883,7 +933,28 @@ impl Surface {
                     context.changed.notify();
                 }
                 if key == gdk::Key::Escape {
+                    if let Some(on_cancel) = on_cancel
+                        .as_ref()
+                        .filter(|_| context.text.borrow().is_empty())
+                    {
+                        on_cancel();
+                    }
                     context.set_text("");
+                }
+                if let Some(on_switch_layout) = on_switch_layout.as_ref().filter(|_| {
+                    key == gdk::Key::space && modifiers.contains(gdk::ModifierType::SUPER_MASK)
+                }) {
+                    on_switch_layout();
+                    return glib::Propagation::Stop;
+                }
+                let step = match key {
+                    gdk::Key::Up => Some(-1),
+                    gdk::Key::Down => Some(1),
+                    _ => None,
+                };
+                if let Some((on_switch_user, step)) = on_switch_user.as_ref().zip(step) {
+                    on_switch_user(step);
+                    return glib::Propagation::Stop;
                 }
                 if !field.has_focus() {
                     field.grab_focus();

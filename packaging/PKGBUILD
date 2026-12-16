@@ -30,6 +30,7 @@ depends=(
   'pkgconf'
 )
 optdepends=(
+  'greetd: the login screen'
   'org.freedesktop.secrets: encrypted personal files, unlocking the keyring with the session'
   'tpm2-tss: encrypted home'
 )
@@ -86,6 +87,7 @@ package() {
     "$pkgdir/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf"
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
+  install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" packaging/greeter/*
   install -Dm644 -t "$pkgdir/usr/share/fonts/proscenio" "$srcdir"/*.ttf
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir"/*-OFL.txt
 }

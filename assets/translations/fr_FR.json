@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Si désactivé, ce que vous copiez n'est ni lu ni enregistré.\nLes entrées enregistrées restent dans le lanceur et peuvent toujours être copiées, collées et supprimées.",
   "Delete stored history": "Supprimer l'historique enregistré",
   "Delete the clipboard history?": "Supprimer l'historique du presse-papiers ?",
-  "Every stored copy is removed for good": "Toutes les copies enregistrées sont supprimées définitivement"
+  "Every stored copy is removed for good": "Toutes les copies enregistrées sont supprimées définitivement",
+  "Answer": "Réponse"
 }

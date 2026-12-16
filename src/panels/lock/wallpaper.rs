@@ -41,14 +41,14 @@ pub(super) struct LockWallpaper {
     is_reload_queued: Cell<bool>,
     has_failed: Cell<bool>,
     is_safety_enforced: Cell<bool>,
-    net: Net,
+    net: Option<Net>,
     listeners: Listeners,
     watches: RefCell<Vec<watch::Watch>>,
     net_subscription: RefCell<Option<Subscription>>,
 }
 
 impl LockWallpaper {
-    pub(super) fn new(net: &Net) -> Rc<Self> {
+    pub(super) fn new(net: Option<&Net>) -> Rc<Self> {
         let wallpaper = Rc::new(LockWallpaper {
             source: RefCell::new(None),
             picture_source: RefCell::new(None),
@@ -57,7 +57,7 @@ impl LockWallpaper {
             is_reload_queued: Cell::new(false),
             has_failed: Cell::new(false),
             is_safety_enforced: Cell::new(false),
-            net: net.clone(),
+            net: net.cloned(),
             listeners: Listeners::default(),
             watches: RefCell::new(Vec::new()),
             net_subscription: RefCell::new(None),
@@ -73,15 +73,17 @@ impl LockWallpaper {
                     }
                 }));
         }
-        let net_subscription = net.subscribe({
-            let wallpaper = Rc::downgrade(&wallpaper);
-            move || {
-                if let Some(wallpaper) = wallpaper.upgrade() {
-                    wallpaper.check_safety();
+        let net_subscription = net.map(|net| {
+            net.subscribe({
+                let wallpaper = Rc::downgrade(&wallpaper);
+                move || {
+                    if let Some(wallpaper) = wallpaper.upgrade() {
+                        wallpaper.check_safety();
+                    }
                 }
-            }
+            })
         });
-        wallpaper.net_subscription.replace(Some(net_subscription));
+        wallpaper.net_subscription.replace(net_subscription);
         if let Some(display) = gdk::Display::default() {
             let monitors = display.monitors();
             for monitor in monitors.iter::<gdk::Monitor>().flatten() {
@@ -230,12 +232,10 @@ impl LockWallpaper {
     }
 
     fn check_safety(&self) {
-        let is_safety_enforced = self.source.borrow().as_ref().is_some_and(|source| {
-            background::is_safety_required(
-                &config::current(),
-                &source.path,
-                &self.net.name.borrow(),
-            )
+        let is_safety_enforced = self.net.as_ref().is_some_and(|net| {
+            self.source.borrow().as_ref().is_some_and(|source| {
+                background::is_safety_required(&config::current(), &source.path, &net.name.borrow())
+            })
         });
         if self.is_safety_enforced.replace(is_safety_enforced) != is_safety_enforced {
             self.listeners.notify();

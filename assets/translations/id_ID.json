@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Jika nonaktif, yang Anda salin tidak dibaca maupun disimpan.\nEntri yang tersimpan tetap ada di peluncur dan masih bisa disalin, ditempel, dan dihapus.",
   "Delete stored history": "Hapus riwayat tersimpan",
   "Delete the clipboard history?": "Hapus riwayat papan klip?",
-  "Every stored copy is removed for good": "Semua salinan yang tersimpan dihapus permanen"
+  "Every stored copy is removed for good": "Semua salinan yang tersimpan dihapus permanen",
+  "Answer": "Jawaban"
 }

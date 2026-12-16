@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Если выключено, скопированное не читается и не сохраняется.\nСохранённые записи остаются в запуске приложений, их по-прежнему можно копировать, вставлять и удалять.",
   "Delete stored history": "Удалить сохранённую историю",
   "Delete the clipboard history?": "Удалить историю буфера обмена?",
-  "Every stored copy is removed for good": "Все сохранённые копии удаляются безвозвратно"
+  "Every stored copy is removed for good": "Все сохранённые копии удаляются безвозвратно",
+  "Answer": "Ответ"
 }

@@ -300,7 +300,7 @@ impl Keyboard {
         self.options.contains_key("kb_layout")
     }
 
-    fn to_lua(&self) -> String {
+    pub fn to_lua(&self) -> String {
         self.options
             .iter()
             .map(|(option, text)| {

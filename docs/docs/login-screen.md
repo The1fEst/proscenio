@@ -1,0 +1,101 @@
+---
+title: Login screen
+sidebar_label: Login screen
+description: proscenio as a greetd greeter, with the look of the lock screen, what it asks, how it picks the user and the session, and how to set it up.
+---
+
+# Login screen
+
+`proscenio greeter` is a login screen for [greetd](https://sr.ht/~kennylevinsen/greetd/). It looks and
+types like the [lock screen](lock.md) and starts the Hyprland session once PAM accepts the password.
+It runs as greetd's unprivileged `greeter` user, before anyone has logged in, and reads nothing under
+`/home`, so it works while the homes are still encrypted.
+
+## What it shows
+
+Each monitor gets a surface on Hyprland's overlay layer with the wallpaper, the clock and the groups
+along the bottom edge that the [lock screen](lock.md#what-the-lock-screen-shows) has. The differences:
+
+- The clock has no "Locked" badge.
+- There is no fingerprint symbol: the screen asks for a password only.
+- There is no Fcitx tray item.
+- Control does not turn the confirm button into a coffee cup.
+- Super+Space or a click on the keyboard layout switches to the next layout. The binds of the
+  session's Hyprland do not exist here.
+- With more than one account, a button next to the name switches to the next one, and the Up and Down
+  keys go through them.
+
+Sleep, power off and restart work as on the lock screen. `lock.security.requirePasswordToPower` counts
+while the account that set it is selected: an armed button then powers off or restarts once PAM has
+accepted the password, without starting a session.
+
+## Logging in
+
+Enter or the confirm button starts a login with the name on the screen. PAM's `greetd` service decides
+what it takes:
+
+- The first secret PAM asks for gets the password from the field.
+- Any further question shows above the field, which then takes the answer: hidden for a secret,
+  readable for anything else. The field does not clear itself while a question waits. Escape empties
+  the field, and Escape in an empty field gives up the login.
+- Informational messages show above the field in the normal text color and errors in the error color.
+- While PAM works, the field and the confirm button do nothing.
+- When PAM refuses, the field empties and shakes, and reads "Incorrect password" unless PAM sent an
+  error message. The next password starts a new login.
+
+The password is wiped from memory once PAM has accepted or refused it, and is never logged.
+
+## Users
+
+The screen offers the accounts of `/etc/passwd` whose ID lies between `UID_MIN` and `UID_MAX` of
+`/etc/login.defs`, except those whose shell is `nologin` or `false`. Accounts that exist only in
+systemd-homed or on a directory server do not appear. The account that logged in last is selected; its
+name is in `/var/lib/proscenio/greeter-state/last-user`.
+
+## Session
+
+The session is the `Exec` line of `/usr/share/wayland-sessions/hyprland.desktop`, started with
+`XDG_CURRENT_DESKTOP` and `XDG_SESSION_DESKTOP` from its `DesktopNames`. Without a usable entry it is
+`start-hyprland`. There is no menu for other sessions.
+
+## Setting it up
+
+The package installs these files in `/usr/share/proscenio/greeter` and enables none of them:
+
+| File | Goes to | What |
+|---|---|---|
+| `hyprland.lua` | stays there | The config of the Hyprland that shows the screen: no binds, no animations, and it exits when the screen does |
+| `greetd.toml` | `/etc/greetd/config.toml` | Starts that Hyprland as the user `greeter` on the first virtual terminal, with its output in the journal |
+| `tmpfiles.conf` | `/etc/tmpfiles.d/proscenio-greeter.conf` | Creates the folders under `/var/lib/proscenio` |
+| `greetd-service.conf` | `/etc/systemd/system/greetd.service.d/proscenio.conf` | Opens a text login on the first virtual terminal when the screen keeps failing |
+
+As root, with `greetd` installed:
+
+```bash
+cd /usr/share/proscenio/greeter
+install -Dm644 greetd.toml /etc/greetd/config.toml
+install -Dm644 tmpfiles.conf /etc/tmpfiles.d/proscenio-greeter.conf
+install -Dm644 greetd-service.conf /etc/systemd/system/greetd.service.d/proscenio.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/proscenio-greeter.conf
+systemctl daemon-reload
+systemctl disable sddm.service
+systemctl enable greetd.service
+```
+
+Name the display manager in use instead of `sddm.service`, if it is another one.
+
+Keep `lock.launchOnStartup` off, its default, or the session asks for the password a second time.
+
+## When it does not come up
+
+The screen exits when it has no Wayland display, no layer shell or no connection to greetd, and when
+no surface has drawn a frame within 10 seconds. Without a monitor it waits for one. Hyprland exits with it, greetd ends, and systemd starts
+greetd again. After five starts within two minutes systemd gives up and opens a text login on the first
+virtual terminal.
+
+At any time, Ctrl+Alt+F2 opens a text login on another virtual terminal. What the screen and its
+Hyprland reported is in the journal:
+
+```bash
+journalctl --boot --identifier=proscenio-greeter
+```

@@ -35,6 +35,7 @@ const sidebars: SidebarsConfig = {
         'wallpaper-selector',
         'session-screen',
         'lock',
+        'login-screen',
       ],
     },
     {

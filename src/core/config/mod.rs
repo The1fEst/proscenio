@@ -577,11 +577,13 @@ pub fn store_value(pointer: &str, value: Value) {
     };
     if let Some(text) = with_value(&text, pointer, &value) {
         write(&text);
-        CURRENT.with_borrow_mut(|slot| {
-            if let Some(current) = slot.as_mut() {
-                current.generation = u64::MAX;
-            }
-        });
+    }
+}
+
+pub fn replace_root(root: &Value) {
+    match toml_edit::ser::to_string(root) {
+        Ok(text) => write(&text),
+        Err(error) => eprintln!("config: {error}"),
     }
 }
 
@@ -640,6 +642,11 @@ pub fn write(text: &str) {
     if std::fs::write(&staging_path, text).is_ok() {
         let _ = std::fs::rename(staging_path, path);
     }
+    CURRENT.with_borrow_mut(|slot| {
+        if let Some(current) = slot.as_mut() {
+            current.generation = u64::MAX;
+        }
+    });
 }
 
 pub fn config_path() -> PathBuf {

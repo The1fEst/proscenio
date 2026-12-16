@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Kapalıyken kopyaladıklarınız ne okunur ne de saklanır.\nSaklanan girdiler başlatıcıda kalır; yine kopyalanabilir, yapıştırılabilir ve silinebilir.",
   "Delete stored history": "Saklanan geçmişi sil",
   "Delete the clipboard history?": "Pano geçmişi silinsin mi?",
-  "Every stored copy is removed for good": "Saklanan tüm kopyalar kalıcı olarak kaldırılır"
+  "Every stored copy is removed for good": "Saklanan tüm kopyalar kalıcı olarak kaldırılır",
+  "Answer": "Yanıt"
 }

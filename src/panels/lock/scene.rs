@@ -9,7 +9,7 @@ use std::rc::Rc;
 use super::wallpaper::{LockWallpaper, compute_cover_bounds};
 use crate::core::config;
 use crate::core::listeners::Subscription;
-use crate::panels::background::{self, clock::Clock};
+use crate::panels::background::{self, Backdrop, clock::Clock};
 use crate::ui::anim::{self, Motion};
 use crate::ui::theme::SharedTheme;
 use crate::ui::widgets::display::paint::Paint;
@@ -202,10 +202,13 @@ impl Scene {
             return None;
         }
         let backdrop = background::backdrop(&self.connector)?;
-        let texture = backdrop.texture.filter(|_| !backdrop.is_safety_enforced)?;
-        let bounds = compute_backdrop_bounds(backdrop.origin, &texture);
+        let has_texture = backdrop.texture.is_some() || backdrop.blur_texture.is_some();
+        if backdrop.is_safety_enforced || !has_texture {
+            return None;
+        }
+        let bounds = compute_backdrop_bounds(&backdrop);
         Some(Layer {
-            sharp_texture: Some(texture),
+            sharp_texture: backdrop.texture,
             blur_texture: backdrop.blur_texture,
             bounds,
         })
@@ -216,8 +219,8 @@ impl Scene {
         if backdrop.is_safety_enforced {
             return Some(DesktopLayer::Veil);
         }
+        let bounds = compute_backdrop_bounds(&backdrop);
         let texture = backdrop.texture?;
-        let bounds = compute_backdrop_bounds(backdrop.origin, &texture);
         Some(DesktopLayer::Wallpaper(texture, bounds))
     }
 
@@ -329,13 +332,10 @@ impl Scene {
     }
 }
 
-fn compute_backdrop_bounds((x, y): (f64, f64), texture: &gdk::Texture) -> graphene::Rect {
-    graphene::Rect::new(
-        x as f32,
-        y as f32,
-        texture.width() as f32,
-        texture.height() as f32,
-    )
+fn compute_backdrop_bounds(backdrop: &Backdrop) -> graphene::Rect {
+    let (x, y) = backdrop.origin;
+    let (width, height) = backdrop.size;
+    graphene::Rect::new(x as f32, y as f32, width as f32, height as f32)
 }
 
 fn choose_filter(texture: &gdk::Texture, bounds: &graphene::Rect) -> gsk::ScalingFilter {

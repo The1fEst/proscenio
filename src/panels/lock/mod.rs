@@ -1,3 +1,4 @@
+pub mod greeter;
 mod keyring;
 mod palette;
 mod scene;
@@ -48,16 +49,25 @@ enum Target {
     Reboot,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct Question {
+    text: String,
+    is_secret: bool,
+}
+
 #[derive(Default)]
 struct Context {
     text: RefCell<String>,
     is_in_progress: Cell<bool>,
     has_failed: Cell<bool>,
     pam_message: RefCell<Option<String>>,
+    info_message: RefCell<Option<String>>,
+    question: RefCell<Option<Question>>,
     is_fingerprint_active: Cell<bool>,
     target: Cell<Option<Target>>,
     should_also_inhibit: Cell<bool>,
     is_ctrl_held: Cell<bool>,
+    can_keep_awake: Cell<bool>,
     display_name: RefCell<String>,
     attempt: Cell<u64>,
     clear_timer: Cell<Option<glib::SourceId>>,
@@ -100,7 +110,7 @@ impl Context {
     }
 
     fn try_expire(self: &Rc<Self>) -> bool {
-        if self.is_in_progress.get() {
+        if self.is_in_progress.get() || self.question.borrow().is_some() {
             return false;
         }
         self.reset();
@@ -196,12 +206,15 @@ fn should_lock_at_start(
 
 impl Lock {
     pub fn new(theme: &SharedTheme, services: &Rc<Services>) -> Rc<Self> {
-        let wallpaper = LockWallpaper::new(&services.net);
+        let wallpaper = LockWallpaper::new(Some(&services.net));
         let lock = Rc::new(Lock {
             palette: LockPalette::new(theme, &wallpaper),
             services: services.clone(),
             instance: RefCell::new(None),
-            context: Rc::new(Context::default()),
+            context: Rc::new(Context {
+                can_keep_awake: Cell::new(true),
+                ..Context::default()
+            }),
             wallpaper,
             surfaces: RefCell::new(Vec::new()),
             retired_surfaces: RefCell::new(Vec::new()),
@@ -871,6 +884,9 @@ impl Lock {
                     }
                 }
             }),
+            on_cancel: None,
+            on_switch_layout: None,
+            on_switch_user: None,
         };
         Surface::new(monitor, &sources, callbacks, !self.is_granted.get())
     }

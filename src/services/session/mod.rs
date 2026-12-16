@@ -451,7 +451,7 @@ impl Session {
     }
 
     pub fn suspend(&self) {
-        detach(&["bash", "-c", "systemctl suspend || loginctl suspend"]);
+        suspend();
     }
 
     pub fn hibernate(&self) {
@@ -469,12 +469,12 @@ impl Session {
 
     pub fn poweroff(&self) {
         close_all_windows();
-        detach(&["bash", "-c", "systemctl poweroff || loginctl poweroff"]);
+        poweroff();
     }
 
     pub fn reboot(&self) {
         close_all_windows();
-        detach(&["bash", "-c", "reboot || loginctl reboot"]);
+        reboot();
     }
 
     pub fn reboot_to_firmware(&self) {
@@ -562,6 +562,18 @@ pub fn read_dark_mode() -> bool {
                 })
         })
         .unwrap_or(true)
+}
+
+pub fn suspend() {
+    detach(&["bash", "-c", "systemctl suspend || loginctl suspend"]);
+}
+
+pub fn poweroff() {
+    detach(&["bash", "-c", "systemctl poweroff || loginctl poweroff"]);
+}
+
+pub fn reboot() {
+    detach(&["bash", "-c", "reboot || loginctl reboot"]);
 }
 
 fn close_all_windows() {

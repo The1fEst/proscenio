@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Якщо вимкнено, скопійоване не читається і не зберігається.\nЗбережені записи лишаються в запуску застосунків, їх і далі можна копіювати, вставляти та видаляти.",
   "Delete stored history": "Видалити збережену історію",
   "Delete the clipboard history?": "Видалити історію буфера обміну?",
-  "Every stored copy is removed for good": "Усі збережені копії видаляються назавжди"
+  "Every stored copy is removed for good": "Усі збережені копії видаляються назавжди",
+  "Answer": "Відповідь"
 }

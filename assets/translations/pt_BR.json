@@ -1812,5 +1812,6 @@
   "When off, what you copy is neither read nor stored.\nStored entries stay in the launcher and can still be copied, pasted and deleted.": "Quando desativado, o que você copia não é lido nem salvo.\nAs entradas salvas continuam no lançador e ainda podem ser copiadas, coladas e excluídas.",
   "Delete stored history": "Excluir o histórico salvo",
   "Delete the clipboard history?": "Excluir o histórico da área de transferência?",
-  "Every stored copy is removed for good": "Todas as cópias salvas são removidas definitivamente"
+  "Every stored copy is removed for good": "Todas as cópias salvas são removidas definitivamente",
+  "Answer": "Resposta"
 }

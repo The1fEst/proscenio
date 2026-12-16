@@ -5,6 +5,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 pub const ROOT: &str = "/var/lib/proscenio/greeter";
+pub const STATE_ROOT: &str = "/var/lib/proscenio/greeter-state";
 const DIRECTORY_MODE: u32 = 0o755;
 const FILE_MODE: u32 = 0o644;
 const O_NONBLOCK: i32 = 0o4000;

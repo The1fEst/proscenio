@@ -92,15 +92,25 @@ impl Alerts {
 pub struct Battery {
     pub charge: Rc<Cell<Charge>>,
     alerts: Rc<Cell<Alerts>>,
+    has_alerts: bool,
     system: Option<gio::DBusConnection>,
     listeners: Rc<Listeners>,
 }
 
 impl Battery {
     pub fn new(system: Option<gio::DBusConnection>) -> Self {
+        Battery::watch(system, true)
+    }
+
+    pub fn without_alerts(system: Option<gio::DBusConnection>) -> Self {
+        Battery::watch(system, false)
+    }
+
+    fn watch(system: Option<gio::DBusConnection>, has_alerts: bool) -> Self {
         let battery = Battery {
             charge: Rc::new(Cell::new(Charge::default())),
             alerts: Rc::default(),
+            has_alerts,
             system,
             listeners: Rc::default(),
         };
@@ -143,7 +153,9 @@ impl Battery {
                 health: health(&system).await,
             };
             battery.charge.set(charge);
-            battery.alert(&charge);
+            if battery.has_alerts {
+                battery.alert(&charge);
+            }
             battery.listeners.notify();
         });
     }

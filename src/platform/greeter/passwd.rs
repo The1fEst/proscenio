@@ -68,7 +68,7 @@ pub fn read_login_accounts() -> Vec<Account> {
     select_login_accounts(read_accounts(), &uid_range)
 }
 
-pub(super) fn parse_accounts(text: &str) -> Vec<Account> {
+pub fn parse_accounts(text: &str) -> Vec<Account> {
     text.lines().filter_map(Account::parse).collect()
 }
 

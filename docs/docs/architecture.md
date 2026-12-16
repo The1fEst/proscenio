@@ -50,7 +50,8 @@ flowchart TD
    allocates from one heap instead of keeping freed memory in an arena of its own.
 2. A first argument may name a subcommand. The helpers that run as root through `pkexec`
    (`set-system-locale`, `firewall`, `power-settings`) do their work and exit; `ipc` sends one call to
-   the running shell; `colors`, `switchwall`, `record` and `renderer-check` run their tool.
+   the running shell; `colors`, `switchwall`, `record` and `renderer-check` run their tool;
+   `greeter` shows the [login screen](login-screen.md) instead of the shell.
    [Command line](command-line.md) lists them.
 3. Started through `pkexec` for anything else, it exits instead of drawing as root.
 4. It chooses the renderer, as described at the end of this page.
@@ -100,7 +101,9 @@ geoclue, fprintd, sleep and power settings, and the shell's own IPC endpoint. `n
 NetworkManager profiles, the firewall and the proxy settings. `security/` has PAM, password hashing,
 the secret exchange of keyring prompts, and the cipher and the keyring client behind the
 [encrypted files](files.md#encryption), which services read and write through
-`src/services/files/encryption/`. `system/` has udev, the backlight devices, desktop entries, desktop
+`src/services/files/encryption/`. `greeter/` has the greetd client, the
+list of accounts and what the [login screen](login-screen.md) reads from outside the homes. `system/`
+has udev, the backlight devices, desktop entries, desktop
 theming and the programs the shell runs.
 
 **UI** (`src/ui/`) is the [design system](design.md): the theme, the widgets and the motion

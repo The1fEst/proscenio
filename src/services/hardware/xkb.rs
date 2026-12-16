@@ -173,7 +173,7 @@ impl Xkb {
         self.settle_timer.replace(Some(id));
     }
 
-    fn fetch_layouts(&self) {
+    pub fn fetch_layouts(&self) {
         let Some(devices) = hypr::json("devices") else {
             return;
         };

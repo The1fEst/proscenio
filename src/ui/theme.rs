@@ -711,7 +711,7 @@ pub fn watch(
     }
 }
 
-fn palette_path() -> PathBuf {
+pub fn palette_path() -> PathBuf {
     crate::core::paths::generated_dir().join("colors.json")
 }
 

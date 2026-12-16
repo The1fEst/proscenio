@@ -157,6 +157,10 @@ fn load() -> Catalog {
     catalog
 }
 
+pub fn reload() {
+    LOADED_CATALOG.with_borrow_mut(|catalog| *catalog = None);
+}
+
 fn strip_keep_suffix(entry: &str) -> &str {
     entry.strip_suffix(KEEP_SUFFIX).map_or(entry, str::trim)
 }

@@ -35,7 +35,8 @@ code with line tables kept, for a profiler.
 ## Installing
 
 On Arch Linux, `packaging/PKGBUILD` builds the package `fEst-proscenio` from `main` on GitHub; it
-installs the binaries, the PAM module, the systemd drop-in and the polkit policy. It depends on `hyprland`, which the shell talks to; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
+installs the binaries, the PAM module with its systemd drop-in, the polkit policy and, in
+`/usr/share/proscenio/greeter`, the files of the [login screen](login-screen.md#setting-it-up). It depends on `hyprland`, which the shell talks to; on `adw-gtk-theme-git`, `darkly-bin`, `papirus-icon-theme`
 and `bibata-cursor-theme-bin`, the themes the first-launch defaults apply; and on `hyprpm`, `git`,
 `gcc`, `make` and `pkgconf`, which build the [title bars](title-bars.md#installing) plugin:
 
@@ -169,6 +170,9 @@ Hyprland puts the folder of its main config first in `package.path`, so the bloc
 Caps Lock and Num Lock binds of the [on-screen display](hyprland.md#lock-keys), and the
 [default keys](shortcuts.md#default-keys) of the shell's own features, which give way to any bind the
 config has on the same key. The changed-shortcut lines in that file call a `shortcut` function that the config has to define.
+
+The [login screen](login-screen.md#setting-it-up) has a Hyprland config of its own, which the
+package installs and no session loads.
 
 Idle timeouts go to `~/.config/hypr/hypridle.conf`, the file `hypridle` reads.
 
