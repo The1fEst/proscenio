@@ -389,15 +389,18 @@ settings window rewrites them in this order wherever they sit among your own lin
 hl.window_rule({ match = { class = "^(steam_app_.*|gamescope)$" }, tag = "+proscenio-game" })
 hl.window_rule({ match = { class = "^(dota2)$" }, tag = "+proscenio-game" })
 hl.window_rule({ match = { class = "^(steam_app_2)$" }, tag = "-proscenio-game" })
-hl.window_rule({ match = { tag = "proscenio-game" }, workspace = "special:proscenio-games" })
+hl.window_rule({ match = { tag = "proscenio-game" }, workspace = "special:proscenio-games", suppress_event = "fullscreenoutput" })
 hl.window_rule({ match = { tag = "proscenio-game" }, content = "game", immediate = true })
 hl.workspace_rule({ workspace = "special:proscenio-games", monitor = "DP-2" })
 ```
 
 The first line is always present. One line per class treated as a game follows it, then one
 per class that is not, then the lines of the rows that are on: the workspace, with
-`special:proscenio-games silent` when it opens in the background; the content and tearing rule; and
-the workspace rule that binds the workspace to a display. A class is written with regular expression
+`special:proscenio-games silent` when it opens in the background, with `suppress_event = "fullscreenoutput"` so
+a game that asks for a display of its own stays on the workspace; the content and tearing rule; and
+the workspace rule that binds the workspace to a display. **Main display** writes
+`monitor = os.getenv("WAYLANDDRV_PRIMARY_MONITOR")` in place of a display name; the variable comes from
+`displays.lua`, which loads before `games.lua`. A class is written with regular expression
 characters escaped, like the window rules above. With the main switch off, every line carries
 `enabled = false` as its first key; with nothing set at all, the file has none of these lines.
 

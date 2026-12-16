@@ -24,7 +24,7 @@ use crate::panels::{
     regionselector, renderercheck, settings, wallpaperselector, welcome,
 };
 use crate::platform::dbus::{dmenu, ipc};
-use crate::platform::hyprland::{hypr, hyprconfig};
+use crate::platform::hyprland::{gamerules, hypr, hyprconfig};
 use crate::platform::system::{locale, readiness};
 use crate::platform::wayland::shortcuts;
 use crate::screens::{Screens, Surfaces};
@@ -125,19 +125,21 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
 
     let _ = settings::pages::migrate_settings_files();
     std::thread::spawn(|| {
+        let mut is_reload_needed = false;
         match hyprconfig::add_settings_loader() {
-            Ok(true) => {
-                hypr::request("reload");
-            }
-            Ok(false) => {}
+            Ok(is_changed) => is_reload_needed |= is_changed,
             Err(error) => eprintln!("hyprland.lua: {error}"),
         }
         match settings::pages::write_default_options() {
-            Ok(true) => {
-                hypr::request("reload");
-            }
-            Ok(false) => {}
+            Ok(is_changed) => is_reload_needed |= is_changed,
             Err(error) => eprintln!("displays.lua: {error}"),
+        }
+        match gamerules::update(|_| {}) {
+            Ok(is_changed) => is_reload_needed |= is_changed,
+            Err(error) => eprintln!("games.lua: {error}"),
+        }
+        if is_reload_needed {
+            hypr::request("reload");
         }
         switchwall::refresh_bar_colors();
     });

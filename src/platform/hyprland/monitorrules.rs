@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::platform::hyprland::hyprconfig::{self, Area, read_lua_string};
 
-const PRIMARY_VARIABLE: &str = "WAYLANDDRV_PRIMARY_MONITOR";
+pub const PRIMARY_VARIABLE: &str = "WAYLANDDRV_PRIMARY_MONITOR";
 const BLOCK_START: &str = "hl.monitor({";
 const BLOCK_END: &str = "})";
 

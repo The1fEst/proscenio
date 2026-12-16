@@ -170,7 +170,7 @@ Everything starts off.
 | Recognize games | Writes the rules that tag game windows. Every other row, and both lists, are usable only while it is on. |
 | Send games to their own workspace | Opens game windows on the special workspace `special:proscenio-games`. |
 | Open in the background | Opens the games workspace without showing it; usable while games have their own workspace. |
-| Display | **Automatic**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
+| Display | **Automatic**, **Main display**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
 | Game content and tearing | Marks game windows as game content (`content = "game"`) and lets them draw without waiting for the screen (`immediate = true`). |
 | Show games in the bar | Ends the bar's workspace row with a [gamepad cell](workspaces.md#the-games-cell) while a game window is open; a click on it [switches to a game](workspaces.md#switching-to-a-game). Stored as `bar.workspaces.showGames` in `config.toml`, apart from the window rules. |
 | Hide the on-screen display over games | Does not show the [on-screen display](osd.md#where-and-for-how-long) on a monitor that has a game on screen. Stored as `games.hideOsd` in `config.toml`, off by default, apart from the window rules. |
@@ -182,10 +182,14 @@ A game is on screen on a monitor while that monitor shows the workspace the game
 games workspace included. Focus does not matter, and a game on a workspace no monitor shows is not on
 screen.
 
-**Display** binds the workspace to that display, as long as the workspace is created while the
-display is connected. A display that is stored but not connected is listed as its name followed by
-"(not connected)"; while it is missing, Hyprland creates the workspace on the display the game opens
-on. A games workspace that already exists stays on its display until it is created again.
+**Display** chooses where the games workspace opens. **Automatic** opens it on the display that has
+the focus when the game opens. **Main display** opens it on the [main display](settings-displays.md),
+and follows it when the main display changes. A named display binds the workspace to that display as
+long as the workspace is created while the display is connected. A display that is stored but not
+connected is listed as its name followed by "(not connected)"; while it is missing, Hyprland creates
+the workspace on the display that has the focus. A game that asks for a display of its own is ignored
+while games have their own workspace. A games workspace that already exists stays on its display until
+it is created again.
 
 **Treat as a game** and **Do not treat as a game** each list window classes with a remove button
 ("None" stands in while a list is empty), and take a class the way **Add a rule** on the Window rules

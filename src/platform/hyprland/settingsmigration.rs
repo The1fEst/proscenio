@@ -287,7 +287,7 @@ pub fn move_misplaced(option_area: impl Fn(&str) -> Option<Area>) -> std::io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::hyprland::gamerules::{Settings, with_settings};
+    use crate::platform::hyprland::gamerules::{DisplayChoice, Settings, with_settings};
     use crate::platform::hyprland::hyprconfig::TITLE_BARS_OFF;
 
     #[test]
@@ -423,7 +423,7 @@ mod tests {
         let settings = Settings {
             is_enabled: true,
             has_own_workspace: true,
-            monitor: "DP-2".to_owned(),
+            display: DisplayChoice::Named("DP-2".to_owned()),
             is_game_content: true,
             ..Settings::default()
         };

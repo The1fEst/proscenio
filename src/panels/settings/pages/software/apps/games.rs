@@ -12,7 +12,7 @@ use crate::panels::settings::pages::software::apps::windowrules::{
     build_class_add_button, build_class_card, build_class_field,
 };
 use crate::panels::settings::pages::software::notifications::monitors;
-use crate::platform::hyprland::gamerules::{self, Settings};
+use crate::platform::hyprland::gamerules::{self, DisplayChoice, Settings};
 use crate::platform::hyprland::hypr;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::controls::{ComboBox, ConfigSwitch};
@@ -77,7 +77,7 @@ struct Rows {
     workspace_switch: Rc<ConfigSwitch>,
     silent_switch: Rc<ConfigSwitch>,
     monitor_combo: Rc<ComboBox>,
-    monitor_names: RefCell<Vec<String>>,
+    display_choices: RefCell<Vec<DisplayChoice>>,
     content_switch: Rc<ConfigSwitch>,
     bar_switch: Rc<ConfigSwitch>,
     hide_osd_switch: Rc<ConfigSwitch>,
@@ -124,22 +124,24 @@ impl Rows {
             root.set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
         }
         self.set_monitor_row_enabled(has_workspace);
-        let mut labels = vec![tr("Automatic")];
-        let mut names = vec![String::new()];
+        let mut labels = vec![tr("Automatic"), tr("Main display")];
+        let mut choices = vec![DisplayChoice::Automatic, DisplayChoice::Main];
         for (label, name) in monitors() {
             labels.push(label);
-            names.push(name);
+            choices.push(DisplayChoice::Named(name));
         }
-        if !settings.monitor.is_empty() && !names.contains(&settings.monitor) {
-            labels.push(trf("%1 (not connected)", &[&settings.monitor]));
-            names.push(settings.monitor.clone());
+        if let DisplayChoice::Named(name) = &settings.display
+            && !choices.contains(&settings.display)
+        {
+            labels.push(trf("%1 (not connected)", &[name]));
+            choices.push(settings.display.clone());
         }
-        let index = names
+        let index = choices
             .iter()
-            .position(|name| *name == settings.monitor)
+            .position(|choice| *choice == settings.display)
             .unwrap_or(0);
         self.monitor_combo.set_items(&labels, index as i32);
-        self.monitor_names.replace(names);
+        self.display_choices.replace(choices);
     }
 }
 
@@ -295,7 +297,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         workspace_switch,
         silent_switch,
         monitor_combo: monitor_combo.clone(),
-        monitor_names: RefCell::new(Vec::new()),
+        display_choices: RefCell::new(Vec::new()),
         content_switch,
         bar_switch,
         hide_osd_switch,
@@ -339,9 +341,9 @@ pub fn build(context: &Context) -> Rc<Page> {
             let (Some(rows), Some(editor)) = (rows.upgrade(), editor.upgrade()) else {
                 return;
             };
-            let name = rows.monitor_names.borrow().get(index).cloned();
-            if let Some(name) = name {
-                editor.change(|settings| settings.monitor = name);
+            let choice = rows.display_choices.borrow().get(index).cloned();
+            if let Some(choice) = choice {
+                editor.change(|settings| settings.display = choice);
             }
         }
     });

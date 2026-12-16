@@ -1,4 +1,5 @@
 use crate::platform::hyprland::hyprconfig::{self, Area, lua_string, read_lua_string};
+use crate::platform::hyprland::monitorrules::PRIMARY_VARIABLE;
 use crate::platform::hyprland::windowrules::{escape_regex, unescape_regex};
 
 pub const TAG: &str = "proscenio-game";
@@ -6,13 +7,22 @@ pub const WORKSPACE: &str = "special:proscenio-games";
 const BUILT_IN_PATTERN: &str = "^(steam_app_.*|gamescope)$";
 const DISABLED_PREFIX: &str = "enabled = false, ";
 const CONTENT_EFFECTS: &str = "content = \"game\", immediate = true";
+const SUPPRESSED_EVENT: &str = ", suppress_event = \"fullscreenoutput\"";
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum DisplayChoice {
+    #[default]
+    Automatic,
+    Main,
+    Named(String),
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     pub is_enabled: bool,
     pub has_own_workspace: bool,
     pub is_silent: bool,
-    pub monitor: String,
+    pub display: DisplayChoice,
     pub is_game_content: bool,
     pub game_classes: Vec<String>,
     pub excluded_classes: Vec<String>,
@@ -25,7 +35,7 @@ enum Rule {
     Exclusion(String),
     Workspace { is_silent: bool },
     Content,
-    Monitor(String),
+    Display(DisplayChoice),
 }
 
 fn format_disabled_prefix(is_enabled: bool) -> &'static str {
@@ -70,11 +80,15 @@ fn parse_line(line: &str) -> Option<(Rule, bool)> {
     if let Some(rest) = line.strip_prefix("hl.workspace_rule({ ") {
         let (rest, is_enabled) = split_disabled(rest);
         let rest = rest.strip_prefix(&format!("workspace = \"{WORKSPACE}\", monitor = "))?;
+        let main_value = format!("os.getenv(\"{PRIMARY_VARIABLE}\") }})");
+        if rest == main_value {
+            return Some((Rule::Display(DisplayChoice::Main), is_enabled));
+        }
         let (name, rest) = read_lua_string(rest)?;
         if rest != " })" || name.is_empty() {
             return None;
         }
-        return Some((Rule::Monitor(name), is_enabled));
+        return Some((Rule::Display(DisplayChoice::Named(name)), is_enabled));
     }
     let rest = line.strip_prefix("hl.window_rule({ ")?;
     let (rest, is_enabled) = split_disabled(rest);
@@ -89,6 +103,7 @@ fn parse_line(line: &str) -> Option<(Rule, bool)> {
         let effects = rest
             .strip_prefix(&format!("tag = \"{TAG}\" }}, "))?
             .strip_suffix(" })")?;
+        let effects = effects.strip_suffix(SUPPRESSED_EVENT).unwrap_or(effects);
         let workspace_prefix = format!("workspace = \"{WORKSPACE}");
         if effects == CONTENT_EFFECTS {
             Rule::Content
@@ -136,7 +151,7 @@ fn render(settings: &Settings) -> Vec<String> {
             is_enabled,
             &tag_matcher,
             &format!(
-                "workspace = {}",
+                "workspace = {}{SUPPRESSED_EVENT}",
                 lua_string(&format!("{WORKSPACE}{suffix}"))
             ),
         ));
@@ -148,11 +163,15 @@ fn render(settings: &Settings) -> Vec<String> {
             CONTENT_EFFECTS,
         ));
     }
-    if !settings.monitor.is_empty() {
+    let monitor = match &settings.display {
+        DisplayChoice::Automatic => None,
+        DisplayChoice::Main => Some(format!("os.getenv(\"{PRIMARY_VARIABLE}\")")),
+        DisplayChoice::Named(name) => Some(lua_string(name)),
+    };
+    if let Some(monitor) = monitor {
         lines.push(format!(
-            "hl.workspace_rule({{ {}workspace = \"{WORKSPACE}\", monitor = {} }})",
-            format_disabled_prefix(is_enabled),
-            lua_string(&settings.monitor)
+            "hl.workspace_rule({{ {}workspace = \"{WORKSPACE}\", monitor = {monitor} }})",
+            format_disabled_prefix(is_enabled)
         ));
     }
     lines
@@ -177,7 +196,7 @@ pub fn parse(text: &str) -> Settings {
                 settings.is_silent = is_silent;
             }
             Rule::Content => settings.is_game_content = true,
-            Rule::Monitor(name) => settings.monitor = name,
+            Rule::Display(display) => settings.display = display,
         }
     }
     settings
@@ -185,6 +204,9 @@ pub fn parse(text: &str) -> Settings {
 
 pub fn with_settings(text: &str, settings: &Settings) -> String {
     let block = render(settings);
+    if block.is_empty() && !text.lines().any(|line| parse_line(line).is_some()) {
+        return text.to_owned();
+    }
     let mut lines: Vec<String> = Vec::new();
     let mut is_placed = false;
     for line in text.lines() {
@@ -235,16 +257,16 @@ mod tests {
 
     fn build_combinations() -> Vec<Settings> {
         let mut combinations = Vec::new();
-        for bits in 0..64u32 {
+        for bits in 0..128u32 {
             let has = |bit: u32| bits & (1 << bit) != 0;
             combinations.push(Settings {
                 is_enabled: has(0),
                 has_own_workspace: has(1),
                 is_silent: has(1) && has(2),
-                monitor: if has(3) {
-                    "DP-2".to_owned()
-                } else {
-                    String::new()
+                display: match (has(3), has(6)) {
+                    (false, false) => DisplayChoice::Automatic,
+                    (true, false) => DisplayChoice::Main,
+                    (_, true) => DisplayChoice::Named("DP-2".to_owned()),
                 },
                 is_game_content: has(4),
                 game_classes: if has(5) {
@@ -288,7 +310,7 @@ mod tests {
                     ..build_enabled_settings()
                 },
                 format!(
-                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\" }})\n"
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\", suppress_event = \"fullscreenoutput\" }})\n"
                 ),
             ),
             (
@@ -296,11 +318,31 @@ mod tests {
                 Settings {
                     has_own_workspace: true,
                     is_silent: true,
-                    monitor: "DP-2".to_owned(),
+                    display: DisplayChoice::Named("DP-2".to_owned()),
                     ..build_enabled_settings()
                 },
                 format!(
-                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games silent\" }})\nhl.workspace_rule({{ workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games silent\", suppress_event = \"fullscreenoutput\" }})\nhl.workspace_rule({{ workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
+                ),
+            ),
+            (
+                "main display",
+                Settings {
+                    display: DisplayChoice::Main,
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.workspace_rule({{ workspace = \"special:proscenio-games\", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\") }})\n"
+                ),
+            ),
+            (
+                "main display switched off",
+                Settings {
+                    display: DisplayChoice::Main,
+                    ..Settings::default()
+                },
+                format!(
+                    "{BUILT_IN_OFF}\nhl.workspace_rule({{ enabled = false, workspace = \"special:proscenio-games\", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\") }})\n"
                 ),
             ),
             (
@@ -319,13 +361,13 @@ mod tests {
                 "switched off keeps every line out of effect",
                 Settings {
                     has_own_workspace: true,
-                    monitor: "DP-2".to_owned(),
+                    display: DisplayChoice::Named("DP-2".to_owned()),
                     is_game_content: true,
                     game_classes: build_classes(&["dota2"]),
                     ..Settings::default()
                 },
                 format!(
-                    "{BUILT_IN_OFF}\nhl.window_rule({{ enabled = false, match = {{ class = \"^(dota2)$\" }}, tag = \"+proscenio-game\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, workspace = \"special:proscenio-games\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, content = \"game\", immediate = true }})\nhl.workspace_rule({{ enabled = false, workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
+                    "{BUILT_IN_OFF}\nhl.window_rule({{ enabled = false, match = {{ class = \"^(dota2)$\" }}, tag = \"+proscenio-game\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, workspace = \"special:proscenio-games\", suppress_event = \"fullscreenoutput\" }})\nhl.window_rule({{ enabled = false, {tag_matcher}, content = \"game\", immediate = true }})\nhl.workspace_rule({{ enabled = false, workspace = \"special:proscenio-games\", monitor = \"DP-2\" }})\n"
                 ),
             ),
         ];
@@ -414,6 +456,7 @@ mod tests {
             "hl.window_rule({ match = { tag = \"proscenio-game\" }, content = \"game\" })",
             "hl.workspace_rule({ workspace = \"special:other\", monitor = \"DP-1\" })",
             "hl.workspace_rule({ workspace = \"special:proscenio-games\", monitor = \"\" })",
+            "hl.workspace_rule({ workspace = \"special:proscenio-games\", monitor = os.getenv(\"OTHER\") })",
             "  hl.config({ general = { gaps_in = 4 } })",
         ];
         let text = format!(
@@ -475,6 +518,49 @@ mod tests {
                 "-- before\n{BUILT_IN}\nhl.window_rule({{ match = {{ class = \"^(steam_app_2)$\" }}, tag = \"-proscenio-game\" }})\n-- between\n-- after\n"
             )
         );
+    }
+
+    #[test]
+    fn a_workspace_rule_without_the_suppressed_event_is_read_and_replaced() {
+        let old_lines: [&str; 2] = [
+            "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:proscenio-games\" })",
+            "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:proscenio-games silent\" })",
+        ];
+        for (old_line, is_silent) in old_lines.iter().zip([false, true]) {
+            let text = format!("{BUILT_IN}\n{old_line}\n");
+            let settings = parse(&text);
+            assert!(settings.has_own_workspace);
+            assert_eq!(settings.is_silent, is_silent);
+            let new_text = with_settings(&text, &settings);
+            assert_eq!(
+                new_text,
+                format!(
+                    "{BUILT_IN}\n{}\n",
+                    old_line.replace(" })", ", suppress_event = \"fullscreenoutput\" })")
+                )
+            );
+            assert_eq!(with_settings(&new_text, &settings), new_text);
+        }
+    }
+
+    #[test]
+    fn a_file_without_game_rules_is_not_touched() {
+        for text in ["", "-- mine", "-- mine\n\n\nhl.config({})", "\r\n"] {
+            assert_eq!(with_settings(text, &Settings::default()), text, "{text:?}");
+        }
+        let root = std::env::temp_dir().join(format!("proscenio-gamerules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("games.lua");
+        assert!(
+            !hyprconfig::replace_if_changed(&path, |text| with_settings(
+                text,
+                &Settings::default()
+            ))
+            .unwrap()
+        );
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
