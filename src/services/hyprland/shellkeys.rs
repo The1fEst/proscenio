@@ -1,22 +1,37 @@
 use gtk4::gdk;
 use gtk4::prelude::*;
 use std::cell::RefCell;
+use std::rc::Rc;
 
+use crate::core::config::{self, SHELL_SHORTCUTS};
+use crate::core::watch::{self, Watch};
 use crate::platform::hyprland::gamerules;
 use crate::platform::hyprland::hypr::{self, Events};
 use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::shellkeys::{self, LoopDetector};
 
-pub fn start(events: &Events) {
-    let loop_detector = RefCell::new(LoopDetector::default());
-    write_shell_keys(&loop_detector);
-    events
-        .subscribe(move |event, _| {
-            if event == "configreloaded" {
-                write_shell_keys(&loop_detector);
-            }
-        })
-        .detach();
+pub struct ShellKeyWriter {
+    _config_watch: Watch,
+}
+
+impl ShellKeyWriter {
+    pub fn new(events: &Events) -> Self {
+        let loop_detector = Rc::new(RefCell::new(LoopDetector::default()));
+        write_shell_keys(&loop_detector);
+        events
+            .subscribe({
+                let loop_detector = loop_detector.clone();
+                move |event, _| {
+                    if event == "configreloaded" {
+                        write_shell_keys(&loop_detector);
+                    }
+                }
+            })
+            .detach();
+        ShellKeyWriter {
+            _config_watch: watch::config(SHELL_SHORTCUTS, move || write_shell_keys(&loop_detector)),
+        }
+    }
 }
 
 fn write_shell_keys(loop_detector: &RefCell<LoopDetector>) {
@@ -37,11 +52,15 @@ fn write_shell_keys(loop_detector: &RefCell<LoopDetector>) {
 }
 
 fn try_write_shell_keys(loop_detector: &mut LoopDetector) -> std::io::Result<bool> {
+    let path = hyprconfig::path(Area::Binds);
+    if !config::current().has_shell_shortcuts {
+        return hyprconfig::replace_if_changed(&path, |text| shellkeys::with_shell_keys(text, &[]));
+    }
     let Some(binds) = hypr::json("binds").and_then(|binds| binds.as_array().cloned()) else {
         return Ok(false);
     };
     let has_game_keys = gamerules::read_for_edit()?.is_enabled;
-    hyprconfig::replace_if_changed(&hyprconfig::path(Area::Binds), |text| {
+    hyprconfig::replace_if_changed(&path, |text| {
         let lines = shellkeys::format_lines(text, &binds, has_game_keys, find_key_codes);
         let new_text = shellkeys::with_shell_keys(text, &lines);
         if loop_detector.detect(text, &new_text) {

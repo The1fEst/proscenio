@@ -35,6 +35,7 @@ pub const NIGHT_TO: &str = "06:30";
 pub const NIGHT_TRANSITION_MINUTES: i32 = 60;
 pub const DARK_MODE_DARK_FROM: &str = "20:00";
 pub const DARK_MODE_LIGHT_FROM: &str = "07:00";
+pub const SHELL_SHORTCUTS: &str = "/keyboard/shellShortcuts";
 pub const BLUETOOTH_MEDIA_BUTTONS: &str = "/bluetooth/mediaButtons";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -311,6 +312,7 @@ pub struct Config {
     pub protection: crate::services::media::audio::Protection,
     pub audio_aliases: HashMap<String, String>,
     pub has_bluetooth_media_buttons: bool,
+    pub has_shell_shortcuts: bool,
 }
 
 impl Config {

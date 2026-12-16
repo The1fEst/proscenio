@@ -39,6 +39,9 @@ The page does not list the binds without a description: held Super, volume up an
 and down, and the welcome window. With the bind library of hypr-dots, `unbind("<keys>")` or
 `rebind("<keys>", "<keys>")` below the block changes those.
 
+**Shell shortcuts** on the Keyboard page (`keyboard.shellShortcuts`) turns all the default keys off at
+once.
+
 | Keys | What they do |
 |---|---|
 | Super + Tab | `overviewWorkspacesToggle` |

@@ -7,8 +7,9 @@ use super::{
     CLIPBOARD_ENTRY_LIMIT_RANGE, CLIPBOARD_HISTORY, CLIPBOARD_SIZE_LIMIT_MEGABYTES,
     CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES, Config, CornerStyle, DARK_MODE_DARK_FROM,
     DARK_MODE_LIGHT_FROM, DATE_FORMAT, DOCK_PINNED_APPS, NIGHT_FROM, NIGHT_TO,
-    NIGHT_TRANSITION_MINUTES, PrivacyDotsHideScope, RegionOptions, SLIDESHOW_INTERVAL_MINUTES,
-    SLIDESHOW_INTERVAL_RANGE_MINUTES, ScheduleMode, SlideshowOrder, TIME_FORMAT,
+    NIGHT_TRANSITION_MINUTES, PrivacyDotsHideScope, RegionOptions, SHELL_SHORTCUTS,
+    SLIDESHOW_INTERVAL_MINUTES, SLIDESHOW_INTERVAL_RANGE_MINUTES, ScheduleMode, SlideshowOrder,
+    TIME_FORMAT,
 };
 use crate::core::paths;
 use crate::platform::hyprland::hypr;
@@ -475,6 +476,10 @@ impl Config {
                 .pointer(BLUETOOTH_MEDIA_BUTTONS)
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+            has_shell_shortcuts: root
+                .pointer(SHELL_SHORTCUTS)
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
         }
     }
 }
@@ -751,6 +756,14 @@ mod tests {
         assert!(parse(json!({})));
         assert!(parse(json!({ "bluetooth": { "mediaButtons": "no" } })));
         assert!(!parse(json!({ "bluetooth": { "mediaButtons": false } })));
+    }
+
+    #[test]
+    fn the_shell_binds_its_shortcuts_unless_turned_off() {
+        let parse = |root: Value| Config::parse(&root).has_shell_shortcuts;
+        assert!(parse(json!({})));
+        assert!(parse(json!({ "keyboard": { "shellShortcuts": "no" } })));
+        assert!(!parse(json!({ "keyboard": { "shellShortcuts": false } })));
     }
 
     #[test]

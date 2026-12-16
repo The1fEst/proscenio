@@ -26,15 +26,16 @@ use crate::services::hardware::sysinfo::Resources;
 use crate::services::hardware::xkb::Xkb;
 use crate::services::hyprland::closeguard::CloseGuard;
 use crate::services::hyprland::cursorhider::CursorHider;
+use crate::services::hyprland::floatfit;
 use crate::services::hyprland::fullscreen::Fullscreen;
 use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
 use crate::services::hyprland::hyprstate::HyprState;
 use crate::services::hyprland::screencolor::ScreenColor;
+use crate::services::hyprland::shellkeys::ShellKeyWriter;
 use crate::services::hyprland::steamgames::SteamGameDetector;
 use crate::services::hyprland::urgentwindows::UrgentWindows;
 use crate::services::hyprland::workspacegroups::WorkspaceGroupWriter;
-use crate::services::hyprland::{floatfit, shellkeys};
 use crate::services::media::audio::Audio;
 use crate::services::media::deviceusage::DeviceUsage;
 use crate::services::media::easyeffects::EasyEffects;
@@ -105,6 +106,7 @@ pub struct Services {
     pub polkit: std::rc::Rc<Polkit>,
     pub prompter: std::rc::Rc<Prompter>,
     dark_mode_schedule: std::rc::Rc<DarkModeSchedule>,
+    _shell_key_writer: ShellKeyWriter,
     _workspace_group_writer: std::rc::Rc<WorkspaceGroupWriter>,
     _hyprlock_clock_writer: HyprlockClockWriter,
     _bluez_player: Option<std::rc::Rc<BluezPlayer>>,
@@ -171,7 +173,6 @@ impl Services {
         location.start_load_timeout();
         let bluez = Bluez::new(system.clone());
         floatfit::start(&events);
-        shellkeys::start(&events);
         let services = Services {
             bluez_agent: BluezAgent::new(system.clone(), &bluez),
             _bluez_player: BluezPlayer::new(system.clone(), &bluez, &mpris),
@@ -187,6 +188,7 @@ impl Services {
             cursor_hider: CursorHider::new(&events, &hypr),
             _close_guard: CloseGuard::new(&events, &config.close_shortcut_kept_classes),
             hypr,
+            _shell_key_writer: ShellKeyWriter::new(&events),
             _workspace_group_writer: WorkspaceGroupWriter::new(&events),
             _hyprlock_clock_writer: HyprlockClockWriter::start(),
             recording: Recording::new(),

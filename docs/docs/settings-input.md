@@ -202,6 +202,13 @@ and keeps the rest.
 
 ### Keyboard Shortcuts
 
+**Shell shortcuts** (`keyboard.shellShortcuts`, on by default) has the shell bind the
+[default keys](shortcuts.md#default-keys) of its own features, the two game keys included. A key that
+Hyprland's config binds keeps its own action. Off, the shell binds none of them; the changed shortcuts
+below are kept for when it is on again, and so are those of your own shortcuts that gave up a key to
+one of the shell's. The [workspace keys](hyprland.md#workspace-groups) and the
+[lock keys](hyprland.md#lock-keys) stay bound either way.
+
 **Shortcuts follow the symbol on the key** sets `input:resolve_binds_by_sym`. On, a shortcut is the
 letter it types, so it moves with the layout; off, it is the place on the keyboard, so it stays put
 in any layout.

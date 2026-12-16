@@ -8,6 +8,7 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use crate::core::config::SHELL_SHORTCUTS;
 use crate::core::i18n::tr;
 use crate::panels::settings::content::{Context, Page, Style};
 use crate::panels::settings::hyprrows;
@@ -638,6 +639,19 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
 
     let shortcuts_section = page.section("shortcut", &tr("Keyboard Shortcuts"));
+    let shell_shortcuts_switch = page.config_switch(
+        &shortcuts_section,
+        "widgets",
+        &tr("Shell shortcuts"),
+        SHELL_SHORTCUTS,
+        true,
+    );
+    page.tip(
+        &shell_shortcuts_switch.button,
+        &tr(
+            "On: the shell binds the keys of its panels, search, screenshots, sound and the like. A key that your Hyprland config binds keeps its own action.\nOff: the shell binds none of them.",
+        ),
+    );
     let by_symbol_switch = hyprrows::switch(
         &page,
         &shortcuts_section,

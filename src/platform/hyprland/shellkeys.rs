@@ -662,6 +662,22 @@ end
     }
 
     #[test]
+    fn switching_the_shell_keys_off_and_on_keeps_a_changed_shortcut() {
+        let config = FakeConfig::new(true, CLOSE_BIND);
+        let shortcut_line = "shortcut(\"Shell: Toggle overview\", \"SUPER + Z\", false)\n";
+        let Some(state) = config.settle(shortcut_line, true) else {
+            return;
+        };
+        let text_without_block = with_shell_keys(&state.text, &[]);
+        assert_eq!(text_without_block, shortcut_line);
+        let binds = config.load(&text_without_block).unwrap();
+        let keys: Vec<&str> = binds.iter().map(|bind| bind.keys.as_str()).collect();
+        assert_eq!(keys, ["SUPER + Q"]);
+        let new_state = config.settle(&text_without_block, true).unwrap();
+        assert_eq!(new_state.text, state.text);
+    }
+
+    #[test]
     fn a_bind_made_below_the_block_takes_the_key() {
         for has_library in [true, false] {
             let Some(state) = FakeConfig::new(has_library, "")

@@ -367,14 +367,15 @@ the custom files, and the decision is made in two places:
   key that another bind holds is not bound. When a `shortcut` line moves that bind away, the shell's
   bind takes the key; when a `shortcut` line names the shell's shortcut, it goes to the keys of that
   line.
-- The shell compares the block with `j/binds` at start and after every `configreloaded`. A key with
-  more binds than the block gives it, or bound by its key code, such as `SUPER + code:23` for Super +
-  Tab, belongs to something else. Its line starts with `reserve` in place of `claim`, which does not
-  bind it, and turns back once the key is free.
+- The shell compares the block with `j/binds` at start, after every `configreloaded` and when **Shell
+  shortcuts** changes. A key with more binds than the block gives it, or bound by its key code, such as
+  `SUPER + code:23` for Super + Tab, belongs to something else. Its line starts with `reserve` in place
+  of `claim`, which does not bind it, and turns back once the key is free.
 
 The lines of Super + G and Super + Alt + G, the two game [shortcuts](shortcuts.md#games), are there
-only while **Recognize games** is on. A key changed or removed on the Keyboard page stays so when
-games are switched off and on again.
+only while **Recognize games** is on. With [**Shell shortcuts**](settings-input.md#keyboard-shortcuts)
+off, there is no block at all. A key changed or removed on the Keyboard page stays so when either is
+switched off and on again.
 
 A missing block is written at the top of the file, a different one is replaced where it stands, and
 Hyprland reloads only when the text changed. A hand-written line below the block, such as an
