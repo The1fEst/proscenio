@@ -14,7 +14,7 @@ The paths below use the defaults; `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACH
 |---|---|
 | `~/.config/proscenio/` | What you write: the settings, launcher scripts, translations |
 | `~/.local/state/proscenio/` | What the shell remembers: the generated colors and timers |
-| `~/.cache/proscenio/` | What can be rebuilt: notification history, images |
+| `~/.cache/proscenio/` | What can be rebuilt: notification history, images, the files of updates and plugin rebuilds |
 | `$XDG_RUNTIME_DIR/proscenio/` | Scratch files of the running session |
 | `~/.local/share/proscenio/` | The built-in default wallpaper, once written out |
 
@@ -104,6 +104,11 @@ The files in `generated/`:
 |---|---|
 | `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
 | `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
+| `~/.cache/proscenio/package/` | The shell's own update: the downloaded `PKGBUILD`, the build and the built `*.pkg.tar.*` packages with their `.sig` files. At each shell start, all but the two most recently built packages of each package name are removed with their signatures; files that are not named like a package stay |
+| `~/.cache/proscenio/pacman/` | The package databases the update check downloads, so that it needs no root; refreshed by each check and never removed |
+| `~/.cache/proscenio/shell.git/` | A bare mirror of the proscenio repository that lists the commits an update brings; fetched by each check and never removed |
+| `~/.cache/proscenio/dotfiles/` | The build of a registered dotfiles package: `build/`, `sources/` and `packages/`. At each shell start, `packages/` is trimmed like `package/`; the rest is kept for the next build |
+| `~/.cache/proscenio/hyprpm-tools/` | The `PATH` of a Hyprland plugin rebuild: a symbolic link to every program in `/usr/bin` but `sudo`, `doas` and `run0`, made before the rebuild and removed when it ends, successfully or not |
 | `~/.cache/thumbnails/<size>/<md5>.png` | Wallpaper thumbnails, in the shared freedesktop thumbnail cache (`normal`, `large`, `x-large`, `xx-large`) |
 
 ## Encryption

@@ -19,6 +19,7 @@ use crate::core::process;
 use crate::platform::dbus::notify::{self, Notification};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::hyprpm::{self, HYPRPM, PluginAction, RebuildOutcome, SYSTEM_TOOLS};
+use crate::platform::system::cleanup;
 use crate::services::session::states::States;
 
 const APP: &str = "Shell";
@@ -222,7 +223,20 @@ async fn start(job: PluginJob) {
     };
     if let Err(reason) = result {
         report_failure(&job, &reason);
+        remove_tool_dir().await;
         end_run();
+    }
+}
+
+async fn remove_tool_dir() {
+    let tool_dir = hyprpm::tool_dir();
+    let result = gio::spawn_blocking({
+        let tool_dir = tool_dir.clone();
+        move || cleanup::remove_entry(&tool_dir)
+    })
+    .await;
+    if let Ok(Err(error)) = result {
+        eprintln!("{}: {error}", tool_dir.display());
     }
 }
 
@@ -381,6 +395,7 @@ impl PluginSession {
         };
         glib::spawn_future_local(async move {
             finish(&job, &reason, has_session, has_failed).await;
+            remove_tool_dir().await;
             gsettings::sync_button_layout();
             end_run();
         });

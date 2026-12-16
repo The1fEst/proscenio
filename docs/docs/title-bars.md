@@ -312,9 +312,10 @@ A session asks for the password once, in the shell's [polkit prompt](polkit.md) 
 `dev.fEst.Proscenio.hyprpm`, with the message "Authentication is required to install or update the
 Hyprland plugin": `pkexec /usr/lib/proscenio/proscenio-packages hyprpm` opens a root
 session that lasts for all of its `hyprpm` commands. Each one runs as the user, one after another,
-with `PATH` set to `~/.cache/proscenio/hyprpm-tools` alone, a directory made again before each
-session with a symbolic link to every program in `/usr/bin` except `sudo`, `doas` and `run0`, and a
-link named `run0` to `proscenio-packages`. `hyprpm` takes the first of `sudo`, `doas` and `run0` it
+with `PATH` set to `~/.cache/proscenio/hyprpm-tools` alone. That directory is made again before
+each session, with a symbolic link to every program in `/usr/bin` except `sudo`, `doas` and `run0`
+and a link named `run0` to `proscenio-packages`, and removed when the session ends, with or
+without success. `hyprpm` takes the first of `sudo`, `doas` and `run0` it
 finds in `PATH`, so each step it runs as root goes to `proscenio-packages`, which passes it to the
 session over the same token-guarded abstract socket a system update uses: the session takes it only
 from a process of the same user whose parent is one of the session's `hyprpm` commands, with the

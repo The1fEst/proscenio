@@ -185,6 +185,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     std::mem::forget(panels::bellflash::watch(app, &services));
     platform::network::proxy::apply_at_start();
     platform::system::autostart::start_once();
+    platform::system::cleanup::start();
     let settings_window = settings::Settings::new(app, &theme, &services);
     let settings_page = std::env::var(core::process::OPEN_SETTINGS).ok();
     unsafe { std::env::remove_var(core::process::OPEN_SETTINGS) };
