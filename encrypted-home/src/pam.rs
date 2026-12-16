@@ -83,6 +83,7 @@ impl Conversation for PamConversation {
     }
 
     fn show_error(&mut self, text: &str) {
+        write_log(self.handle, text);
         if self.is_silent {
             return;
         }
@@ -114,8 +115,8 @@ fn read_secret(handle: *mut PamHandle, kind: c_int) -> Option<Secret> {
 }
 
 fn write_log(handle: *mut PamHandle, text: &str) {
-    if let Ok(text) = CString::new(text) {
-        unsafe { pam_syslog(handle, libc::LOG_ERR, c"%s".as_ptr(), text.as_ptr()) };
+    for line in text.lines().filter_map(|line| CString::new(line).ok()) {
+        unsafe { pam_syslog(handle, libc::LOG_ERR, c"%s".as_ptr(), line.as_ptr()) };
     }
 }
 
@@ -169,11 +170,6 @@ fn update_password(handle: *mut PamHandle) -> Result<(), HomeError> {
     )
 }
 
-fn report(handle: *mut PamHandle, flags: c_int, text: &str) {
-    write_log(handle, text);
-    PamConversation::new(handle, flags).show_error(text);
-}
-
 fn map_status(result: &Result<Option<OpenOutcome>, LoginError>) -> c_int {
     match result {
         Ok(None | Some(OpenOutcome::AlreadyOpen)) => PAM_IGNORE,
@@ -193,7 +189,7 @@ pub extern "C" fn pam_sm_authenticate(
     let result = authenticate(handle, flags);
     if let Err(LoginError::Home(error)) = &result {
         let text = format!("Your encrypted home could not be opened: {error}.");
-        report(handle, flags, &text);
+        PamConversation::new(handle, flags).show_error(&text);
     }
     map_status(&result)
 }
@@ -234,7 +230,7 @@ pub extern "C" fn pam_sm_open_session(
         }
         Err(error) => format!("Your encrypted home could not be checked: {error}."),
     };
-    report(handle, flags, &text);
+    PamConversation::new(handle, flags).show_error(&text);
     PAM_SESSION_ERR
 }
 
@@ -260,10 +256,10 @@ pub extern "C" fn pam_sm_chauthtok(
     }
     if let Err(error) = update_password(handle) {
         let text = format!(
-            "The encrypted home still has the previous password: {error}. The next login asks for \
-             it."
+            "The encrypted home may still have the previous password: {error}. The next login may \
+             ask for it."
         );
-        report(handle, flags, &text);
+        PamConversation::new(handle, flags).show_error(&text);
     }
     PAM_IGNORE
 }

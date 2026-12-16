@@ -6,8 +6,6 @@ use crate::volume::close_volume;
 use crate::{EncryptedHome, HomeError, Secret};
 
 const MAX_PROMPT_COUNT: usize = 3;
-const FAILED_ENROLLMENT_WARNING: &str = "Your home directory is open, but the login password could \
-                                         not be enrolled. The next login tries it again.";
 
 pub trait Conversation {
     fn ask_secret(&mut self, prompt: &str) -> Option<Secret>;
@@ -120,9 +118,12 @@ pub fn open(
             Ok(OpenOutcome::AlreadyOpen) => return Ok(OpenOutcome::AlreadyOpen),
             Ok(OpenOutcome::Opened) => {
                 if let Some(password) = &login_password
-                    && enroll_password(home, runner, &key, password).is_err()
+                    && let Err(error) = enroll_password(home, runner, &key, password)
                 {
-                    conversation.show_error(FAILED_ENROLLMENT_WARNING);
+                    conversation.show_error(&format!(
+                        "Your home directory is open, but the next login may ask for the previous \
+                         password or the recovery key again: {error}."
+                    ));
                 }
                 return Ok(OpenOutcome::Opened);
             }
@@ -398,7 +399,12 @@ mod tests {
         assert_eq!(describe(result), "Opened");
         assert_eq!(
             conversation.transcript,
-            [WRONG_PASSWORD_MESSAGE, PROMPT, FAILED_ENROLLMENT_WARNING]
+            [
+                WRONG_PASSWORD_MESSAGE,
+                PROMPT,
+                "Your home directory is open, but the next login may ask for the previous password \
+                 or the recovery key again: the password could not be enrolled."
+            ]
         );
         assert_eq!(*machine.pin.borrow(), "old");
     }

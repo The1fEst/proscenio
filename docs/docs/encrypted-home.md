@@ -49,6 +49,8 @@ login password is enrolled in the new TPM.
 Too many wrong passwords lock the TPM for a while. The login says so and asks for the recovery key,
 which works while the TPM is locked. The login password cannot be enrolled until the lock ends.
 
+`journalctl -g pam_proscenio_home` shows why a home did not open or a password was not enrolled.
+
 ## Files
 
 | Path | What |
