@@ -80,6 +80,7 @@ struct Rows {
     content_switch: Rc<ConfigSwitch>,
     bar_switch: Rc<ConfigSwitch>,
     hide_osd_switch: Rc<ConfigSwitch>,
+    hide_notifications_switch: Rc<ConfigSwitch>,
     lists: [gtk4::Box; 2],
 }
 
@@ -112,6 +113,7 @@ impl Rows {
         self.content_switch.set_enabled(is_enabled);
         self.bar_switch.set_enabled(is_enabled);
         self.hide_osd_switch.set_enabled(is_enabled);
+        self.hide_notifications_switch.set_enabled(is_enabled);
         for list in &self.lists {
             let root = Page::subsection_root(list);
             root.set_sensitive(is_enabled);
@@ -258,6 +260,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         config::GAMES_HIDE_OSD,
         false,
     );
+    let hide_notifications_switch = page.config_switch(
+        &games_section,
+        "notifications_off",
+        &tr("Hide notifications over games"),
+        config::GAMES_HIDE_NOTIFICATIONS,
+        false,
+    );
     let class_tip = tr(
         "The application is matched by its window class, which is what hyprctl clients calls class",
     );
@@ -273,6 +282,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         content_switch,
         bar_switch,
         hide_osd_switch,
+        hide_notifications_switch,
         lists: [
             add_list(
                 &page,

@@ -124,15 +124,23 @@ hold only the notifications that are still popping up.
 
 A notification does not pop up while a sidebar is open, while Do Not Disturb is on (a critical
 notification pops up anyway), while the screen is shared with `notifications.hideWhileSharing` on,
-or when its app has popups turned off. It still
-goes to the sidebar's list, unless it is transient: then it is dropped, and `NotificationClosed`
-signals reason 1 for its ID, which for a notification that replaces another is the replaced one's.
+while the monitor that shows popups has a [game on screen](settings-apps.md#games) with
+`games.hideNotifications` on (a critical notification pops up anyway), or when its app has popups
+turned off. It still goes to the sidebar's list, unless it is transient: then it is dropped, and
+`NotificationClosed` signals reason 1 for its ID, which for a notification that replaces another is
+the replaced one's.
 
 The screen counts as shared while the screen-sharing state of the [bar's privacy
 indicator](bar.md#privacy-indicator) is on: an app capturing the screen through the desktop portal,
 as meeting apps, browsers and OBS do, or a recorder such as `wf-recorder`, the shell's own
 recordings included. The shell's own dock and overview previews and one-frame screenshots do not
 count. When sharing starts, every popup ends at once, as when a sidebar opens.
+
+With `games.hideNotifications` on, a notification that arrives while a game is on screen on the
+monitor that shows popups never pops up, unless it is critical. It plays no sound and is not shown
+later. It counts as unread and sits in the sidebar's list like any other, and a transient one is
+dropped. When a game appears on that monitor, or the focus moves to a monitor that has one, the open
+popups end at once, except critical ones.
 
 ```toml
 [notifications]

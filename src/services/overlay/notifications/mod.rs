@@ -4,9 +4,9 @@ pub mod server;
 mod sound;
 mod store;
 
-use gtk4::gio;
 use gtk4::glib::{self, Variant};
 use gtk4::prelude::*;
+use gtk4::{gdk, gio};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -17,7 +17,8 @@ use self::images::{named_icon, remove_discarded_images};
 use self::sound::BurstLimiter;
 use self::store::{read_store, write_store};
 use crate::core::listeners::{Listeners, Subscription};
-use crate::core::{config, persistent};
+use crate::core::{config, persistent, watch};
+use crate::services::hyprland::games::Games;
 use crate::services::media::deviceusage::DeviceUsage;
 use crate::services::session::deadline::{Deadline, Hold};
 
@@ -135,6 +136,8 @@ pub struct Notifications {
     next_id: Rc<Cell<u32>>,
     is_inhibited: Rc<Cell<bool>>,
     is_sharing: Rc<Cell<bool>>,
+    games: Games,
+    games_watch: Rc<RefCell<Option<watch::Watch>>>,
     connection: Option<gio::DBusConnection>,
     listeners: Rc<Listeners>,
     timers: Rc<RefCell<HashMap<u32, glib::SourceId>>>,
@@ -151,6 +154,7 @@ impl Notifications {
         session: Option<gio::DBusConnection>,
         system: Option<&gio::DBusConnection>,
         device_usage: &DeviceUsage,
+        games: &Games,
     ) -> Self {
         let list = read_store();
         let highest_id = list.iter().map(|entry| entry.id).max().unwrap_or(0);
@@ -186,6 +190,8 @@ impl Notifications {
             next_id: Rc::new(Cell::new(highest_id + 1)),
             is_inhibited: Rc::new(Cell::new(false)),
             is_sharing: Rc::new(Cell::new(!device_usage.usage().screens.is_empty())),
+            games: games.clone(),
+            games_watch: Rc::default(),
             connection: session,
             listeners,
             timers: Rc::new(RefCell::new(HashMap::new())),
@@ -204,7 +210,31 @@ impl Notifications {
         device_usage
             .subscribe(move || watcher.set_sharing(!usage.usage().screens.is_empty()))
             .detach();
+        games
+            .subscribe({
+                let notifications = notifications.clone();
+                move || notifications.end_popups_over_game()
+            })
+            .detach();
         notifications
+            .games_watch
+            .replace(Some(watch::config(config::GAMES_HIDE_NOTIFICATIONS, {
+                let notifications = notifications.clone();
+                move || notifications.end_popups_over_game()
+            })));
+        notifications
+    }
+
+    fn is_over_game(&self) -> bool {
+        config::value_bool(config::GAMES_HIDE_NOTIFICATIONS, false)
+            && find_popup_monitor().is_some_and(|monitor| self.games.is_on_screen(&monitor))
+    }
+
+    pub fn end_popups_over_game(&self) {
+        let has_popup = self.list.borrow().iter().any(|entry| entry.is_popup);
+        if has_popup && self.is_over_game() {
+            self.timeout_where(|entry| entry.urgency != URGENCY_CRITICAL);
+        }
     }
 
     fn set_sharing(&self, is_sharing: bool) {
@@ -398,11 +428,15 @@ impl Notifications {
     }
 
     pub fn timeout_all(&self) {
+        self.timeout_where(|_| true);
+    }
+
+    fn timeout_where(&self, should_end: impl Fn(&Notification) -> bool) {
         let popups: Vec<(u32, bool)> = self
             .list
             .borrow()
             .iter()
-            .filter(|entry| entry.is_popup)
+            .filter(|entry| entry.is_popup && should_end(entry))
             .map(|entry| (entry.id, entry.is_transient))
             .collect();
         if popups.is_empty() {
@@ -412,7 +446,9 @@ impl Notifications {
             self.stop_timer(*id);
         }
         for notification in self.list.borrow_mut().iter_mut() {
-            notification.is_popup = false;
+            if popups.iter().any(|(id, _)| *id == notification.id) {
+                notification.is_popup = false;
+            }
         }
         for (id, is_transient) in popups {
             if is_transient {
@@ -538,6 +574,26 @@ impl Notifications {
     }
 }
 
+pub fn find_popup_monitor() -> Option<String> {
+    let forced_name = config::value_bool("/notifications/forceMonitor/enable", false)
+        .then(|| config::value_str("/notifications/forceMonitor/name"))
+        .flatten()
+        .filter(|name| !name.is_empty());
+    let is_connected = |name: &str| {
+        gdk::Display::default().is_some_and(|display| {
+            display
+                .monitors()
+                .iter::<gdk::Monitor>()
+                .flatten()
+                .any(|monitor| monitor.connector().as_deref() == Some(name))
+        })
+    };
+    match forced_name {
+        Some(name) if is_connected(&name) => Some(name),
+        _ => crate::platform::hyprland::hypr::focused_monitor(),
+    }
+}
+
 fn evict_oldest(list: &mut Vec<Notification>, limit: usize) -> Vec<Notification> {
     let mut evicted_entries = Vec::new();
     while list.len() > limit {
@@ -641,6 +697,8 @@ fn new_detached() -> Notifications {
         next_id: Rc::new(Cell::new(1)),
         is_inhibited: Rc::default(),
         is_sharing: Rc::default(),
+        games: Games::new_detached(Vec::new()),
+        games_watch: Rc::default(),
         connection: None,
         listeners: Rc::default(),
         timers: Rc::default(),
@@ -686,6 +744,33 @@ mod tests {
         assert_eq!(notifications.latest_popup_id(), Some(3));
         set_times([10, 30, 20], [false; 3]);
         assert_eq!(notifications.latest_popup_id(), None);
+    }
+
+    #[test]
+    fn ending_popups_by_a_filter_leaves_the_others_on_screen() {
+        let notifications = new_detached();
+        notifications
+            .list
+            .replace(sample_group(&[false, false, false]).notifications);
+        for (entry, urgency) in notifications.list.borrow_mut().iter_mut().zip([1, 2, 0]) {
+            entry.urgency = urgency;
+        }
+        notifications.timeout_where(|entry| entry.urgency != URGENCY_CRITICAL);
+        let popups: Vec<bool> = notifications
+            .list
+            .borrow()
+            .iter()
+            .map(|entry| entry.is_popup)
+            .collect();
+        assert_eq!(popups, [false, true, false]);
+        notifications.timeout_all();
+        assert!(
+            notifications
+                .list
+                .borrow()
+                .iter()
+                .all(|entry| !entry.is_popup)
+        );
     }
 
     #[test]

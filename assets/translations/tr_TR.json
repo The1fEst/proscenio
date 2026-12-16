@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Oyunları çubukta göster",
   "Apps the close shortcut leaves open": "Kapatma kısayolunun açık bıraktığı uygulamalar",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Bunları yalnızca kapatma kısayolu atlar. Dock, genel bakış ve başlık çubuğu yine de kapatır",
-  "Hide the on-screen display over games": "Oyunların üzerinde ekran üstü gösterimi gizle"
+  "Hide the on-screen display over games": "Oyunların üzerinde ekran üstü gösterimi gizle",
+  "Hide notifications over games": "Oyunların üzerinde bildirimleri gizle"
 }

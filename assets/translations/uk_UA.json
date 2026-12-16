@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Показувати ігри на панелі",
   "Apps the close shortcut leaves open": "Застосунки, які комбінація закриття залишає відкритими",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Їх пропускає лише комбінація закриття. Док, огляд і заголовок вікна, як і раніше, закривають їх",
-  "Hide the on-screen display over games": "Ховати екранний дисплей поверх ігор"
+  "Hide the on-screen display over games": "Ховати екранний дисплей поверх ігор",
+  "Hide notifications over games": "Ховати сповіщення поверх ігор"
 }

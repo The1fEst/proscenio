@@ -4,9 +4,9 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::rc::Rc;
 
 use crate::core::scope::Scope;
-use crate::core::{config, watch};
+use crate::core::watch;
 use crate::panels::notifications::list::CardList;
-use crate::services::overlay::notifications::Notifications;
+use crate::services::overlay::notifications::{Notifications, find_popup_monitor};
 use crate::services::session::states::States;
 use crate::ui::theme::SharedTheme;
 
@@ -73,26 +73,7 @@ pub fn open(
             else {
                 return;
             };
-            let forced_name = config::value_bool("/notifications/forceMonitor/enable", false)
-                .then(|| config::value_str("/notifications/forceMonitor/name"))
-                .flatten()
-                .filter(|name| !name.is_empty());
-            let connected_forced_name = forced_name.as_ref().filter(|name| {
-                gdk::Display::default().is_some_and(|display| {
-                    display
-                        .monitors()
-                        .iter::<gdk::Monitor>()
-                        .flatten()
-                        .any(|monitor| monitor.connector().as_deref() == Some(name.as_str()))
-                })
-            });
-            let is_own_monitor = match connected_forced_name {
-                Some(name) => *name == connector,
-                None => {
-                    crate::platform::hyprland::hypr::focused_monitor().as_deref()
-                        == Some(connector.as_str())
-                }
-            };
+            let is_own_monitor = find_popup_monitor().as_deref() == Some(connector.as_str());
             let groups = if is_own_monitor {
                 notifications.groups(true)
             } else {
@@ -123,9 +104,13 @@ pub fn open(
         let schedule_rebuild = schedule_rebuild.clone();
         move || schedule_rebuild()
     }));
-    scope.keep(events.subscribe(move |event, _| {
-        if matches!(event, "focusedmon" | "focusedmonv2") {
-            schedule_rebuild();
+    scope.keep(events.subscribe({
+        let notifications = notifications.clone();
+        move |event, _| {
+            if matches!(event, "focusedmon" | "focusedmonv2") {
+                notifications.end_popups_over_game();
+                schedule_rebuild();
+            }
         }
     }));
 

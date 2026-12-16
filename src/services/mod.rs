@@ -108,8 +108,14 @@ impl Services {
         let states = States::new();
         let audio = Audio::new();
         let device_usage = DeviceUsage::new(&events, &hypr, audio.clone());
-        let notifications =
-            Notifications::new(config, session.clone(), system.as_ref(), &device_usage);
+        let games = Games::new(&hypr);
+        let notifications = Notifications::new(
+            config,
+            session.clone(),
+            system.as_ref(),
+            &device_usage,
+            &games,
+        );
         let color = ScreenColor::new(&events);
         let location = Location::new(system.clone());
         let desktop_session = Session::new(config, &color, &location, system.as_ref());
@@ -123,7 +129,7 @@ impl Services {
             resources: std::rc::Rc::new(Resources::default()),
             xkb: Xkb::new(&events),
             fullscreen: Fullscreen::new(&hypr),
-            games: Games::new(&hypr),
+            games,
             urgent_windows: UrgentWindows::new(&events),
             cursor_hider: CursorHider::new(&events, &hypr),
             _close_guard: CloseGuard::new(&events, &config.close_shortcut_kept_classes),

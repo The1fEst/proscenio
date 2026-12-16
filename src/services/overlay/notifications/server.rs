@@ -139,7 +139,9 @@ impl Notifications {
             time_millis,
             urgency,
             is_transient: is_forgotten || hint_bool(&hints, "transient").unwrap_or(false),
-            is_popup: should_alert && !self.is_hidden_by_sharing(),
+            is_popup: should_alert
+                && !self.is_hidden_by_sharing()
+                && !is_hidden_by_game(self.is_over_game(), urgency),
             timeout_millis: resolve_timeout_millis(
                 expire_timeout_millis,
                 config::value_i64(
@@ -291,6 +293,10 @@ fn is_alert_allowed(is_inhibited: bool, is_silent: bool, is_quiet: bool, urgency
     !is_inhibited && (!is_silent || urgency == URGENCY_CRITICAL) && !is_quiet
 }
 
+fn is_hidden_by_game(is_over_game: bool, urgency: u8) -> bool {
+    is_over_game && urgency != URGENCY_CRITICAL
+}
+
 fn is_sound_due(is_popup: bool, is_update: bool, is_muted: bool) -> bool {
     is_popup && !is_update && !is_muted
 }
@@ -408,6 +414,25 @@ mod tests {
                 is_alert_allowed(is_inhibited, is_silent, is_quiet, urgency),
                 expected,
                 "{is_inhibited} {is_silent} {is_quiet} {urgency}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_game_on_screen_hides_every_popup_but_a_critical_one() {
+        let cases = [
+            (true, 0, true),
+            (true, 1, true),
+            (true, 2, false),
+            (false, 0, false),
+            (false, 1, false),
+            (false, 2, false),
+        ];
+        for (is_over_game, urgency, expected) in cases {
+            assert_eq!(
+                is_hidden_by_game(is_over_game, urgency),
+                expected,
+                "{is_over_game} {urgency}"
             );
         }
     }

@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Hiện trò chơi trên thanh",
   "Apps the close shortcut leaves open": "Ứng dụng mà phím tắt đóng để mở",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Chỉ phím tắt đóng bỏ qua chúng. Dock, tổng quan và thanh tiêu đề vẫn đóng được",
-  "Hide the on-screen display over games": "Ẩn hiển thị trên màn hình khi có trò chơi"
+  "Hide the on-screen display over games": "Ẩn hiển thị trên màn hình khi có trò chơi",
+  "Hide notifications over games": "Ẩn thông báo khi có trò chơi"
 }

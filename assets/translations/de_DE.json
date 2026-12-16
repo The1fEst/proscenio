@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Spiele in der Leiste anzeigen",
   "Apps the close shortcut leaves open": "Apps, die die Schließtaste offen lässt",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Nur die Schließtaste überspringt diese. Das Dock, die Übersicht und die Titelleiste schließen sie weiterhin",
-  "Hide the on-screen display over games": "Bildschirmanzeige über Spielen ausblenden"
+  "Hide the on-screen display over games": "Bildschirmanzeige über Spielen ausblenden",
+  "Hide notifications over games": "Benachrichtigungen über Spielen ausblenden"
 }

@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Mostra i giochi nella barra",
   "Apps the close shortcut leaves open": "App che la scorciatoia di chiusura lascia aperte",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Solo la scorciatoia di chiusura le salta. Il dock, la panoramica e la barra del titolo le chiudono comunque",
-  "Hide the on-screen display over games": "Nascondi i popup di sistema sopra i giochi"
+  "Hide the on-screen display over games": "Nascondi i popup di sistema sopra i giochi",
+  "Hide notifications over games": "Nascondi le notifiche sopra i giochi"
 }

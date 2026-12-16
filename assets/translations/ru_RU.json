@@ -1785,5 +1785,6 @@
   "Show games in the bar": "Показывать игры на панели",
   "Apps the close shortcut leaves open": "Приложения, которые не закрываются сочетанием клавиш",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Не действует только сочетание клавиш. Док, обзор и кнопка в заголовке окна закрывают их как обычно",
-  "Hide the on-screen display over games": "Скрывать экранное отображение поверх игр"
+  "Hide the on-screen display over games": "Скрывать экранное отображение поверх игр",
+  "Hide notifications over games": "Скрывать уведомления поверх игр"
 }
