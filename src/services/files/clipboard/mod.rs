@@ -37,8 +37,6 @@ use crate::platform::security::filecipher::FileCipher;
 use crate::platform::security::keysource::Key;
 use crate::platform::wayland::datacontrol::{SelectionDevice, SelectionEvent, SelectionOffer};
 
-const ENABLE_VARIABLE: &str = "PROSCENIO_CLIPBOARD_HISTORY";
-
 const MEBIBYTE: u64 = 1024 * 1024;
 const LIMITS: Limits = Limits {
     entry_count: 750,
@@ -59,10 +57,7 @@ const RESTORE_DELAY: Duration = Duration::from_millis(100);
 const HELD_FOLDER: &str = "cache/clipboard-held";
 const LAST_ENTRY_FILE_NAME: &str = "clipboard-entry";
 
-pub fn start_if_enabled(store: &Rc<EncryptedStore>) -> Option<Rc<ClipboardHistory>> {
-    if std::env::var_os(ENABLE_VARIABLE).is_none_or(|value| value != "1") {
-        return None;
-    }
+pub fn start(store: &Rc<EncryptedStore>) -> Option<Rc<ClipboardHistory>> {
     let session = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").unwrap_or_default();
     let result = Connection::connect_to_env()
         .map_err(io::Error::other)
@@ -84,6 +79,7 @@ pub struct ClipboardHistory {
     tracker: RefCell<SelectionTracker>,
     stop_sender: RefCell<Option<StopSender>>,
     offered_readers: RefCell<HashMap<u64, Arc<EntryReader>>>,
+    last_entry: RefCell<Option<EntryId>>,
     last_entry_path: PathBuf,
     session: String,
     timeouts: Timeouts,
@@ -116,9 +112,10 @@ impl ClipboardHistory {
             has_pending_clear: Cell::new(false),
             pending_choice: RefCell::new(None),
             device: RefCell::new(None),
-            tracker: RefCell::new(SelectionTracker::new(last_entry)),
+            tracker: RefCell::new(SelectionTracker::new(last_entry.clone())),
             stop_sender: RefCell::new(None),
             offered_readers: RefCell::default(),
+            last_entry: RefCell::new(last_entry),
             last_entry_path,
             session,
             timeouts,
@@ -146,10 +143,13 @@ impl ClipboardHistory {
     }
 }
 
-#[cfg_attr(not(test), expect(dead_code))]
 impl ClipboardHistory {
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
         self.listeners.add(listener)
+    }
+
+    pub fn find_selected(&self) -> Option<EntryId> {
+        self.tracker.borrow().restorable_entry().cloned()
     }
 
     pub async fn list(&self) -> Vec<Entry> {
@@ -320,14 +320,14 @@ impl ClipboardHistory {
                     self.pending_choice.take();
                 }
                 let action = self.tracker.borrow_mut().apply_offer(kind);
-                self.save_last_entry();
+                self.update_last_entry();
                 if let Some(Action::StartCapture(capture_number)) = action {
                     self.start_capture(capture_number, offer);
                 }
             }
             SelectionEvent::Emptied => {
                 let action = self.tracker.borrow_mut().apply_empty();
-                self.save_last_entry();
+                self.update_last_entry();
                 self.follow_action(action);
             }
             SelectionEvent::Requested {
@@ -422,7 +422,7 @@ impl ClipboardHistory {
                 .tracker
                 .borrow_mut()
                 .apply_capture(capture_number, entry);
-            history.save_last_entry();
+            history.update_last_entry();
             history.follow_action(action);
             if is_stored {
                 history.adopt_held_entries().await;
@@ -485,7 +485,7 @@ impl ClipboardHistory {
         self.offered_readers
             .borrow_mut()
             .insert(source_number, Arc::new(reader));
-        self.save_last_entry();
+        self.update_last_entry();
         true
     }
 
@@ -500,11 +500,12 @@ impl ClipboardHistory {
                 device.withdraw_offer();
             }
         }
-        self.save_last_entry();
+        self.update_last_entry();
     }
 
-    fn save_last_entry(&self) {
-        let result = match self.tracker.borrow().restorable_entry() {
+    fn update_last_entry(&self) {
+        let entry = self.find_selected();
+        let result = match &entry {
             Some(entry) => {
                 std::fs::write(&self.last_entry_path, format!("{}\n{entry}", self.session))
             }
@@ -513,6 +514,9 @@ impl ClipboardHistory {
         match result {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             result => drop(report(result)),
+        }
+        if self.last_entry.replace(entry.clone()) != entry {
+            self.listeners.notify();
         }
     }
 
@@ -596,15 +600,22 @@ mod tests {
     fn a_secret_is_neither_read_nor_stored_nor_followed_by_an_older_copy() {
         let fixture = Fixture::new(FakeKeySource::new_unlocked());
         fixture.copy_text("older");
+        fixture.wait_until_idle();
         let request_count = fixture.compositor.requested_mime_types().len();
+        let announced_ids = Rc::new(RefCell::new(Vec::new()));
+        let _subscription = fixture.history.subscribe({
+            let announced_ids = announced_ids.clone();
+            let history = Rc::downgrade(&fixture.history);
+            move || {
+                let history = history.upgrade().unwrap();
+                announced_ids.borrow_mut().push(history.find_selected());
+            }
+        });
         let secret = FakeContent::Bytes(b"secret".to_vec());
         fixture
             .compositor
             .copy(&[(TEXT, secret.clone()), (mimetypes::SECRET_HINT, secret)]);
-        fixture.run_until(|| {
-            let tracker = fixture.history.tracker.borrow();
-            tracker.restorable_entry().is_none()
-        });
+        fixture.run_until(|| announced_ids.borrow().last() == Some(&None));
         fixture.compositor.clear();
         fixture.wait_for_empty_selection();
         assert!(fixture.compositor.is_empty());

@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use std::fmt;
 use std::io;
 
+use super::mimetypes;
 use crate::services::files::encryption::Segment;
 
 const ID_BYTES: usize = 16;
@@ -47,6 +48,24 @@ pub struct Entry {
 }
 
 impl Entry {
+    pub fn is_image(&self) -> bool {
+        self.image_size.is_some()
+    }
+
+    pub fn label(&self) -> String {
+        if !self.preview.is_empty() {
+            return self.preview.clone();
+        }
+        let mime_type = mimetypes::find_primary(&self.mime_types).unwrap_or_default();
+        match self.image_size {
+            Some((width, height)) => {
+                let format = mime_type.trim_start_matches("image/");
+                format!("{format} {width}x{height}")
+            }
+            None => mime_type.to_owned(),
+        }
+    }
+
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id.0,

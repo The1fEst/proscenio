@@ -90,7 +90,7 @@ the overview another way cancels it too, and so does the command ending before t
 for instance on Ctrl+C.
 
 ```bash
-cliphist list | proscenio dmenu -p Clipboard | cliphist decode | wl-copy
+git branch --format='%(refname:short)' | proscenio dmenu -p Branch | xargs -r git switch
 printf '%s\n' Yes No | proscenio dmenu -p 'Delete the file?' -l 2
 name=$(proscenio dmenu --prompt-only -p 'Rename to')
 ```

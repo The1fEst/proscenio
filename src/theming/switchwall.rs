@@ -10,12 +10,12 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::core::i18n::{tr, trf};
+use crate::core::process::escape;
 use crate::core::{assets, config, gsettings, paths, process};
 use crate::platform::dbus::notify::{self, Notification};
 use crate::platform::hyprland::{hypr, hyprconfig, monitorrules};
 use crate::platform::system::appearance;
 use crate::platform::wayland::gbm;
-use crate::services::files::cliphist::escape;
 use crate::services::updates;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::Role;

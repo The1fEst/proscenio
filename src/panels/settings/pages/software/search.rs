@@ -42,11 +42,6 @@ pub fn build(context: &Context) -> Rc<Page> {
         &[&tools::QALC],
         &tr("math results never show"),
     );
-    page.tools_notice(
-        &prefixes_section,
-        &[&tools::CLIPHIST],
-        &tr("the clipboard prefix finds nothing"),
-    );
     page.config_switch(
         &prefixes_section,
         "bolt",

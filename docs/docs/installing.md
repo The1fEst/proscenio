@@ -222,7 +222,6 @@ AUR carry; and `paru` and `yay`.
 | Program | Arch package | Without it |
 |---|---|---|
 | `cava` | cava | the media controls show no audio wave |
-| `cliphist` | cliphist | the launcher's clipboard prefix finds nothing |
 | `ddcutil` | ddcutil | external monitors' brightness cannot change |
 | `djpeg` | libjpeg-turbo | the shell cannot read colors from a JPEG wallpaper |
 | `easyeffects` | easyeffects | the EasyEffects toggle does nothing |

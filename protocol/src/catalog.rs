@@ -77,7 +77,6 @@ pub const GROUPS: &[Group] = &[
         features: &[
             Feature::new("Locating the weather when no city is set", &["geoclue"]),
             Feature::new("Events in the calendar panel", &["evolution-data-server"]),
-            Feature::new("Clipboard history in the launcher", &["cliphist"]),
             Feature::new("Math results in the launcher", &["libqalculate"]),
             Feature::new("Flatpak apps in the updates", &["flatpak"]),
         ],

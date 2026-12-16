@@ -120,10 +120,6 @@ impl Config {
                 .pointer("/search/nonAppResultDelay")
                 .and_then(Value::as_u64)
                 .unwrap_or(30),
-            race_condition_delay: root
-                .pointer("/hacks/arbitraryRaceConditionDelay")
-                .and_then(Value::as_u64)
-                .unwrap_or(20),
             safety_clipboard: root
                 .pointer("/workSafety/enable/clipboard")
                 .and_then(Value::as_bool)

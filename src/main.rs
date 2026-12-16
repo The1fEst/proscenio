@@ -157,8 +157,11 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         ],
     );
     std::mem::forget(DeviceNotifications::start());
-    let launcher =
-        launcher::Launcher::new(&services.cliphist, &services.net, &services.launch_history);
+    let launcher = launcher::Launcher::new(
+        services.clipboard_history.clone(),
+        &services.net,
+        &services.launch_history,
+    );
     let osd = osd::Osd::new(app, &services, &theme);
     let region = regionselector::RegionSelector::new(
         app,
@@ -694,10 +697,6 @@ fn register_ipc(
                 audio.cycle_output();
             }
         }
-    });
-    ipc.add("cliphistService", "update", {
-        let cliphist = services.cliphist.clone();
-        move || cliphist.refresh()
     });
     ipc.set_dmenu_handler(move |request, responder| {
         let pending = Cell::new(Some((request, responder)));

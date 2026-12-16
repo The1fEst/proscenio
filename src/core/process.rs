@@ -255,6 +255,10 @@ pub fn output<S: AsRef<OsStr>>(command: &[S]) -> Option<String> {
     Some(text.trim_end_matches('\n').to_owned())
 }
 
+pub fn escape(text: &str) -> String {
+    text.replace('\'', "'\\''")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

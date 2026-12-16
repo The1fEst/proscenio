@@ -3,6 +3,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::core::config::{self, Config};
@@ -15,10 +16,11 @@ use crate::core::listeners::{Listeners, Subscription};
 use crate::core::process;
 use crate::platform::dbus::notify::{self, Notification};
 use crate::platform::system::desktop::{self, DesktopAction, DesktopEntry};
-use crate::services::files::cliphist::{self, Cliphist};
+use crate::services::files::clipboard::{ClipboardHistory, EntryId};
 use crate::services::files::launchhistory::LaunchHistory;
 use crate::services::network::net::Net;
 
+use super::clipboardlist::{ClipboardList, ListedEntry};
 use super::pathcomplete;
 
 const PATH_ROW_LIMIT: usize = 50;
@@ -40,7 +42,9 @@ pub struct Item {
     pub is_monospace: bool,
     pub name: String,
     pub highlight: Option<String>,
-    pub raw_entry: String,
+    pub can_wrap: bool,
+    pub clipboard_entry: Option<Arc<ListedEntry>>,
+    pub is_on_clipboard: bool,
     pub icon: String,
     pub icon_type: IconType,
     pub verb: String,
@@ -56,7 +60,9 @@ impl Item {
             is_monospace: false,
             name: name.to_owned(),
             highlight: None,
-            raw_entry: String::new(),
+            can_wrap: false,
+            clipboard_entry: None,
+            is_on_clipboard: false,
             icon: String::new(),
             icon_type: IconType::None,
             verb: String::new(),
@@ -74,8 +80,8 @@ pub enum Run {
     Shell(String),
     Complete(String),
     Clipboard(String),
-    CopyEntry(String),
-    DeleteEntry(String),
+    CopyEntry(EntryId),
+    DeleteEntry(EntryId),
     Builtin(&'static str, String),
     Script(String, String),
     Dmenu(u64, usize),
@@ -106,13 +112,17 @@ pub struct Launcher {
     emoji_generation: Rc<Cell<u64>>,
     is_emoji_loading: Rc<Cell<bool>>,
     dmenu: Rc<RefCell<Sessions>>,
-    cliphist: Cliphist,
+    pub clipboard_list: Rc<ClipboardList>,
     net: Net,
     listeners: Rc<Listeners>,
 }
 
 impl Launcher {
-    pub fn new(cliphist: &Cliphist, net: &Net, launch_history: &Rc<LaunchHistory>) -> Self {
+    pub fn new(
+        clipboard_history: Option<Rc<ClipboardHistory>>,
+        net: &Net,
+        launch_history: &Rc<LaunchHistory>,
+    ) -> Self {
         let launcher = Launcher {
             query: Rc::new(RefCell::new(String::new())),
             math_answer: Rc::new(RefCell::new(String::new())),
@@ -125,11 +135,12 @@ impl Launcher {
             emoji_generation: Rc::new(Cell::new(0)),
             is_emoji_loading: Rc::new(Cell::new(false)),
             dmenu: Rc::default(),
-            cliphist: cliphist.clone(),
+            clipboard_list: ClipboardList::new(clipboard_history),
             net: net.clone(),
             listeners: Rc::new(Listeners::default()),
         };
-        cliphist
+        launcher
+            .clipboard_list
             .subscribe({
                 let launcher = launcher.clone();
                 move || {
@@ -185,7 +196,6 @@ impl Launcher {
 
     pub fn load(&self) {
         self.reload_apps();
-        self.cliphist.load();
     }
 
     pub fn release(&self) {
@@ -195,7 +205,7 @@ impl Launcher {
         self.emoji_generation.set(self.emoji_generation.get() + 1);
         self.is_emoji_loading.set(false);
         self.math_answer.replace(String::new());
-        self.cliphist.release();
+        self.clipboard_list.unload();
     }
 
     fn emojis(&self) -> Option<Rc<Emojis>> {
@@ -256,9 +266,15 @@ impl Launcher {
             return;
         }
         self.query.replace(query.to_owned());
+        let is_clipboard = self.dmenu_session() == 0
+            && !query.is_empty()
+            && query.starts_with(&self.config().search_clipboard);
+        if !is_clipboard {
+            self.clipboard_list.unload();
+        }
         let is_special = query.is_empty()
             || self.dmenu_session() != 0
-            || query.starts_with(&self.config().search_clipboard)
+            || is_clipboard
             || query.starts_with(&self.config().search_emojis);
         if !is_special {
             self.restart_math_timer();
@@ -491,12 +507,15 @@ impl Launcher {
     }
 
     fn clipboard_results(&self, search: &str) -> Vec<Item> {
-        let entries = self.cliphist.fuzzy_query(search);
+        let entries = self
+            .clipboard_list
+            .search(search, levenshtein::is_enabled());
+        let selected_id = self.clipboard_list.find_selected();
         let is_guarded = self.is_clipboard_guarded();
         let config = self.config();
-        let is_unsafe_link = |entry: Option<&String>| {
+        let is_unsafe_link = |entry: Option<&Arc<ListedEntry>>| {
             entry.is_some_and(|entry| {
-                let lowercase = entry.to_lowercase();
+                let lowercase = entry.label.to_lowercase();
                 config
                     .safety_links
                     .iter()
@@ -506,30 +525,32 @@ impl Launcher {
         entries
             .iter()
             .enumerate()
-            .map(|(index, entry)| {
+            .map(|(index, listed_entry)| {
+                let entry = &listed_entry.entry;
                 let should_blur = is_guarded
-                    && cliphist::is_image(entry)
+                    && entry.is_image()
                     && (is_unsafe_link(
                         index.checked_sub(1).and_then(|before| entries.get(before)),
                     ) || is_unsafe_link(entries.get(index + 1)));
-                let entry_id = entry.split_whitespace().next().unwrap_or("");
                 Item {
-                    kind: format!("#{entry_id}"),
-                    raw_entry: entry.clone(),
+                    kind: describe_position(listed_entry),
+                    can_wrap: true,
+                    clipboard_entry: Some(listed_entry.clone()),
+                    is_on_clipboard: selected_id.as_ref() == Some(&entry.id),
                     should_blur,
                     actions: vec![
                         Item {
                             icon: "content_copy".to_owned(),
                             icon_type: IconType::Material,
-                            ..Item::new(&tr("Copy"), Run::CopyEntry(entry.clone()))
+                            ..Item::new(&tr("Copy"), Run::CopyEntry(entry.id.clone()))
                         },
                         Item {
                             icon: "delete".to_owned(),
                             icon_type: IconType::Material,
-                            ..Item::new(&tr("Delete"), Run::DeleteEntry(entry.clone()))
+                            ..Item::new(&tr("Delete"), Run::DeleteEntry(entry.id.clone()))
                         },
                     ],
-                    ..Item::new(cliphist::clean(entry), Run::CopyEntry(entry.clone()))
+                    ..Item::new(&listed_entry.label, Run::CopyEntry(entry.id.clone()))
                 }
             })
             .collect()
@@ -563,11 +584,11 @@ impl Launcher {
             let emoji = line.split_whitespace().next().unwrap_or("").to_owned();
             Item {
                 kind: tr("Emoji"),
-                raw_entry: line.clone(),
+                can_wrap: true,
                 icon: emoji.clone(),
                 icon_type: IconType::Text,
                 verb: tr("Copy"),
-                ..Item::new(cliphist::without_first_word(line), Run::Clipboard(emoji))
+                ..Item::new(without_first_word(line), Run::Clipboard(emoji))
             }
         })
         .collect()
@@ -633,8 +654,8 @@ impl Launcher {
                     display.clipboard().set_text(text);
                 }
             }
-            Run::CopyEntry(entry) => self.cliphist.copy(entry),
-            Run::DeleteEntry(entry) => self.cliphist.delete_entry(entry),
+            Run::CopyEntry(id) => self.clipboard_list.copy(id),
+            Run::DeleteEntry(id) => self.clipboard_list.delete(id),
             Run::Builtin(name, arguments) => self.builtin(name, arguments),
             Run::Dmenu(session, index) => self.dmenu.borrow_mut().accept(*session, *index),
             Run::Script(path, arguments) => {
@@ -660,7 +681,7 @@ impl Launcher {
             "notepad" => crate::core::actions::run("sidebarLeftToggle"),
             "superpaste" => self.superpaste(arguments),
             "wallpaper" => crate::core::actions::run("wallpaperSelectorToggle"),
-            "wipeclipboard" => self.cliphist.wipe(),
+            "wipeclipboard" => self.clipboard_list.clear(),
             _ => {}
         }
     }
@@ -685,7 +706,7 @@ impl Launcher {
             return;
         };
         let wants_images = argument_text[digits.len()..].starts_with('i');
-        self.cliphist.superpaste(count, wants_images);
+        self.clipboard_list.superpaste(count, wants_images);
     }
 }
 
@@ -758,10 +779,26 @@ async fn read(line: &[&str]) -> Option<String> {
     process::capture_text(process::command(line)).await
 }
 
+fn describe_position(listed_entry: &ListedEntry) -> String {
+    let position = listed_entry.position;
+    match listed_entry.entry.image_size {
+        Some((width, height)) => format!("#{position} · {width}×{height}"),
+        None => format!("#{position}"),
+    }
+}
+
+fn without_first_word(line: &str) -> &str {
+    let trimmed_line = line.trim_start();
+    match trimmed_line.find(char::is_whitespace) {
+        Some(index) => trimmed_line[index..].trim_start(),
+        None => line,
+    }
+}
+
 fn terminal_line(terminal: &str, command: &[String]) -> String {
     let arguments: Vec<String> = command
         .iter()
-        .map(|argument| format!("'{}'", cliphist::escape(argument)))
+        .map(|argument| format!("'{}'", process::escape(argument)))
         .collect();
     format!("{terminal} -e {}", arguments.join(" "))
 }
@@ -787,6 +824,21 @@ mod tests {
         );
         assert_eq!(replace_sudo("sudoku"), "sudoku");
         assert_eq!(replace_sudo("echo sudo"), "echo sudo");
+    }
+
+    #[test]
+    fn a_terminal_command_keeps_its_arguments_whole() {
+        let command = ["echo", "it's here"].map(str::to_owned);
+        assert_eq!(
+            terminal_line("kitty -1", &command),
+            r"kitty -1 -e 'echo' 'it'\''s here'"
+        );
+    }
+
+    #[test]
+    fn an_emoji_line_is_named_by_what_follows_the_emoji() {
+        assert_eq!(without_first_word(" 🍎 red apple"), "red apple");
+        assert_eq!(without_first_word("🍎"), "🍎");
     }
 
     const NOW_SECS: u64 = 1_800_000_000;

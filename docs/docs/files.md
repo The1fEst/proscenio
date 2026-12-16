@@ -104,7 +104,7 @@ The files in `generated/`:
 |---|---|
 | `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
 | `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
-| `~/.cache/proscenio/clipboard/` | The shell's own clipboard history, written only when `PROSCENIO_CLIPBOARD_HISTORY=1` is set in the shell's environment, [encrypted](#encryption): one `<id>.enc` per copy with all its types, `<id>.thumbnail.enc` for an image, and `index.json.enc`. It holds at most 750 copies and 256 MiB, and the oldest are removed first; a type that would take a copy past 64 MiB is left out. Copies a password manager marks as secret are not read |
+| `~/.cache/proscenio/clipboard/` | The clipboard history, [encrypted](#encryption): one `<id>.enc` per copy with all its types, `<id>.thumbnail.enc` for an image, and `index.json.enc`. It holds at most 750 copies and 256 MiB, and the oldest are removed first; a type that would take a copy past 64 MiB is left out. Copies a password manager marks as secret are not read. Clearing the history also deletes its [renamed files](#a-lost-key) |
 | `~/.cache/proscenio/clipboard-held/` | Copies made while the keyring is locked, at most 50 and 64 MiB, encrypted with a key that only the running shell has. They move to `clipboard/` once the keyring is unlocked, and are lost when the shell exits before that |
 | `~/.cache/proscenio/package/` | The shell's own update: the downloaded `PKGBUILD`, the build and the built `*.pkg.tar.*` packages with their `.sig` files. At each shell start, all but the two most recently built packages of each package name are removed with their signatures; files that are not named like a package stay |
 | `~/.cache/proscenio/pacman/` | The package databases the update check downloads, so that it needs no root; refreshed by each check and never removed |
@@ -117,7 +117,7 @@ The files in `generated/`:
 
 The shell encrypts the personal files it writes: the notes, the notification history, the images
 notifications send, the list of apps that have sent notifications, the launcher's statistics, the
-last known position, and its own clipboard history. Their names end in `.enc`.
+last known position, and the clipboard history. Their names end in `.enc`.
 
 This protects the files on the disk: a stolen disk, a backup or another system booted on the machine
 shows none of their contents. It does not protect them from programs running as the same user, which
@@ -161,9 +161,10 @@ the shell renames the encrypted files to `<name>.enc.unreadable`, or `.enc.unrea
 when that name is taken, shows a notification, creates a new key and starts empty. While another
 collection of the keyring is locked, the key may be in it, and the shell waits instead. A single
 file that is damaged or was exchanged for another is renamed the same way. No file that cannot be
-decrypted is deleted or overwritten. The shell does not read the renamed files again: to use them
-after restoring the old key, close the shell, remove the new key from the keyring, move away the
-`.enc` files written with it, and take `.unreadable` off the names.
+decrypted is overwritten or deleted, except that clearing the clipboard history deletes the renamed
+files of that history. The shell does not read the renamed files again: to use them after restoring
+the old key, close the shell, remove the new key from the keyring, move away the `.enc` files
+written with it, and take `.unreadable` off the names.
 
 ### File format
 
@@ -205,7 +206,6 @@ These last only as long as the session; most are removed as soon as their job is
 | Path | What |
 |---|---|
 | `$XDG_RUNTIME_DIR/proscenio/screenshot/image-<monitor>` | A monitor's full capture while a region is being chosen |
-| `$XDG_RUNTIME_DIR/proscenio/cliphist/` | Clipboard images decoded for the launcher; removed when the overview closes |
 | `$XDG_RUNTIME_DIR/proscenio/clipboard/<id>` | A copied image while its thumbnail is made, for the clipboard history described under [Cache](#cache) |
 | `$XDG_RUNTIME_DIR/proscenio/clipboard-entry` | The Hyprland instance and the ID of the last copy in that history, which a restarted shell offers again in the same session |
 | `$XDG_RUNTIME_DIR/proscenio/encryption.lock` | Locked while the shell creates its [encryption key](#encryption), so that only one is created |

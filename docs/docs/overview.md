@@ -120,9 +120,15 @@ it gets the argument's words as its arguments.
 
 ### Clipboard
 
-The clipboard prefix lists the history that `cliphist` keeps, newest first; without `cliphist` it
-finds nothing. Every entry has a **Copy** and a **Delete** button, the entry that is on the clipboard
-carries a check mark, and an image entry shows the image. Choosing an entry copies it.
+The clipboard prefix lists the [clipboard history](files.md#cache), newest first, each entry under its
+position in it. A text shows its first 100 characters, which are also what a search looks at; an image
+shows a preview and its dimensions, and is found by its format and size, such as `png 640x480`. The
+entry that is on the clipboard carries a check mark unless it is an image. Every entry has a **Copy**
+and a **Delete** button, and choosing it copies it with all its types, so formatted text stays
+formatted.
+
+Until the keyring is unlocked for the first time, the list holds only what was copied since the shell
+started; the rest appears after that.
 
 With `workSafety.enable.clipboard` on, and while the network's name contains one of the words in
 `workSafety.triggerCondition.networkNameKeywords`, an image entry is blurred under "Image hidden"
@@ -219,12 +225,13 @@ once.
 ## How it works
 
 The overview is one surface per monitor on the `top` layer, namespace `proscenio:overview`, that
-takes the keyboard while it is open. `src/panels/overview/mod.rs` draws the field,
-`rows.rs` the results and the clipboard image previews, `launcher.rs` next to them builds the results,
-`dmenu.rs` the dmenu mode, and `grid/` draws the grid. Results are built 15 rows
-at a time, and more as the list scrolls toward its end, so a list of tens of thousands of lines
-costs one match per keystroke and 15 rows on screen.
+takes the keyboard while it is open. `src/panels/overview/mod.rs` draws the field, `rows.rs` the
+results, `launcher.rs` next to them builds the results, `clipboardlist.rs` holds the clipboard
+history while it is listed, `entrythumbnail.rs` the image previews, `dmenu.rs` the dmenu mode, and
+`grid/` draws the grid. Results are built 15 rows at a time, and more as the list scrolls toward its
+end, so a list of tens of thousands of lines costs one match per keystroke and 15 rows on screen.
 
-Opening the overview loads the app list and the clipboard history; the emoji table loads the first
-time the emoji prefix is typed. Closing it drops all of that, along with the clipboard images, which
-`cliphist decode` writes to `$XDG_RUNTIME_DIR/proscenio/cliphist/` while they are shown.
+Opening the overview loads the app list; the emoji table and the list of clipboard entries load once
+their prefix is typed, and the clipboard list is dropped when the prefix goes. Image previews are
+read and decoded only for the rows on screen and just beyond it. Closing the overview drops all of
+that.

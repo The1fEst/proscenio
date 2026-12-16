@@ -32,19 +32,6 @@ pub fn build(context: &Context) -> Rc<Page> {
         &dead_pixel_switch.button,
         &tr("Hyprland leaves out one pixel on the right and bottom edges for interactions. Enable if screen corners don't react to your cursor."),
     );
-    let (delay_row, _) = page.config_spin(
-        &workarounds_section,
-        "hourglass",
-        &tr("Race condition delay (ms)"),
-        "/hacks/arbitraryRaceConditionDelay",
-        20,
-        (0, 500),
-        5,
-    );
-    page.tip(
-        &delay_row,
-        &tr("Increase if things occasionally show up in the wrong place or size on a slow system"),
-    );
 
     let rendering_section = page.section("brush", &tr("Rendering"));
     let renderer_section = page.subsection(

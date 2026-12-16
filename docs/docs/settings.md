@@ -238,5 +238,4 @@ result:
 | Math | `search.prefix.math` | `=` |
 | Shell command | `search.prefix.shellCommand` | `$` |
 
-Math results need `qalc` and the clipboard prefix needs `cliphist`; a notice says so when either is
-missing.
+Math results need `qalc`; a notice says so when it is missing.

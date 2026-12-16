@@ -174,7 +174,6 @@ pub struct Config {
     pub search_shell: String,
     pub search_default_actions: bool,
     pub search_non_app_delay: u64,
-    pub race_condition_delay: u64,
     pub safety_clipboard: bool,
     pub safety_networks: Vec<String>,
     pub safety_links: Vec<String>,

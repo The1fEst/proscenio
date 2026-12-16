@@ -1,4 +1,6 @@
+mod clipboardlist;
 mod dmenu;
+mod entrythumbnail;
 pub mod focuslog;
 pub mod grid;
 pub mod launcher;
@@ -6,13 +8,11 @@ mod pathcomplete;
 mod rows;
 
 use gtk4::gdk;
-use gtk4::gio;
 use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::core::config::{self, Config};
@@ -75,8 +75,6 @@ pub struct Overview {
     is_ticking: Cell<bool>,
     results: RefCell<Vec<Item>>,
     highlight_query: RefCell<String>,
-    clipboard: Rc<RefCell<String>>,
-    decode_folder: PathBuf,
     grid: Rc<Grid>,
 }
 
@@ -95,7 +93,6 @@ impl Overview {
             self.cancel_search();
         }
         self.launcher.load();
-        self.read_clipboard();
         self.focus_log.start();
         self.window.set_visible(true);
         self.show_grid(self.query().is_empty());
@@ -132,22 +129,6 @@ impl Overview {
         self.rows.replace(Vec::new());
         self.results.replace(Vec::new());
         self.launcher.release();
-        self.clipboard.replace(String::new());
-        let _ = std::fs::remove_dir_all(&self.decode_folder);
-    }
-
-    fn read_clipboard(&self) {
-        let Some(display) = gdk::Display::default() else {
-            return;
-        };
-        let text = self.clipboard.clone();
-        display
-            .clipboard()
-            .read_text_async(gio::Cancellable::NONE, move |result| {
-                if let Ok(Some(value)) = result {
-                    text.replace(value.to_string());
-                }
-            });
     }
 
     pub fn toggle_clipboard(self: &Rc<Self>) {
@@ -171,6 +152,7 @@ impl Overview {
         self.select(0);
         if !self.window.is_visible() {
             self.open();
+            self.launcher.announce();
         }
         let entry = self.entry.downgrade();
         glib::idle_add_local_once(move || {
@@ -411,7 +393,12 @@ impl Overview {
         let query = self.query();
         self.highlight_query
             .replace(self.launcher.clean_one_prefix(&query).to_owned());
-        self.results.replace(self.launcher.results());
+        let results = if self.window.is_visible() {
+            self.launcher.results()
+        } else {
+            Vec::new()
+        };
+        self.results.replace(results);
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
@@ -420,6 +407,9 @@ impl Overview {
         let current_index = self.current_index.get();
         self.select(current_index);
         self.resize();
+        if self.window.is_visible() {
+            self.follow_viewport_after_layout();
+        }
     }
 
     fn resize(self: &Rc<Self>) {
@@ -471,6 +461,27 @@ impl Overview {
         }
         let row_count = self.rows.borrow().len();
         self.grow(row_count + RESULT_LIMIT);
+    }
+
+    fn follow_viewport(&self) {
+        for row in self.rows.borrow().iter() {
+            if let Some(thumbnail) = &row.thumbnail {
+                thumbnail.follow_viewport(&self.scroller);
+            }
+        }
+    }
+
+    fn follow_viewport_after_layout(self: &Rc<Self>) {
+        let overview = Rc::downgrade(self);
+        self.list.add_tick_callback(move |_, _| {
+            let overview = overview.clone();
+            glib::idle_add_local_once(move || {
+                if let Some(overview) = overview.upgrade() {
+                    overview.follow_viewport();
+                }
+            });
+            glib::ControlFlow::Break
+        });
     }
 
     fn run(self: &Rc<Self>) {
@@ -715,8 +726,6 @@ pub fn build(
         is_ticking: Cell::new(false),
         results: RefCell::new(Vec::new()),
         highlight_query: RefCell::new(String::new()),
-        clipboard: Rc::new(RefCell::new(String::new())),
-        decode_folder: glib::user_runtime_dir().join("proscenio/cliphist"),
         grid,
     });
     overview.grid.connect_close({
@@ -729,23 +738,6 @@ pub fn build(
     });
     overview.apply(0);
 
-    let _ = std::fs::remove_dir_all(&overview.decode_folder);
-
-    if let Some(display) = gdk::Display::default() {
-        let clipboard = display.clipboard();
-        let handler = clipboard.connect_changed({
-            let overview = Rc::downgrade(&overview);
-            move |_| {
-                if let Some(overview) = overview.upgrade()
-                    && overview.window.is_visible()
-                {
-                    overview.read_clipboard();
-                }
-            }
-        });
-        scope.defer(move || clipboard.disconnect(handler));
-    }
-
     let adjustment = overview.scroller.vadjustment();
     let on_adjustment_changed = {
         let overview = Rc::downgrade(&overview);
@@ -754,6 +746,7 @@ pub fn build(
             glib::idle_add_local_once(move || {
                 if let Some(overview) = overview.upgrade() {
                     overview.grow_near_end();
+                    overview.follow_viewport();
                 }
             });
         }

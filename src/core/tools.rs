@@ -14,7 +14,6 @@ const fn tool(program: &'static str, package: &'static str) -> Tool {
     Tool { program, package }
 }
 
-pub const CLIPHIST: Tool = tool("cliphist", "cliphist");
 pub const GRIM: Tool = tool("grim", "grim");
 pub const HYPRIDLE: Tool = tool("hypridle", "hypridle");
 pub const HYPRLOCK: Tool = tool("hyprlock", "hyprlock");

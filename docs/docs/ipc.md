@@ -120,7 +120,6 @@ the first monitor when there is none.
 | `theme` | `toggleLightDark` | Switches between dark and light mode with `proscenio switchwall --noswitch`; see [Colors from the wallpaper](colors.md) |
 | | `setDarkMode`, `setLightMode` | Switches to dark or light mode the same way, instead of toggling |
 | `games` | `toggle` | Hides the special workspace of the focused game; otherwise shows the running game, or toggles the [game picker](workspaces.md#switching-to-a-game) when several run; with none, opens the [games settings](settings-apps.md#games) unless games go to their own workspace |
-| `cliphistService` | `update` | Reads the clipboard history from `cliphist` again |
 | `wallpaperSelector` | `toggle` | The [wallpaper selector](wallpaper-selector.md) |
 | | `random` | Applies a random wallpaper from the selector's folder; with a [wallpaper per monitor](background.md#a-wallpaper-per-monitor), to the focused monitor |
 | | `next` | Changes the wallpaper to the next picture of the selector's folder, in the [slideshow](background.md#slideshow)'s order |

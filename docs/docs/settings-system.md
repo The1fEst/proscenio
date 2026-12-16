@@ -639,12 +639,10 @@ otherwise for the city named here.
 | Section | Control | Key | Default | Range |
 |---|---|---|---|---|
 | Workarounds | Dead pixel workaround | `interactions.deadPixelWorkaround.enable` | off | |
-| Workarounds | Race condition delay (ms) | `hacks.arbitraryRaceConditionDelay` | 20 | 0–500, in steps of 5 |
 | Rendering | Cairo, OpenGL or Vulkan | `renderer` | Cairo (`cairo`) | `cairo`, `opengl`, `vulkan` |
 
 Hyprland leaves one pixel at the right and bottom edges out of interactions; the dead pixel
-workaround is for screen corners that do not react to the pointer. Raise the race condition delay
-when things occasionally show up in the wrong place or size on a slow system.
+workaround is for screen corners that do not react to the pointer.
 
 **Renderer** picks GTK's renderer for the whole shell. Cairo draws on the processor and holds no
 graphics memory; OpenGL and Vulkan draw on the graphics card. A choice that differs from the

@@ -1,15 +1,15 @@
 use gtk4::gdk;
-use gtk4::gio;
 use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+use super::clipboardlist::ListedEntry;
+use super::entrythumbnail::EntryThumbnail;
 use super::launcher::{IconType, Item, Run};
 use super::{Overview, SEARCH_WIDTH};
 use crate::core::i18n::tr;
-use crate::services::files::cliphist;
 use crate::ui::theme::{SharedTheme, pixel_size};
 use crate::ui::widgets::display::text::{self, Family};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
@@ -40,6 +40,7 @@ pub(super) struct Row {
     symbols: Vec<gtk4::Label>,
     plain_markup: String,
     highlighted_markup: String,
+    pub(super) thumbnail: Option<Rc<EntryThumbnail>>,
     pub(super) is_hovered: Cell<bool>,
 }
 
@@ -77,8 +78,11 @@ impl Row {
 
 impl Overview {
     pub(super) fn row(self: &Rc<Self>, item: Item, query: &str) -> Rc<Row> {
-        let raw_entry = item.raw_entry.clone();
-        let is_image = !raw_entry.is_empty() && cliphist::is_image(&raw_entry);
+        let image_entry = item
+            .clipboard_entry
+            .clone()
+            .filter(|listed_entry| listed_entry.entry.has_thumbnail);
+        let is_image = image_entry.is_some();
         let is_monospace = item.is_monospace;
 
         let button = RippleButton::new(&self.theme);
@@ -159,12 +163,12 @@ impl Overview {
             pixel_size::SMALL as f64,
             "wght=450",
         );
-        if raw_entry.is_empty() {
-            name.set_single_line_mode(true);
-        } else {
+        if item.can_wrap {
             name.set_wrap(true);
             name.set_wrap_mode(pango::WrapMode::WordChar);
             name.set_lines(3);
+        } else {
+            name.set_single_line_mode(true);
         }
         let plain_markup = glib::markup_escape_text(&item.name).to_string();
         let highlighted_markup = if is_monospace {
@@ -179,16 +183,15 @@ impl Overview {
         name.set_visible(!is_image);
 
         let name_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 5);
-        if !raw_entry.is_empty() && *self.clipboard.borrow() == item.name {
+        if item.is_on_clipboard && !is_image {
             name_row.append(&check_mark());
         }
-        if raw_entry.is_empty() {
+        if item.can_wrap {
+            name_row.append(&name);
+        } else {
             let holder = Centered::filling_width(&name);
             holder.set_hexpand(true);
-            holder.set_visible(!is_image);
             name_row.append(&holder);
-        } else {
-            name_row.append(&name);
         }
 
         let column = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
@@ -196,8 +199,10 @@ impl Overview {
         column.set_valign(gtk4::Align::Center);
         column.append(&kind_row);
         column.append(&name_row);
-        let preview = if is_image {
-            let preview = self.preview(&raw_entry, item.should_blur);
+        let mut thumbnail = None;
+        let preview = if let Some(listed_entry) = &image_entry {
+            let (preview, entry_thumbnail) = self.preview(listed_entry, item.should_blur);
+            thumbnail = Some(entry_thumbnail);
             preview.set_margin_top(IMAGE_PREVIEW_TOP - IMAGE_TOP_LINE);
             preview.set_margin_bottom(ITEM_VERTICAL_PADDING - IMAGE_SQUEEZE);
             preview
@@ -255,6 +260,7 @@ impl Overview {
             symbols,
             plain_markup,
             highlighted_markup,
+            thumbnail,
             is_hovered: Cell::new(false),
         });
 
@@ -331,8 +337,12 @@ impl Overview {
         actions
     }
 
-    fn preview(&self, entry: &str, should_blur: bool) -> gtk4::Widget {
-        let (width, height) = cliphist::image_size(entry).unwrap_or((0, 0));
+    fn preview(
+        &self,
+        listed_entry: &ListedEntry,
+        should_blur: bool,
+    ) -> (gtk4::Widget, Rc<EntryThumbnail>) {
+        let (width, height) = listed_entry.entry.image_size.unwrap_or((0, 0));
         let max_width = SEARCH_WIDTH - ((ITEM_MARGIN + ITEM_PADDING) * 2) as f64;
         let scale = if width == 0 || height == 0 {
             0.0
@@ -341,21 +351,18 @@ impl Overview {
                 .min(PREVIEW_HEIGHT / height as f64)
                 .min(1.0)
         };
-        let display_width = (width as f64 * scale).round() as i32;
         let display_height = (height as f64 * scale).round() as i32;
 
-        let picture = gtk4::Picture::new();
-        picture.set_content_fit(gtk4::ContentFit::Contain);
-        picture.set_can_shrink(true);
-        picture.set_halign(gtk4::Align::Center);
-        picture.set_size_request(display_width, display_height);
+        let thumbnail = EntryThumbnail::new(&self.launcher.clipboard_list, &listed_entry.entry.id);
+        let picture = &thumbnail.picture;
 
         let frame = gtk4::Overlay::new();
         frame.add_css_class("search-preview");
         frame.set_overflow(gtk4::Overflow::Hidden);
         frame.set_hexpand(true);
         frame.set_size_request(-1, display_height);
-        frame.set_child(Some(&picture));
+        frame.set_child(Some(&gtk4::Box::new(gtk4::Orientation::Vertical, 0)));
+        frame.add_overlay(picture);
 
         if should_blur {
             picture.add_css_class("search-blurred");
@@ -374,68 +381,8 @@ impl Overview {
             frame.add_overlay(&veil);
         }
 
-        let number = cliphist::entry_number(entry).unwrap_or(0);
-        let path = self.decode_folder.join(number.to_string());
-        let scale = picture.scale_factor().max(1);
-        let target = if display_width > 0 && display_height > 0 {
-            (display_width * scale, display_height * scale)
-        } else {
-            (-1, -1)
-        };
-        let entry = entry.to_owned();
-        glib::spawn_future_local(async move {
-            let decode_result = gio::spawn_blocking({
-                let path = path.clone();
-                move || ensure_decoded(&path, |file| run_decode(&entry, file))
-            })
-            .await;
-            if decode_result.is_err() {
-                return;
-            }
-            if let Some(texture) = crate::ui::image::texture(path, target).await {
-                picture.set_paintable(Some(&texture));
-            }
-        });
-        frame.upcast()
+        (frame.upcast(), thumbnail)
     }
-}
-
-fn ensure_decoded(path: &std::path::Path, decode: impl FnOnce(std::fs::File) -> bool) {
-    static PARTIAL_COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() > 0) {
-        return;
-    }
-    if let Some(folder) = path.parent() {
-        let _ = std::fs::create_dir_all(folder);
-    }
-    let count = PARTIAL_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let partial_path = path.with_extension(format!("part{}-{count}", std::process::id()));
-    let Ok(file) = std::fs::File::create(&partial_path) else {
-        return;
-    };
-    let is_complete = decode(file)
-        && std::fs::metadata(&partial_path).is_ok_and(|metadata| metadata.len() > 0)
-        && std::fs::rename(&partial_path, path).is_ok();
-    if !is_complete {
-        let _ = std::fs::remove_file(&partial_path);
-    }
-}
-
-fn run_decode(entry: &str, output: std::fs::File) -> bool {
-    let Ok(mut child) = std::process::Command::new("cliphist")
-        .arg("decode")
-        .stdin(std::process::Stdio::piped())
-        .stdout(output)
-        .stderr(std::process::Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        use std::io::Write;
-        let _ = writeln!(stdin, "{entry}");
-    }
-    child.wait().is_ok_and(|status| status.success())
 }
 
 fn app_icon(name: &str, size: i32, anchor: &impl IsA<gtk4::Widget>) -> gtk4::Widget {
@@ -505,94 +452,4 @@ fn highlight(content: &str, query: &str, theme: &SharedTheme) -> String {
         }
     }
     markup
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-
-    fn make_scratch_folder(name: &str) -> std::path::PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("proscenio-rows-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        folder
-    }
-
-    #[test]
-    fn a_decode_that_fails_leaves_nothing_and_the_next_try_succeeds() {
-        let folder = make_scratch_folder("failed");
-        let path = folder.join("7");
-        ensure_decoded(&path, |mut file| {
-            file.write_all(b"half").unwrap();
-            false
-        });
-        let leftovers = std::fs::read_dir(&folder).unwrap().count();
-        ensure_decoded(&path, |mut file| {
-            file.write_all(b"image").unwrap();
-            true
-        });
-        let content = std::fs::read(&path).unwrap();
-        let files = std::fs::read_dir(&folder).unwrap().count();
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(leftovers, 0);
-        assert_eq!(content, b"image");
-        assert_eq!(files, 1);
-    }
-
-    #[test]
-    fn an_empty_cached_file_is_decoded_again() {
-        let folder = make_scratch_folder("empty");
-        let path = folder.join("8");
-        std::fs::write(&path, b"").unwrap();
-        ensure_decoded(&path, |mut file| {
-            file.write_all(b"image").unwrap();
-            true
-        });
-        let content = std::fs::read(&path).unwrap();
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(content, b"image");
-    }
-
-    #[test]
-    fn a_decode_that_succeeds_with_no_output_leaves_nothing() {
-        let folder = make_scratch_folder("silent");
-        let path = folder.join("9");
-        ensure_decoded(&path, |_| true);
-        let files = std::fs::read_dir(&folder).unwrap().count();
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(files, 0);
-    }
-
-    #[test]
-    fn overlapping_decodes_of_one_entry_write_separate_files() {
-        let folder = make_scratch_folder("overlap");
-        let path = folder.join("11");
-        ensure_decoded(&path, |mut outer| {
-            outer.write_all(b"half").unwrap();
-            ensure_decoded(&path, |mut inner| {
-                inner.write_all(b"inner").unwrap();
-                true
-            });
-            outer.write_all(b"-rest").unwrap();
-            true
-        });
-        let content = std::fs::read(&path).unwrap();
-        let files = std::fs::read_dir(&folder).unwrap().count();
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(content, b"half-rest");
-        assert_eq!(files, 1);
-    }
-
-    #[test]
-    fn a_finished_decode_is_not_run_again() {
-        let folder = make_scratch_folder("cached");
-        let path = folder.join("10");
-        std::fs::write(&path, b"image").unwrap();
-        ensure_decoded(&path, |_| panic!("decoded a cached entry"));
-        let content = std::fs::read(&path).unwrap();
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(content, b"image");
-    }
 }

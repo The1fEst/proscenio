@@ -165,6 +165,10 @@ impl Fixture {
         self.run_until(|| self.history.main_storage.borrow().is_some());
     }
 
+    pub fn wait_until_idle(&self) {
+        self.run_until(|| Rc::strong_count(&self.history) == 1);
+    }
+
     pub fn paste(&self, mime_type: &str) -> Vec<u8> {
         self.receive(self.compositor.paste(mime_type))
     }

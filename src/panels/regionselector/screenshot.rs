@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::services::files::cliphist::escape;
+use crate::core::process::escape;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
