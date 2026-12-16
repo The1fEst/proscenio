@@ -16,6 +16,23 @@ pub(super) const GIT_ENVIRONMENT: [(&str, &str); 4] = [
     ("SSH_ASKPASS_REQUIRE", "never"),
     ("LC_ALL", "C"),
 ];
+// `git rev-parse --local-env-vars` without `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS`, which carry
+// the user's settings. `GIT_DIR` outranks `-C`, and git sets it for hooks.
+const REPOSITORY_VARIABLES: [&str; 13] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Registration {
@@ -264,12 +281,19 @@ pub(super) fn build_git_command(
     arguments: &[&str],
 ) -> Command {
     let mut command = process::command(launcher);
+    remove_repository_variables(&mut command);
     command
         .arg("-C")
         .arg(repository)
         .args(arguments)
         .envs(GIT_ENVIRONMENT);
     command
+}
+
+pub(super) fn remove_repository_variables(command: &mut Command) {
+    for name in REPOSITORY_VARIABLES {
+        command.env_remove(name);
+    }
 }
 
 pub(super) fn parse_commit_count(text: &str) -> Option<i32> {
@@ -321,12 +345,11 @@ pub(super) mod tests {
             dir: &str,
             arguments: &[&str],
         ) -> String {
-            let output = Command::new("git")
-                .arg("-C")
-                .arg(self.0.join(dir))
-                .args(arguments)
+            let output = build_git_command(&["git"], &self.0.join(dir), arguments)
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env_remove("GIT_CONFIG_COUNT")
+                .env_remove("GIT_CONFIG_PARAMETERS")
                 .env("GIT_AUTHOR_NAME", "a")
                 .env("GIT_AUTHOR_EMAIL", "a@a")
                 .env("GIT_COMMITTER_NAME", "a")
@@ -469,6 +492,30 @@ install = ["./install.sh", "configs"]
                 }
             ]
         );
+    }
+
+    #[test]
+    fn git_commands_ignore_a_repository_named_by_the_environment() {
+        let temp_dir = TempDir::new("environment");
+        let foreign_repository = temp_dir.0.join("foreign");
+        let foreign_objects = temp_dir.0.join("foreign-objects");
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args(["commits", "dotfiles"].map(|module| {
+                format!(
+                    "services::updates::{module}::tests::\
+                     a_check_counts_the_upstream_commits_after_the_installed_one"
+                )
+            }))
+            .arg("--exact")
+            .env("GIT_DIR", &foreign_repository)
+            .env("GIT_WORK_TREE", &temp_dir.0)
+            .env("GIT_INDEX_FILE", temp_dir.0.join("index"))
+            .env("GIT_OBJECT_DIRECTORY", &foreign_objects)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(text.contains("2 passed; 0 failed"), "{text}");
+        assert!(!foreign_repository.exists() && !foreign_objects.exists());
     }
 
     #[test]

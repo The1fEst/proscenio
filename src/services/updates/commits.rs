@@ -2,7 +2,8 @@ use gtk4::glib;
 use std::path::Path;
 
 use super::dotfiles::{
-    GIT_ENVIRONMENT, GIT_TIMEOUT_SECONDS, Status, parse_commit_count, parse_commit_log, run_git,
+    GIT_ENVIRONMENT, GIT_TIMEOUT_SECONDS, Status, parse_commit_count, parse_commit_log,
+    remove_repository_variables, run_git,
 };
 use super::{BRANCH, REPOSITORY, Updates};
 use crate::core::{paths, process};
@@ -153,6 +154,7 @@ async fn clone_cache(remote: &str, cache: &Path) -> bool {
         BRANCH,
         remote,
     ]);
+    remove_repository_variables(&mut command);
     command.arg(cache).envs(GIT_ENVIRONMENT);
     process::capture(command)
         .await

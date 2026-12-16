@@ -3,9 +3,10 @@ use proscenio_protocol::{Decoder, Event, Message, Request};
 use std::cell::{Cell, RefCell};
 use std::io::Write;
 use std::path::PathBuf;
-use std::process::{ChildStdin, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::rc::Rc;
 
+use super::dotfiles::remove_repository_variables;
 use super::dotfilesupdate::PackageBuild;
 use super::flatpak::build_update_commands;
 use super::manager::{aur_query, aur_upgrade, build_aur_install, package_manager};
@@ -34,6 +35,20 @@ pub(super) struct LoggedCommand {
     pub line: Vec<String>,
     pub current_dir: Option<PathBuf>,
     pub environment: Vec<(&'static str, String)>,
+}
+
+impl LoggedCommand {
+    fn build_scope_command(&self) -> Command {
+        let mut command = process::own_scope(None, &self.line);
+        remove_repository_variables(&mut command);
+        if let Some(dir) = &self.current_dir {
+            command.current_dir(dir);
+        }
+        for (name, value) in &self.environment {
+            command.env(name, value);
+        }
+        command
+    }
 }
 
 pub(super) struct Session {
@@ -104,14 +119,7 @@ impl Updates {
         on_line: impl Fn(&str) + 'static,
         on_exit: impl FnOnce(i32) + 'static,
     ) -> Option<u32> {
-        let mut scope_command = process::own_scope(None, &command.line);
-        if let Some(dir) = &command.current_dir {
-            scope_command.current_dir(dir);
-        }
-        for (name, value) in &command.environment {
-            scope_command.env(name, value);
-        }
-        let (child, reader) = spawn_with_merged_output(scope_command)?;
+        let (child, reader) = spawn_with_merged_output(command.build_scope_command())?;
         self.push_log(&format!("$ {}", command.text));
 
         let updates = self.clone();
@@ -464,6 +472,28 @@ fn choose_session_mode(job: Job) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn a_logged_command_keeps_its_environment_and_drops_git_s_repository() {
+        let command = LoggedCommand {
+            text: String::new(),
+            line: vec!["git".to_owned(), "pull".to_owned()],
+            current_dir: None,
+            environment: vec![("LC_ALL", "C".to_owned())],
+        }
+        .build_scope_command();
+        let environment: Vec<_> = command.get_envs().collect();
+        for (name, value) in [
+            ("LC_ALL", Some("C")),
+            ("GIT_DIR", None),
+            ("GIT_WORK_TREE", None),
+            ("GIT_INDEX_FILE", None),
+        ] {
+            let expected_variable = (OsStr::new(name), value.map(OsStr::new));
+            assert!(environment.contains(&expected_variable), "{name}");
+        }
+    }
 
     #[test]
     fn every_session_mode_has_a_polkit_action_of_its_own() {
