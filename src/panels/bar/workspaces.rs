@@ -22,6 +22,7 @@ use crate::ui::widgets::display::text;
 
 const BUTTON: f64 = 26.0;
 const ACTIVE_MARGIN: f64 = 2.0;
+const GAMES_CELL_GAP: f64 = 4.0;
 const ACTIVE_SIZE: f64 = BUTTON - ACTIVE_MARGIN * 2.0;
 const DOT: f64 = BUTTON * 0.18;
 const BAR: f64 = crate::core::config::BASE_BAR_HEIGHT as f64;
@@ -91,7 +92,7 @@ impl Look {
     }
 
     fn compute_area_size(&self, state: &State) -> (i32, i32) {
-        let length = BUTTON as i32 * self.count_cells(state);
+        let length = BUTTON as i32 * self.shown + self.compute_games_length(state);
         if self.vertical {
             (BUTTON as i32, length)
         } else {
@@ -99,9 +100,26 @@ impl Look {
         }
     }
 
+    fn compute_games_length(&self, state: &State) -> i32 {
+        if state.has_games {
+            (GAMES_CELL_GAP + BUTTON) as i32
+        } else {
+            0
+        }
+    }
+
+    fn find_cell(&self, along: f64) -> i32 {
+        ((along / BUTTON).floor() as i32).min(self.shown)
+    }
+
+    fn compute_cell_offset(&self, index: f64) -> f64 {
+        let games_progress = (index - (self.shown - 1) as f64).clamp(0.0, 1.0);
+        index * BUTTON + games_progress * GAMES_CELL_GAP
+    }
+
     fn place_games_cell(&self, center: f64, size: f64) -> (f64, f64, f64, f64) {
         self.place(
-            self.shown as f64 * BUTTON + (BUTTON - size) / 2.0,
+            self.compute_cell_offset(self.shown as f64) + (BUTTON - size) / 2.0,
             center - size / 2.0,
             size,
             size,
@@ -199,7 +217,7 @@ pub fn build(
             if let Some(area) = gesture.widget() {
                 area.queue_draw();
             }
-            let index = (along(x, y) / BUTTON).floor() as i32;
+            let index = look.find_cell(along(x, y));
             if look.is_games_cell(&state.borrow(), index) {
                 if press_count == 1 {
                     actions::run("gamesToggle");
@@ -245,11 +263,7 @@ pub fn build(
         move |controller, x, y| {
             motion.is_hovered.set(true);
             let cell_count = look.count_cells(&state.borrow());
-            motion.touch(
-                (along(x, y) / BUTTON)
-                    .floor()
-                    .clamp(0.0, (cell_count - 1) as f64),
-            );
+            motion.touch(look.find_cell(along(x, y)).clamp(0, cell_count - 1) as f64);
             motion.aim_special(&state.borrow());
             if let Some(area) = controller.widget() {
                 area.queue_draw();
@@ -669,7 +683,7 @@ fn smear(
     theme: &crate::ui::theme::Theme,
     blur: f64,
 ) -> Option<(cairo::ImageSurface, f64)> {
-    let games_length = BUTTON as i32 * state.has_games as i32;
+    let games_length = look.compute_games_length(state);
     let (width, height) = if look.vertical {
         (width, height + games_length)
     } else {
@@ -750,8 +764,8 @@ fn regular(
         } else {
             0.0
         };
-    let touch_lead = motion.touch_lead.get();
-    let touch_trail = motion.touch_trail.get();
+    let touch_lead = look.compute_cell_offset(motion.touch_lead.get());
+    let touch_trail = look.compute_cell_offset(motion.touch_trail.get());
     set_source(
         cr,
         transparentize(theme.colors.col_primary, 1.0 - state_layer as f32),
@@ -759,9 +773,9 @@ fn regular(
     trace_capsule(
         cr,
         look.place(
-            touch_lead.min(touch_trail) * BUTTON + ACTIVE_MARGIN,
+            touch_lead.min(touch_trail) + ACTIVE_MARGIN,
             center - ACTIVE_SIZE / 2.0,
-            (touch_lead - touch_trail).abs() * BUTTON + ACTIVE_SIZE,
+            (touch_lead - touch_trail).abs() + ACTIVE_SIZE,
             ACTIVE_SIZE,
         ),
     );
@@ -1117,14 +1131,14 @@ mod tests {
     }
 
     #[test]
-    fn the_games_cell_follows_the_last_workspace_in_a_row_grown_by_one_cell() {
+    fn the_games_cell_stands_apart_from_the_last_workspace() {
         let games_state = State {
             has_games: true,
             ..State::default()
         };
         for (is_vertical, size, games_size, games_cell) in [
-            (false, (260, 26), (286, 26), (262.0, 2.0, 22.0, 22.0)),
-            (true, (26, 260), (26, 286), (2.0, 262.0, 22.0, 22.0)),
+            (false, (260, 26), (290, 26), (266.0, 2.0, 22.0, 22.0)),
+            (true, (26, 260), (26, 290), (2.0, 266.0, 22.0, 22.0)),
         ] {
             let look = build_look(10, is_vertical);
             assert_eq!(look.compute_area_size(&State::default()), size);
@@ -1133,6 +1147,12 @@ mod tests {
             assert!(look.is_games_cell(&games_state, 10));
             assert!(!look.is_games_cell(&games_state, 9));
             assert!(!look.is_games_cell(&State::default(), 10));
+            for (along, index) in [(0.0, 0), (259.9, 9), (260.0, 10), (264.0, 10), (289.9, 10)] {
+                assert_eq!(look.find_cell(along), index, "{along}");
+            }
+            for (index, offset) in [(0.0, 0.0), (9.0, 234.0), (9.5, 249.0), (10.0, 264.0)] {
+                assert_eq!(look.compute_cell_offset(index), offset, "{index}");
+            }
         }
     }
 

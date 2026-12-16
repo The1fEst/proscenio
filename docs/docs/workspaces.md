@@ -130,8 +130,8 @@ cells back into focus for as long as the pointer stays; leaving blurs them again
 ## The games cell
 
 With **Show games in the bar** (`bar.workspaces.showGames`, off by default), the row ends with one
-more 26 px cell while at least one game window is open: a gamepad icon on a circle in the same color
-as the occupied band. A game is a window with the Hyprland tag `proscenio-game`, which the [Games
+more 26 px cell, 4 px from the last workspace, while at least one game window is open: a gamepad icon
+on a circle in the same color as the occupied band. A game is a window with the Hyprland tag `proscenio-game`, which the [Games
 page](settings-apps.md#games) gives to game windows. Hyprland announces no tag changes, so a tag set
 by hand counts from the next window, workspace or focus change.
 
