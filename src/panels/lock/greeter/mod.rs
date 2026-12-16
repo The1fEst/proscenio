@@ -14,6 +14,7 @@ use super::surfaces::{Surface, SurfaceCallbacks, SurfaceSources};
 use super::wallpaper::LockWallpaper;
 use super::{Context, Target};
 use crate::core::config::{self, Config};
+use crate::core::process;
 use crate::panels::background;
 use crate::platform::dbus::sleep;
 use crate::platform::greeter::greetd::{Connection, Request, SOCKET_VARIABLE, Secret};
@@ -70,12 +71,12 @@ pub fn run() -> glib::ExitCode {
         }
     });
     app.run_with_args::<&str>(&[]);
-    glib::ExitCode::FAILURE
+    abort("the application ended");
 }
 
 fn abort(reason: &str) -> ! {
     eprintln!("greeter: {reason}");
-    std::process::exit(1)
+    process::exit_immediately(1)
 }
 
 struct LoginScreen {
@@ -505,7 +506,7 @@ impl LoginScreen {
                 if let Err(error) = lastuser::store(name) {
                     eprintln!("greeter: the user is not remembered: {error}");
                 }
-                std::process::exit(0);
+                process::exit_immediately(0);
             }
         }
     }

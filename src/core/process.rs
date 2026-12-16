@@ -1,7 +1,7 @@
 use gtk4::gio;
 use gtk4::glib;
 use std::cell::Cell;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, c_int};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 use std::rc::Rc;
 
@@ -10,6 +10,15 @@ use crate::platform::wayland::readable;
 
 thread_local! {
     static RESTART_LISTENERS: Listeners = Listeners::default();
+}
+
+unsafe extern "C" {
+    fn _exit(status: c_int) -> !;
+}
+
+// `std::process::exit` runs thread-local destructors, and one that reaches a destroyed thread local aborts.
+pub fn exit_immediately(status: c_int) -> ! {
+    unsafe { _exit(status) }
 }
 
 pub fn command<S: AsRef<OsStr>>(line: &[S]) -> Command {
@@ -262,6 +271,35 @@ pub fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_immediate_exit_keeps_its_status_whatever_a_thread_local_does_on_drop() {
+        const CHILD_VARIABLE: &str = "PROSCENIO_TEST_IMMEDIATE_EXIT";
+        struct PanickingDrop;
+        impl Drop for PanickingDrop {
+            fn drop(&mut self) {
+                panic!("dropped at exit");
+            }
+        }
+        thread_local! {
+            static VALUE: PanickingDrop = const { PanickingDrop };
+        }
+        if std::env::var_os(CHILD_VARIABLE).is_some() {
+            VALUE.with(|_| exit_immediately(3));
+        }
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let name = format!(
+            "{module}::an_immediate_exit_keeps_its_status_whatever_a_thread_local_does_on_drop"
+        );
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args([&name, "--exact"])
+            .env(CHILD_VARIABLE, "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(3));
+    }
 
     #[test]
     fn an_app_forks_away_from_the_shell_into_its_own_scope() {
