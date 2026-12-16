@@ -22,12 +22,15 @@ has a file in `/etc/proscenio/homes` and the PAM services have the [lines below]
 |---|---|
 | Login | Once `pam_unix` has accepted the password, `pam_proscenio_home.so` opens the partition with it and mounts the home. A home that is already open stays as it is |
 | Password change | After `passwd` has set the new password, the module enrolls it in the TPM slot. The old slot is wiped once the new one is written |
-| Logout | When the user's systemd manager has stopped, `proscenio-encrypted-home close` unmounts the home and locks the partition |
+| Logout | About ten seconds after the last session has ended, systemd stops the user's systemd manager, kills what is left of its services and stops `user-runtime-dir@<uid>.service`. `proscenio-encrypted-home close` then unmounts the home and locks the partition. A login before that keeps the home open |
 
 The login fails when the home cannot be opened, so a session never starts on the empty directory
-below the mount point. The home stays open after logout while a program left running still uses it;
-the journal of `user@<uid>.service` says so. A login that is refused after the password was accepted,
-for an expired account for example, leaves the home open until the next logout or shutdown.
+below the mount point. The home stays open after logout while a program outside the user's sessions and
+systemd manager, such as a root shell or a system service, still uses it; the journal of
+`user-runtime-dir@<uid>.service` says so. It also stays open while a program that the user left
+running, such as `tmux`, keeps a session from ending. A login that is refused after the password was
+accepted, for an expired account for example, leaves the home open until the next logout or
+shutdown.
 
 Leave [lingering](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html) off for a
 user with an encrypted home: with it, the user's systemd manager starts before the home is open and
@@ -53,7 +56,7 @@ which works while the TPM is locked. The login password cannot be enrolled until
 | `/etc/proscenio/homes/<user>` | The UUID of the user's LUKS partition on one line, and nothing else. The folder has mode 755, the file 644 |
 | `/usr/lib/security/pam_proscenio_home.so` | The PAM module |
 | `/usr/lib/proscenio/proscenio-encrypted-home` | The helper that closes a home: `close <uid>` |
-| `/usr/lib/systemd/system/user@.service.d/proscenio-encrypted-home.conf` | Runs the helper after a user's systemd manager has stopped |
+| `/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf` | Runs the helper once the user's sessions and systemd manager are gone |
 | `/run/proscenio-home-<user>.lock` | Keeps two logins, or a login and a logout, from working on one home at the same time |
 
 The open partition is `/dev/mapper/home-<user>`. `/etc/fstab` mounts it on the home directory that
@@ -99,8 +102,9 @@ session    requisite    pam_proscenio_home.so
 - Lines that unlock a keyring come after these, since the keyring is in the home.
 - The `session` lines refuse a session whose home was closed between the password check and the
   session's start. The first one does so before the user's systemd manager starts. The second one
-  catches a home that the previous logout closes while the new session waits for that manager. logind
-  then keeps a manager that started without the home for ten seconds, so log in again after that.
+  catches a home that the previous logout closes while logind sets up the new session. logind
+  then keeps a manager that started without the home for ten seconds, so wait half a minute before
+  logging in again.
 
 In `/etc/pam.d/passwd`, and in `/etc/pam.d/login` for a password that has expired, add one line after
 the `password` line:

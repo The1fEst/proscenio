@@ -15,7 +15,7 @@ pub(crate) fn close_volume(
         return Ok(());
     }
     // Stopping the mount unit instead would end the sessions that require it. At shutdown its stop
-    // job waits for the user's systemd manager, and so for this process.
+    // job waits for user-runtime-dir@.service, and so for this process.
     if home.is_mounted()?
         && !runner
             .run(&commands::unmount(home.mount_point()))?

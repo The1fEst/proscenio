@@ -228,7 +228,7 @@ pub extern "C" fn pam_sm_open_session(
     let text = match check_session(handle) {
         Ok(true) => return PAM_IGNORE,
         Ok(false) => {
-            "Your encrypted home is closed. Wait ten seconds, then log in again. Only a login on \
+            "Your encrypted home is closed. Wait half a minute, then log in again. Only a login on \
                       the computer itself opens the home."
                 .to_owned()
         }
