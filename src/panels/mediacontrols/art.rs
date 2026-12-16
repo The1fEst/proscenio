@@ -1,24 +1,25 @@
-use gtk4::gdk::{self, RGBA};
+use gtk4::gdk_pixbuf::Pixbuf;
+use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use super::card::Card;
 use super::{ART_SIDE, ELEVATION, HEIGHT, WIDTH};
-use crate::core::process;
+use crate::ui::image;
 use crate::ui::theme::{self, SharedTheme, mix};
 
 const DOMINANT_PART: f32 = 0.8;
+const COVER_LIMIT_BYTES: u64 = 16 * 1024 * 1024;
 const ART_RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(60);
 
-type ArtWaiter = Box<dyn FnOnce(Option<PathBuf>)>;
+type ArtWaiter = Box<dyn FnOnce(Option<glib::Bytes>)>;
 
 thread_local! {
-    static FETCH_WAITERS: RefCell<HashMap<PathBuf, Vec<ArtWaiter>>> = RefCell::default();
+    static FETCH_WAITERS: RefCell<HashMap<String, Vec<ArtWaiter>>> = RefCell::default();
 }
 
 impl Card {
@@ -33,11 +34,11 @@ impl Card {
             self.look.blur_cache.replace(None);
             self.fade_art(false);
             if !url.is_empty() {
-                self.download(theme, url);
+                self.load_art(theme, url);
             }
         } else if is_retry_due(self.art_retry_time_micros.get(), glib::monotonic_time()) {
             self.art_retry_time_micros.set(None);
-            self.download(theme, url);
+            self.load_art(theme, url);
         }
         let theme_ref = theme.borrow();
         let color = match (url.is_empty(), self.dominant_color.get()) {
@@ -58,23 +59,19 @@ impl Card {
             .set(theme_ref.adapt_colors_to(color));
     }
 
-    fn download(self: &Rc<Self>, theme: &SharedTheme, url: &str) {
-        let cache = crate::core::paths::cache().join("coverart");
-        let _ = std::fs::create_dir_all(&cache);
-        let file = cache.join(
-            glib::compute_checksum_for_string(glib::ChecksumType::Md5, url)
-                .map(|sum| sum.to_string())
-                .unwrap_or_default(),
-        );
+    fn load_art(self: &Rc<Self>, theme: &SharedTheme, url: &str) {
         let card = Rc::downgrade(self);
         let theme = theme.clone();
         let requested_url = url.to_owned();
-        let finish = move |file: Option<PathBuf>| {
-            let card = card.clone();
-            let theme = theme.clone();
-            let requested_url = requested_url.clone();
-            let scale = card.upgrade().map_or(1, |card| card.art.scale_factor());
+        let finish = move |bytes: Option<glib::Bytes>| {
             glib::spawn_future_local(async move {
+                let is_current = |card: &Rc<Card>| {
+                    card.art_url.borrow().as_deref() == Some(requested_url.as_str())
+                };
+                let current_card = card.upgrade().filter(is_current);
+                let Some(scale) = current_card.map(|card| card.art.scale_factor()) else {
+                    return;
+                };
                 let sizes = vec![
                     (
                         (WIDTH - 2 * ELEVATION) * scale,
@@ -82,16 +79,14 @@ impl Card {
                     ),
                     (ART_SIDE * scale, ART_SIDE * scale),
                 ];
-                let cover = match file {
-                    Some(file) => decode(file, sizes).await,
+                let measure = |pixbuf: &Pixbuf| theme::average(pixbuf.clone());
+                let cover = match bytes {
+                    Some(bytes) => image::cover_textures(bytes, sizes, measure).await,
                     None => None,
                 };
-                let Some(card) = card.upgrade() else {
+                let Some(card) = card.upgrade().filter(is_current) else {
                     return;
                 };
-                if card.art_url.borrow().as_deref() != Some(requested_url.as_str()) {
-                    return;
-                }
                 let Some((textures, dominant_color)) = cover else {
                     card.art_retry_time_micros.set(Some(
                         glib::monotonic_time() + ART_RETRY_DELAY.as_micros() as i64,
@@ -107,28 +102,7 @@ impl Card {
                 card.fade_art(true);
             });
         };
-        if file.exists() {
-            finish(Some(file));
-            return;
-        }
-        let is_first = FETCH_WAITERS.with_borrow_mut(|fetch_waiters| {
-            let waiters = fetch_waiters.entry(file.clone()).or_default();
-            waiters.push(Box::new(finish));
-            waiters.len() == 1
-        });
-        if !is_first {
-            return;
-        }
-        let url = url.to_owned();
-        glib::spawn_future_local(async move {
-            let is_fetched = fetch(&url, &file).await;
-            let waiters = FETCH_WAITERS
-                .with_borrow_mut(|fetch_waiters| fetch_waiters.remove(&file))
-                .unwrap_or_default();
-            for finish in waiters {
-                finish(is_fetched.then(|| file.clone()));
-            }
-        });
+        request_cover(url, finish);
     }
 
     fn fade_art(self: &Rc<Self>, should_show: bool) {
@@ -165,69 +139,128 @@ fn is_retry_due(retry_time_micros: Option<i64>, now_micros: i64) -> bool {
     retry_time_micros.is_some_and(|time_micros| now_micros >= time_micros)
 }
 
-async fn decode(
-    file: PathBuf,
-    sizes: Vec<(i32, i32)>,
-) -> Option<(Vec<gdk::Texture>, Option<RGBA>)> {
-    let cover = crate::ui::image::cover_textures(file.clone(), sizes, |pixbuf| {
-        theme::average(pixbuf.clone())
-    })
-    .await;
-    if cover.is_none() {
-        let _ = std::fs::remove_file(&file);
+fn request_cover(url: &str, on_fetched: impl FnOnce(Option<glib::Bytes>) + 'static) {
+    let is_first = FETCH_WAITERS.with_borrow_mut(|fetch_waiters| {
+        let waiters = fetch_waiters.entry(url.to_owned()).or_default();
+        waiters.push(Box::new(on_fetched));
+        waiters.len() == 1
+    });
+    if !is_first {
+        return;
     }
-    cover
+    let url = url.to_owned();
+    glib::spawn_future_local(async move {
+        let cover = fetch(&url, COVER_LIMIT_BYTES).await;
+        let waiters = FETCH_WAITERS
+            .with_borrow_mut(|fetch_waiters| fetch_waiters.remove(&url))
+            .unwrap_or_default();
+        for on_fetched in waiters {
+            on_fetched(cover.clone());
+        }
+    });
 }
 
-async fn fetch(url: &str, file: &Path) -> bool {
-    let part_file = file.with_extension(format!("{}.part", std::process::id()));
-    let download = process::quiet(&[
-        OsStr::new("curl"),
-        OsStr::new("-4"),
-        OsStr::new("-fsSL"),
-        OsStr::new("--max-time"),
-        OsStr::new("30"),
-        OsStr::new(url),
-        OsStr::new("-o"),
-        part_file.as_os_str(),
-    ]);
-    let is_fetched =
-        process::finish(download).await == Some(true) && std::fs::rename(&part_file, file).is_ok();
-    if !is_fetched {
-        let _ = std::fs::remove_file(&part_file);
+async fn fetch(url: &str, limit_bytes: u64) -> Option<glib::Bytes> {
+    if url.starts_with('@') {
+        return None;
     }
-    is_fetched
+    let limit_argument = limit_bytes.to_string();
+    let arguments = [
+        "curl",
+        "-4",
+        "-fsSL",
+        "--max-time",
+        "30",
+        "--max-filesize",
+        &limit_argument,
+        "-o",
+        "-",
+        "--write-out",
+        "",
+        "--url",
+        url,
+    ];
+    let download = gio::Subprocess::newv(
+        &arguments.map(OsStr::new),
+        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE,
+    )
+    .ok()?;
+    let (output, _) = download.communicate_future(None).await.ok()?;
+    output.filter(|_| download.is_successful())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::files::encryption::fakes::{ScratchFolder, run_until};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
 
     #[test]
-    fn cover_art_is_cached_only_when_the_download_succeeds() {
-        let folder = std::env::temp_dir().join(format!("proscenio-cover-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let source = folder.join("source.png");
-        std::fs::write(&source, b"cover").unwrap();
+    fn a_failed_or_oversized_download_gives_no_cover() {
+        let scratch = ScratchFolder::new("fetch");
+        let url = format!("file://{}", scratch.path("cover").display());
         let context = glib::MainContext::new();
+        assert_eq!(context.block_on(fetch(&url, 5)), None);
+        scratch.write("cover", b"cover");
+        assert_eq!(
+            context.block_on(fetch(&url, 5)).as_deref(),
+            Some(&b"cover"[..])
+        );
+        assert_eq!(context.block_on(fetch(&url, 4)), None);
+        scratch.write("list", url.as_bytes());
+        let list_url = format!("@{}", scratch.path("list").display());
+        assert_eq!(context.block_on(fetch(&list_url, 5)), None);
+    }
 
-        let missing_file = folder.join("missing");
-        let url = format!("file://{}", folder.join("absent.png").display());
-        assert!(!context.block_on(fetch(&url, &missing_file)));
-        assert!(!missing_file.exists());
+    #[test]
+    fn a_download_of_unknown_length_stops_at_the_limit() {
+        let context = glib::MainContext::new();
+        for (limit_bytes, expected_length) in [(5, Some(5)), (4, None)] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/", listener.local_addr().unwrap());
+            let server = std::thread::spawn(move || {
+                let (mut connection, _) = listener.accept().unwrap();
+                let mut request = [0; 1024];
+                assert!(connection.read(&mut request).unwrap() > 0);
+                connection
+                    .write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\ncover")
+                    .unwrap();
+            });
+            let cover = context.block_on(fetch(&url, limit_bytes));
+            assert_eq!(cover.map(|bytes| bytes.len()), expected_length);
+            server.join().unwrap();
+        }
+    }
 
-        let cache_file = folder.join("cached");
-        let url = format!("file://{}", source.display());
-        assert!(context.block_on(fetch(&url, &cache_file)));
-        assert_eq!(std::fs::read(&cache_file).unwrap(), b"cover");
-
-        let mut file_names: Vec<String> = std::fs::read_dir(&folder)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+    #[test]
+    fn requests_for_the_same_cover_share_a_running_download() {
+        let scratch = ScratchFolder::new("shared");
+        scratch.write("cover", b"cover");
+        let url = format!("file://{}", scratch.path("cover").display());
+        let covers: Rc<RefCell<Vec<Option<glib::Bytes>>>> = Rc::default();
+        let context = glib::MainContext::new();
+        let request = || {
+            let covers = covers.clone();
+            context
+                .with_thread_default(|| {
+                    request_cover(&url, move |cover| covers.borrow_mut().push(cover));
+                })
+                .unwrap();
+        };
+        request();
+        request();
+        run_until(&context, || covers.borrow().len() == 2);
+        request();
+        run_until(&context, || covers.borrow().len() == 3);
+        let covers = covers.take();
+        let addresses: Vec<*const u8> = covers
+            .iter()
+            .map(|cover| cover.as_deref().unwrap().as_ptr())
             .collect();
-        file_names.sort();
-        assert_eq!(file_names, ["cached", "source.png"]);
-        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(addresses[0], addresses[1]);
+        assert_ne!(addresses[0], addresses[2]);
+        assert!(FETCH_WAITERS.with_borrow(HashMap::is_empty));
     }
 
     #[test]
@@ -236,17 +269,5 @@ mod tests {
         assert!(!is_retry_due(Some(200), 100));
         assert!(is_retry_due(Some(200), 200));
         assert!(is_retry_due(Some(200), 300));
-    }
-
-    #[test]
-    fn cached_art_that_does_not_decode_is_removed() {
-        let file =
-            std::env::temp_dir().join(format!("proscenio-cover-broken-{}", std::process::id()));
-        std::fs::write(&file, b"<html>404</html>").unwrap();
-        let cover = glib::MainContext::new().block_on(decode(file.clone(), vec![(10, 10)]));
-        let file_exists = file.exists();
-        let _ = std::fs::remove_file(&file);
-        assert!(cover.is_none());
-        assert!(!file_exists);
     }
 }

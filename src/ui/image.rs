@@ -36,14 +36,13 @@ pub async fn texture(path: PathBuf, (width, height): (i32, i32)) -> Option<gdk::
 }
 
 pub async fn cover_textures<T: Send + 'static>(
-    path: PathBuf,
+    bytes: glib::Bytes,
     sizes: Vec<(i32, i32)>,
     measure: impl FnOnce(&Pixbuf) -> T + Send + 'static,
 ) -> Option<(Vec<gdk::Texture>, T)> {
     let (covers, measurement) = gio::spawn_blocking(move || {
-        let (_, width, height) = Pixbuf::file_info(&path)?;
-        let (width, height) = compute_cover_size((width, height), &sizes);
-        let pixbuf = Pixbuf::from_file_at_scale(&path, width, height, false).ok()?;
+        let pixbuf = decode_cover(&bytes, &sizes)?;
+        drop(bytes);
         let covers = sizes
             .into_iter()
             .map(|size| cover(&pixbuf, size).map(|cover_pixbuf| pixels(&cover_pixbuf)))

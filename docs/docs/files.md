@@ -14,7 +14,7 @@ The paths below use the defaults; `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACH
 |---|---|
 | `~/.config/proscenio/` | What you write: the settings, launcher scripts, translations |
 | `~/.local/state/proscenio/` | What the shell remembers: the generated colors and timers |
-| `~/.cache/proscenio/` | What can be rebuilt: notification history, images, album art |
+| `~/.cache/proscenio/` | What can be rebuilt: notification history, images |
 | `$XDG_RUNTIME_DIR/proscenio/` | Scratch files of the running session |
 | `~/.local/share/proscenio/` | The built-in default wallpaper, once written out |
 
@@ -104,7 +104,6 @@ The files in `generated/`:
 |---|---|
 | `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
 | `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
-| `~/.cache/proscenio/coverart/` | Album art the media controls download, named by the MD5 of its URL |
 | `~/.cache/thumbnails/<size>/<md5>.png` | Wallpaper thumbnails, in the shared freedesktop thumbnail cache (`normal`, `large`, `x-large`, `xx-large`) |
 
 ## Encryption
@@ -117,8 +116,8 @@ This protects the files on the disk: a stolen disk, a backup or another system b
 shows none of their contents. It does not protect them from programs running as the same user, which
 can ask the keyring for the key just as the shell does.
 
-Everything else is plain: `config.toml`, the generated colors, `states.json`, the album art, and the
-runtime files, which are in memory and go with the session.
+Everything else is plain: `config.toml`, the generated colors, `states.json`, and the runtime files,
+which are in memory and go with the session. Album art is not stored at all.
 
 ### The key
 

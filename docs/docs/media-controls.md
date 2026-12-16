@@ -68,12 +68,12 @@ the play button moves to the bottom.
 
 ## Colors from the art
 
-The art is downloaded with `curl` into `~/.cache/proscenio/coverart/`, named by the MD5 of its URL,
-and reused from there. A download that fails or takes over 30 s is not kept, a cached file that
-does not decode is deleted, and either way the art is fetched again on the player's first update a
-minute later. Cards showing the same art share one download. It is decoded once, off the main
-thread, at the smallest size that still fills the card, and from the same decode the shell takes the
-image's average color.
+The art is downloaded with `curl` into memory and never stored. When the download fails, takes over
+30 s or is larger than 16 MiB, or the image does not decode, the art is fetched again on the
+player's first update a minute later. Cards that ask for the same art at the same moment share one
+download. It is decoded once, off the main thread, at the smallest size that still fills the card,
+and from the same decode the shell takes the image's average color. The card keeps only the scaled
+images it draws, until the track's art changes or the card closes.
 
 That color, mixed with a fifth of the primary container color, seeds the card's own palette: the
 shell's background, text and accent colors are each pulled toward it. So every card has its own
