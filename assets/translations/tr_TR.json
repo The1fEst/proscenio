@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Anahtar halkanızdaki anahtarla şifreli",
   "Waiting for the keyring to be unlocked": "Anahtar halkasının kilidinin açılması bekleniyor",
   "Linear light blending": "Doğrusal ışıkta harmanlama",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ekranlarda; açık kenarlar ve metin daha kalın görünür, karartma ise daha zayıftır"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ekranlarda; açık kenarlar ve metin daha kalın görünür, karartma ise daha zayıftır",
+  "Clipboard history": "Pano geçmişi",
+  "Entries to keep": "Saklanacak girdi sayısı",
+  "Size limit (MB)": "Boyut sınırı (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "Düşürmek, artık sığmayan en eski girdileri siler"
 }

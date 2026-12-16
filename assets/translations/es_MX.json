@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Cifrado con la clave de tu llavero",
   "Waiting for the keyring to be unlocked": "Esperando a que se desbloquee el llavero",
   "Linear light blending": "Mezcla en luz lineal",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "En pantallas HDR; los bordes claros y el texto se ven más gruesos, y el atenuado es más débil"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "En pantallas HDR; los bordes claros y el texto se ven más gruesos, y el atenuado es más débil",
+  "Clipboard history": "Historial del portapapeles",
+  "Entries to keep": "Entradas que se conservan",
+  "Size limit (MB)": "Límite de tamaño (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "Al bajarlo se eliminan las entradas más antiguas que ya no caben"
 }

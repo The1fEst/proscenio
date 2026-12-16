@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Criptografado com a chave do seu chaveiro",
   "Waiting for the keyring to be unlocked": "Aguardando o desbloqueio do chaveiro",
   "Linear light blending": "Mistura em luz linear",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Em telas HDR; bordas claras e texto ficam mais grossos, e o escurecimento é mais fraco"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Em telas HDR; bordas claras e texto ficam mais grossos, e o escurecimento é mais fraco",
+  "Clipboard history": "Histórico da área de transferência",
+  "Entries to keep": "Entradas a manter",
+  "Size limit (MB)": "Limite de tamanho (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "Diminuir o valor exclui as entradas mais antigas que não cabem mais"
 }

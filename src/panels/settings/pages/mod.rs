@@ -195,7 +195,16 @@ pub const PAGES: &[Entry] = &[
         icon: "search",
         id: "search",
         starts_group: false,
-        keywords: &["search", "find", "launcher", "prefix", "results", "fuzzy"],
+        keywords: &[
+            "search",
+            "find",
+            "launcher",
+            "prefix",
+            "results",
+            "fuzzy",
+            "clipboard",
+            "history",
+        ],
     },
     Entry {
         name: "Mouse & Touchpad",

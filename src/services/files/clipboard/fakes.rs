@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::storage::tests::ROOMY_LIMITS;
 use super::{ClipboardHistory, FILE_GROUP, HELD_LIMITS, Limits, TIMEOUTS};
 use crate::platform::wayland::fakes::{FakeCompositor, FakeContent};
 use crate::services::files::encryption::EncryptedStore;
@@ -52,6 +53,7 @@ impl Fixture {
             Arc::new(source),
             compositor,
             SESSION,
+            ROOMY_LIMITS,
         )
     }
 
@@ -60,6 +62,7 @@ impl Fixture {
         source: Arc<FakeKeySource>,
         compositor: FakeCompositor,
         session: &str,
+        limits: Limits,
     ) -> Self {
         let context = glib::MainContext::new();
         let store = EncryptedStore::new(
@@ -79,6 +82,7 @@ impl Fixture {
                     scratch.folders(),
                     session.to_owned(),
                     compositor.connect(),
+                    limits,
                     held_limits,
                     TIMEOUTS,
                 );
@@ -100,6 +104,14 @@ impl Fixture {
     }
 
     pub fn restart(self, session: &str) -> Self {
+        self.rebuild(session, ROOMY_LIMITS)
+    }
+
+    pub fn restart_with_limits(self, limits: Limits) -> Self {
+        self.rebuild(SESSION, limits)
+    }
+
+    fn rebuild(self, session: &str, limits: Limits) -> Self {
         let Fixture {
             scratch,
             source,
@@ -115,7 +127,7 @@ impl Fixture {
             })
             .unwrap();
         compositor.clear();
-        Self::build(scratch, source, compositor, session)
+        Self::build(scratch, source, compositor, session, limits)
     }
 
     pub fn run<T>(&self, action: impl Future<Output = T>) -> T {

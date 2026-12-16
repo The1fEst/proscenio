@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use crate::core::i18n::tr;
-use crate::core::tools;
+use crate::core::{config, tools};
 use crate::panels::settings::content::{Context, Page, Style};
 
 pub fn build(context: &Context) -> Rc<Page> {
@@ -75,6 +75,32 @@ pub fn build(context: &Context) -> Rc<Page> {
             &tr(placeholder),
             pointer,
             default,
+        );
+    }
+
+    let history_section = page.subsection(&main_section, &tr("Clipboard history"), "");
+    let (entry_row, _) = page.config_spin(
+        &history_section,
+        "history",
+        &tr("Entries to keep"),
+        "/search/clipboardHistory/entryLimit",
+        config::CLIPBOARD_ENTRY_LIMIT,
+        config::CLIPBOARD_ENTRY_LIMIT_RANGE,
+        50,
+    );
+    let (size_row, _) = page.config_spin(
+        &history_section,
+        "database",
+        &tr("Size limit (MB)"),
+        "/search/clipboardHistory/sizeLimitMegabytes",
+        config::CLIPBOARD_SIZE_LIMIT_MEGABYTES,
+        config::CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES,
+        16,
+    );
+    for row in [&entry_row, &size_row] {
+        page.tip(
+            row,
+            &tr("Lowering it deletes the oldest entries that no longer fit"),
         );
     }
     page

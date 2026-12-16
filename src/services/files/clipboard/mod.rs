@@ -17,7 +17,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io;
 use std::os::fd::OwnedFd;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,21 +32,24 @@ use storage::{EntryStorage, report};
 use transfer::{StopSender, Timeouts};
 
 use super::encryption::{Disk, EncryptedStore, Folders, create_private_folder, remove_folder};
+use crate::core::config::{self, Config};
 use crate::core::listeners::{Listeners, Subscription};
+use crate::core::watch::{self, Watch};
 use crate::platform::security::filecipher::FileCipher;
 use crate::platform::security::keysource::Key;
 use crate::platform::wayland::datacontrol::{SelectionDevice, SelectionEvent, SelectionOffer};
 
 const MEBIBYTE: u64 = 1024 * 1024;
-const LIMITS: Limits = Limits {
-    entry_count: 750,
-    total_bytes: 256 * MEBIBYTE,
-    entry_bytes: 64 * MEBIBYTE,
-};
+const ENTRY_BYTES: u64 = 64 * MEBIBYTE;
 const HELD_LIMITS: Limits = Limits {
     entry_count: 50,
     total_bytes: 64 * MEBIBYTE,
-    entry_bytes: 64 * MEBIBYTE,
+    entry_bytes: ENTRY_BYTES,
+};
+const NO_LIMITS: Limits = Limits {
+    entry_count: usize::MAX,
+    total_bytes: u64::MAX,
+    entry_bytes: u64::MAX,
 };
 const TIMEOUTS: Timeouts = Timeouts {
     inactivity: Duration::from_secs(10),
@@ -54,24 +57,65 @@ const TIMEOUTS: Timeouts = Timeouts {
     paste_inactivity: Duration::from_secs(300),
 };
 const RESTORE_DELAY: Duration = Duration::from_millis(100);
+// An editor may empty the config file before it writes it again, and evicted entries do not come back.
+const LIMITS_DELAY: Duration = Duration::from_secs(1);
 const HELD_FOLDER: &str = "cache/clipboard-held";
 const LAST_ENTRY_FILE_NAME: &str = "clipboard-entry";
 
 pub fn start(store: &Rc<EncryptedStore>) -> Option<Rc<ClipboardHistory>> {
     let session = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").unwrap_or_default();
+    let largest_limits = build_limits(
+        config::CLIPBOARD_ENTRY_LIMIT_RANGE.1 as usize,
+        config::CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES.1 as u64,
+    );
     let result = Connection::connect_to_env()
         .map_err(io::Error::other)
         .and_then(|connection| {
             let folders = Folders::for_shell();
-            ClipboardHistory::start(store, folders, session, connection, HELD_LIMITS, TIMEOUTS)
+            ClipboardHistory::start(
+                store,
+                folders,
+                session,
+                connection,
+                largest_limits,
+                HELD_LIMITS,
+                TIMEOUTS,
+            )
         });
-    report(result)
+    let history = report(result)?;
+    history.follow_config(config::config_path());
+    Some(history)
+}
+
+fn read_limits(config_path: &Path) -> Option<Limits> {
+    let text = match std::fs::read_to_string(config_path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return None,
+        text => text.unwrap_or_default(),
+    };
+    let config = Config::parse(&toml_edit::de::from_str(&text).ok()?);
+    Some(build_limits(
+        config.clipboard_entry_limit,
+        config.clipboard_size_limit_megabytes,
+    ))
+}
+
+fn build_limits(entry_count: usize, total_megabytes: u64) -> Limits {
+    let total_bytes = total_megabytes * MEBIBYTE;
+    Limits {
+        entry_count,
+        total_bytes,
+        entry_bytes: ENTRY_BYTES.min(total_bytes),
+    }
 }
 
 pub struct ClipboardHistory {
     store: Rc<EncryptedStore>,
     main_storage: RefCell<Option<Arc<EntryStorage>>>,
     held_storage: Arc<EntryStorage>,
+    limits: Cell<Limits>,
+    held_limits: Limits,
+    limits_change_count: Cell<u64>,
+    config_watch: RefCell<Option<Watch>>,
     prepared_opening_count: Cell<u64>,
     has_pending_clear: Cell<bool>,
     pending_choice: RefCell<Option<EntryId>>,
@@ -93,6 +137,7 @@ impl ClipboardHistory {
         folders: Folders,
         session: String,
         connection: Connection,
+        limits: Limits,
         held_limits: Limits,
         timeouts: Timeouts,
     ) -> io::Result<Rc<Self>> {
@@ -107,7 +152,15 @@ impl ClipboardHistory {
         let history = Rc::new(ClipboardHistory {
             store: store.clone(),
             main_storage: RefCell::new(None),
-            held_storage: Arc::new(EntryStorage::new(held_disk, HELD_FOLDER, held_limits)),
+            held_storage: Arc::new(EntryStorage::new(
+                held_disk,
+                HELD_FOLDER,
+                held_limits.cap(limits),
+            )),
+            limits: Cell::new(limits),
+            held_limits,
+            limits_change_count: Cell::new(0),
+            config_watch: RefCell::new(None),
             prepared_opening_count: Cell::new(0),
             has_pending_clear: Cell::new(false),
             pending_choice: RefCell::new(None),
@@ -258,6 +311,46 @@ impl ClipboardHistory {
             .collect()
     }
 
+    fn follow_config(self: &Rc<Self>, config_path: PathBuf) {
+        self.schedule_limits(config_path.clone());
+        let history = Rc::downgrade(self);
+        self.config_watch
+            .replace(Some(watch::config(config::CLIPBOARD_HISTORY, move || {
+                if let Some(history) = history.upgrade() {
+                    history.schedule_limits(config_path.clone());
+                }
+            })));
+    }
+
+    fn schedule_limits(self: &Rc<Self>, config_path: PathBuf) {
+        let change_count = self.limits_change_count.get() + 1;
+        self.limits_change_count.set(change_count);
+        let history = self.clone();
+        glib::spawn_future_local(async move {
+            loop {
+                glib::timeout_future(LIMITS_DELAY).await;
+                if history.limits_change_count.get() != change_count {
+                    return;
+                }
+                if let Some(limits) = read_limits(&config_path) {
+                    if limits != history.limits.get() {
+                        history.apply_limits(limits).await;
+                    }
+                    return;
+                }
+            }
+        });
+    }
+
+    async fn apply_limits(&self, limits: Limits) {
+        self.limits.set(limits);
+        self.held_storage.set_limits(self.held_limits.cap(limits));
+        if let Some(main_storage) = self.main_storage.borrow().as_ref() {
+            main_storage.set_limits(limits);
+        }
+        self.change_storages(EntryStorage::evict).await;
+    }
+
     fn follow_store(self: &Rc<Self>) {
         let Some(disk) = self.store.disk() else {
             if self.main_storage.take().is_some() {
@@ -271,7 +364,7 @@ impl ClipboardHistory {
         }
         let history = self.clone();
         glib::spawn_future_local(async move {
-            let storage = Arc::new(EntryStorage::new(disk, storage::FOLDER, LIMITS));
+            let storage = Arc::new(EntryStorage::new(disk, storage::FOLDER, NO_LIMITS));
             let result = history
                 .run_blocking({
                     let storage = storage.clone();
@@ -286,9 +379,10 @@ impl ClipboardHistory {
             if history.store.opening_count() != opening_count || history.store.disk().is_none() {
                 return;
             }
+            storage.set_limits(history.limits.get());
             history.main_storage.replace(Some(storage));
-            history.listeners.notify();
             history.schedule_restore();
+            history.change_storages(EntryStorage::evict).await;
             history.adopt_held_entries().await;
             history.listeners.notify();
         });
@@ -549,9 +643,10 @@ fn read_last_entry(path: &std::path::Path, session: &str) -> Option<EntryId> {
 #[cfg(test)]
 mod tests {
     use super::fakes::{Fixture, SESSION, TEXT};
+    use super::storage::tests::ROOMY_LIMITS;
     use super::*;
     use crate::platform::wayland::fakes::FakeContent;
-    use crate::services::files::encryption::fakes::FakeKeySource;
+    use crate::services::files::encryption::fakes::{FakeKeySource, ScratchFolder};
     use std::time::Instant;
 
     #[test]
@@ -897,6 +992,86 @@ mod tests {
         fixture.run_until(|| fixture.history.device.borrow().is_none());
         assert!(!fixture.run(fixture.history.copy(&entry.id)));
         assert!(!fixture.history.last_entry_path.exists());
+    }
+
+    #[test]
+    fn a_config_that_cannot_be_parsed_sets_no_limits() {
+        let scratch = ScratchFolder::new("clipboard-limits");
+        let path = scratch.folders().runtime.join("config.toml");
+        let read = || {
+            read_limits(&path)
+                .map(|limits| (limits.entry_count, limits.total_bytes, limits.entry_bytes))
+        };
+        let default_limits = (750, 256 * MEBIBYTE, ENTRY_BYTES);
+        assert_eq!(read(), Some(default_limits));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "[search.clipboardHistory]\nsizeLimitMegabytes = 32").unwrap();
+        assert_eq!(read(), Some((750, 32 * MEBIBYTE, 32 * MEBIBYTE)));
+        std::fs::write(&path, "[search.clipboardHistory").unwrap();
+        assert_eq!(read(), None);
+    }
+
+    #[test]
+    fn limits_are_read_again_until_the_config_can_be_parsed() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        let path = fixture.scratch.folders().runtime.join("config.toml");
+        std::fs::write(&path, "[search.clipboardHistory").unwrap();
+        fixture
+            .context
+            .with_thread_default(|| fixture.history.schedule_limits(path.clone()))
+            .unwrap();
+        let start_time = Instant::now();
+        fixture.run_until(|| start_time.elapsed() > LIMITS_DELAY.mul_f64(1.5));
+        assert!(fixture.history.limits.get() == ROOMY_LIMITS);
+        std::fs::write(&path, "[search.clipboardHistory]\nentryLimit = 60").unwrap();
+        fixture.run_until(|| fixture.history.limits.get().entry_count == 60);
+    }
+
+    #[test]
+    fn lower_limits_apply_at_once_and_after_a_restart() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        for text in ["one", "two", "three"] {
+            fixture.copy_text(text);
+        }
+        let limit_count = |entry_count| Limits {
+            entry_count,
+            ..ROOMY_LIMITS
+        };
+        fixture.run(fixture.history.apply_limits(limit_count(2)));
+        assert_eq!(fixture.list(), ["three", "two"]);
+        let fixture = fixture.restart_with_limits(limit_count(1));
+        fixture.wait_until_open();
+        fixture.wait_until_idle();
+        assert_eq!(fixture.list(), ["three"]);
+    }
+
+    #[test]
+    fn limits_lowered_while_the_keyring_is_locked_hold_once_it_opens() {
+        let fixture = Fixture::new(FakeKeySource::new_locked());
+        fixture.copy_text("one");
+        fixture.copy_text("two");
+        let limits = Limits {
+            entry_count: 1,
+            ..ROOMY_LIMITS
+        };
+        fixture.run(fixture.history.apply_limits(limits));
+        assert_eq!(fixture.list(), ["two"]);
+        fixture.copy_text("a text above the limit");
+        let limits = Limits {
+            entry_bytes: 10,
+            total_bytes: 10,
+            ..limits
+        };
+        fixture.run(fixture.history.apply_limits(limits));
+        fixture.source.unlock();
+        fixture.refresh_store();
+        fixture.wait_until_open();
+        fixture.wait_until_idle();
+        assert_eq!(fixture.list(), ["a text above the limit"]);
+        fixture.copy_text("three");
+        fixture.wait_until_idle();
+        assert_eq!(fixture.list(), ["three"]);
     }
 
     #[test]

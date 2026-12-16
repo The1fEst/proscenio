@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "已使用密钥环中的密钥加密",
   "Waiting for the keyring to be unlocked": "正在等待密钥环解锁",
   "Linear light blending": "线性光混合",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "在 HDR 显示器上；亮边和文字显得更粗，变暗效果更弱"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "在 HDR 显示器上；亮边和文字显得更粗，变暗效果更弱",
+  "Clipboard history": "剪贴板历史",
+  "Entries to keep": "保留的条目数",
+  "Size limit (MB)": "大小上限 (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "调低后会删除放不下的最旧条目"
 }

@@ -36,7 +36,7 @@ fn parse_file_name(file_name: &str) -> Option<(EntryId, FileKind)> {
     }
 }
 
-fn lock(mutex: &Mutex<()>) -> MutexGuard<'_, ()> {
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -49,7 +49,7 @@ pub fn report<T>(result: io::Result<T>) -> Option<T> {
 pub struct EntryStorage {
     pub(super) disk: Disk,
     folder: &'static str,
-    pub(super) limits: Limits,
+    limits: Mutex<Limits>,
     digest_key: ContentDigest,
     index_lock: Mutex<()>,
     adoption_lock: Mutex<()>,
@@ -62,11 +62,19 @@ impl EntryStorage {
             digest_key: disk.derive_key(DIGEST_KEY_PURPOSE),
             disk,
             folder,
-            limits,
+            limits: Mutex::new(limits),
             index_lock: Mutex::default(),
             adoption_lock: Mutex::default(),
             clear_count: AtomicU64::new(0),
         }
+    }
+
+    fn limits(&self) -> Limits {
+        *lock(&self.limits)
+    }
+
+    pub fn set_limits(&self, limits: Limits) {
+        *lock(&self.limits) = limits;
     }
 
     pub fn create_entry(&self, clear_count: u64) -> io::Result<EntryWriter<'_>> {
@@ -75,6 +83,7 @@ impl EntryStorage {
             EntryId::generate()?,
             self.compute_next_time()?,
             clear_count,
+            self.limits().entry_bytes,
         )
     }
 
@@ -100,13 +109,29 @@ impl EntryStorage {
             report(self.disk.write(&name, &png, &NO_SOURCE));
         }
         file.publish()?;
-        let mut unused_ids = index.add(entry);
-        unused_ids.extend(index.evict(&self.limits));
-        for id in unused_ids {
+        for id in index.add(entry) {
             report(self.remove_files(&id));
         }
+        self.evict_from(&mut index);
         report(self.write_index(&index));
         Ok(true)
+    }
+
+    pub fn evict(&self) -> io::Result<()> {
+        let _guard = lock(&self.index_lock);
+        let mut index = self.load_index()?;
+        if self.evict_from(&mut index) {
+            self.write_index(&index)?;
+        }
+        Ok(())
+    }
+
+    fn evict_from(&self, index: &mut Index) -> bool {
+        let evicted_ids = index.evict(&self.limits());
+        for id in &evicted_ids {
+            report(self.remove_files(id));
+        }
+        !evicted_ids.is_empty()
     }
 
     pub(super) fn clear_count(&self) -> u64 {
@@ -198,7 +223,7 @@ impl EntryStorage {
             self.adopt(&EntryStorage::new(
                 self.disk.to_plain(),
                 self.folder,
-                self.limits,
+                self.limits(),
             ))?;
         }
         Ok(())
@@ -229,8 +254,13 @@ impl EntryStorage {
         let Some(reader) = source.open_entry(&entry.id)? else {
             return Ok(());
         };
-        let mut writer =
-            EntryWriter::new(self, entry.id.clone(), entry.time_ms, self.clear_count())?;
+        let mut writer = EntryWriter::new(
+            self,
+            entry.id.clone(),
+            entry.time_ms,
+            self.clear_count(),
+            u64::MAX,
+        )?;
         for content in &reader.contents {
             let mut stream = reader.reader.stream(&content.segment)?;
             writer.begin_content()?;
@@ -529,7 +559,62 @@ pub mod tests {
         );
         assert_eq!(scratch.list_files().len(), 3);
         add_text(&storage, &"d".repeat(3000));
-        assert_eq!(list_previews(&storage), ["d".repeat(100) + "…"]);
+        assert_eq!(
+            list_previews(&storage),
+            ["d", "c", "b"].map(|letter| letter.repeat(100) + "…"),
+            "a newest entry above the limit leaves the others their room"
+        );
+        storage.move_to_top(&storage.list().unwrap()[2].id).unwrap();
+        assert_eq!(storage.list().unwrap().len(), 3);
+        storage.evict().unwrap();
+        assert_eq!(
+            list_previews(&storage),
+            ["b", "c"].map(|letter| letter.repeat(100) + "…")
+        );
+    }
+
+    #[test]
+    fn an_entry_above_the_size_limit_takes_no_place_from_those_that_fit() {
+        let scratch = ScratchFolder::new("clipboard-oversized");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        add_text(&storage, "older");
+        add_text(&storage, &"x".repeat(3000));
+        add_text(&storage, "newer");
+        storage.set_limits(Limits {
+            entry_count: 2,
+            total_bytes: 2500,
+            ..ROOMY_LIMITS
+        });
+        storage.evict().unwrap();
+        assert_eq!(list_previews(&storage), ["newer", "older"]);
+    }
+
+    #[test]
+    fn lower_limits_evict_what_is_stored() {
+        let scratch = ScratchFolder::new("clipboard-lowered");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        for text in ["one", "two", "three"] {
+            add_text(&storage, text);
+        }
+        storage.evict().unwrap();
+        assert_eq!(list_previews(&storage), ["three", "two", "one"]);
+        storage.set_limits(Limits {
+            entry_count: 2,
+            ..ROOMY_LIMITS
+        });
+        storage.evict().unwrap();
+        assert_eq!(list_previews(&storage), ["three", "two"]);
+        assert_eq!(scratch.list_files().len(), 3);
+        storage.set_limits(Limits {
+            total_bytes: 1,
+            ..ROOMY_LIMITS
+        });
+        storage.evict().unwrap();
+        assert_eq!(
+            list_previews(&storage),
+            ["three"],
+            "the newest entry always stays"
+        );
     }
 
     #[test]

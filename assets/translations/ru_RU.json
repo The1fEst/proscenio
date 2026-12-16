@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Зашифровано ключом из вашей связки ключей",
   "Waiting for the keyring to be unlocked": "Ожидание разблокировки связки ключей",
   "Linear light blending": "Смешивание в линейном свете",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "На HDR-дисплеях светлые края и текст выглядят толще, а затемнение слабее"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "На HDR-дисплеях светлые края и текст выглядят толще, а затемнение слабее",
+  "Clipboard history": "История буфера обмена",
+  "Entries to keep": "Сколько записей хранить",
+  "Size limit (MB)": "Предельный размер (МБ)",
+  "Lowering it deletes the oldest entries that no longer fit": "При уменьшении удаляются самые старые записи, которые больше не помещаются"
 }

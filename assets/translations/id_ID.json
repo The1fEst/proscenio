@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Dienkripsi dengan kunci di keyring Anda",
   "Waiting for the keyring to be unlocked": "Menunggu keyring dibuka kuncinya",
   "Linear light blending": "Pencampuran cahaya linear",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Pada layar HDR; tepi terang dan teks tampak lebih tebal, dan peredupan lebih lemah"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Pada layar HDR; tepi terang dan teks tampak lebih tebal, dan peredupan lebih lemah",
+  "Clipboard history": "Riwayat papan klip",
+  "Entries to keep": "Entri yang disimpan",
+  "Size limit (MB)": "Batas ukuran (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "Menurunkannya akan menghapus entri terlama yang tidak lagi muat"
 }

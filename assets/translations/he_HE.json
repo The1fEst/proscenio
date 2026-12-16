@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "מוצפן במפתח שבשרשרת המפתחות שלך",
   "Waiting for the keyring to be unlocked": "ממתין לביטול הנעילה של שרשרת המפתחות",
   "Linear light blending": "מיזוג באור ליניארי",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "בצגי HDR; קצוות בהירים וטקסט נראים עבים יותר, וההעמעום חלש יותר"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "בצגי HDR; קצוות בהירים וטקסט נראים עבים יותר, וההעמעום חלש יותר",
+  "Clipboard history": "היסטוריית לוח העריכה",
+  "Entries to keep": "רשומות לשמירה",
+  "Size limit (MB)": "מגבלת גודל (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "הקטנת הערך מוחקת את הרשומות הישנות ביותר שאינן נכנסות עוד"
 }

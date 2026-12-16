@@ -30,6 +30,7 @@ pub struct EntryWriter<'a> {
     id: EntryId,
     time_ms: u64,
     clear_count: u64,
+    max_bytes: u64,
     writer: SegmentWriter,
     contents: Vec<DigestedContent>,
     stored_bytes: u64,
@@ -43,6 +44,7 @@ impl<'a> EntryWriter<'a> {
         id: EntryId,
         time_ms: u64,
         clear_count: u64,
+        max_bytes: u64,
     ) -> io::Result<Self> {
         Ok(EntryWriter {
             writer: storage.disk.create_segments(&storage.build_name(&id))?,
@@ -50,6 +52,7 @@ impl<'a> EntryWriter<'a> {
             id,
             time_ms,
             clear_count,
+            max_bytes,
             contents: Vec::new(),
             stored_bytes: 0,
             digester: storage.build_digester(),
@@ -64,7 +67,7 @@ impl<'a> EntryWriter<'a> {
     }
 
     pub fn has_room_for(&self, byte_count: usize) -> bool {
-        self.current_bytes + byte_count as u64 <= self.storage.limits.entry_bytes
+        self.current_bytes + byte_count as u64 <= self.max_bytes
     }
 
     pub fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -90,8 +93,8 @@ impl<'a> EntryWriter<'a> {
                 .extend_from_slice(mime_types);
             return self.writer.discard();
         }
-        let is_kept = self.current_bytes > 0
-            && self.stored_bytes + self.current_bytes <= self.storage.limits.entry_bytes;
+        let is_kept =
+            self.current_bytes > 0 && self.stored_bytes + self.current_bytes <= self.max_bytes;
         if !is_kept {
             return self.writer.discard();
         }

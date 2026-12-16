@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "キーリングの鍵で暗号化されています",
   "Waiting for the keyring to be unlocked": "キーリングのロック解除を待っています",
   "Linear light blending": "リニア光ブレンド",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ディスプレイでは、明るい縁や文字が太く見え、暗くする効果が弱まります"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "HDR ディスプレイでは、明るい縁や文字が太く見え、暗くする効果が弱まります",
+  "Clipboard history": "クリップボードの履歴",
+  "Entries to keep": "保持する項目数",
+  "Size limit (MB)": "サイズの上限 (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "下げると、収まらなくなった古い項目から削除されます"
 }

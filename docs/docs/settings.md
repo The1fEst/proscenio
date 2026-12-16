@@ -239,3 +239,13 @@ result:
 | Shell command | `search.prefix.shellCommand` | `$` |
 
 Math results need `qalc`; a notice says so when it is missing.
+
+Under **Clipboard history**:
+
+| Control | Does | Key, default |
+|---|---|---|
+| Entries to keep | how many copies the [clipboard history](overview.md#clipboard) holds; 50 to 5000 in steps of 50 | `search.clipboardHistory.entryLimit`, 750 |
+| Size limit (MB) | how many MiB their contents may take together; 16 to 4096 in steps of 16 | `search.clipboardHistory.sizeLimitMegabytes`, 256 |
+
+Lowering a limit deletes the oldest entries that no longer fit, one second after the change. The
+newest entry always stays. One copy may take up to 64 MiB, or up to the size limit when that is lower.

@@ -3,7 +3,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use super::{
-    BLUETOOTH_MEDIA_BUTTONS, CHEATSHEET_SUPER_KEY, Config, CornerStyle, DARK_MODE_DARK_FROM,
+    BLUETOOTH_MEDIA_BUTTONS, CHEATSHEET_SUPER_KEY, CLIPBOARD_ENTRY_LIMIT,
+    CLIPBOARD_ENTRY_LIMIT_RANGE, CLIPBOARD_HISTORY, CLIPBOARD_SIZE_LIMIT_MEGABYTES,
+    CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES, Config, CornerStyle, DARK_MODE_DARK_FROM,
     DARK_MODE_LIGHT_FROM, DATE_FORMAT, DOCK_PINNED_APPS, NIGHT_FROM, NIGHT_TO,
     NIGHT_TRANSITION_MINUTES, PrivacyDotsHideScope, RegionOptions, SLIDESHOW_INTERVAL_MINUTES,
     SLIDESHOW_INTERVAL_RANGE_MINUTES, ScheduleMode, SlideshowOrder, TIME_FORMAT,
@@ -47,6 +49,10 @@ impl Config {
             .unwrap_or(Value::Null);
         let dock = root.get("dock").cloned().unwrap_or(Value::Null);
         let cheatsheet = root.get("cheatsheet").cloned().unwrap_or(Value::Null);
+        let clipboard_history = root
+            .pointer(CLIPBOARD_HISTORY)
+            .cloned()
+            .unwrap_or(Value::Null);
         let prefix = root
             .pointer("/search/prefix")
             .cloned()
@@ -120,6 +126,18 @@ impl Config {
                 .pointer("/search/nonAppResultDelay")
                 .and_then(Value::as_u64)
                 .unwrap_or(30),
+            clipboard_entry_limit: integer_within(
+                &clipboard_history,
+                "entryLimit",
+                CLIPBOARD_ENTRY_LIMIT,
+                CLIPBOARD_ENTRY_LIMIT_RANGE,
+            ) as usize,
+            clipboard_size_limit_megabytes: integer_within(
+                &clipboard_history,
+                "sizeLimitMegabytes",
+                CLIPBOARD_SIZE_LIMIT_MEGABYTES,
+                CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES,
+            ) as u64,
             safety_clipboard: root
                 .pointer("/workSafety/enable/clipboard")
                 .and_then(Value::as_bool)
@@ -655,6 +673,34 @@ mod tests {
         assert_eq!(config.night_temperature, 3750);
         assert_eq!(config.night_from, "18:00");
         assert_eq!(config.night_transition, 60);
+    }
+
+    #[test]
+    fn clipboard_limits_stay_within_their_ranges() {
+        let parse_limits = |history: Value| {
+            let config = Config::parse(&json!({ "search": { "clipboardHistory": history } }));
+            (
+                config.clipboard_entry_limit,
+                config.clipboard_size_limit_megabytes,
+            )
+        };
+        assert_eq!(parse_limits(Value::Null), (750, 256));
+        for (history, limits) in [
+            (
+                json!({ "entryLimit": 100, "sizeLimitMegabytes": 64 }),
+                (100, 64),
+            ),
+            (
+                json!({ "entryLimit": 0, "sizeLimitMegabytes": -1 }),
+                (50, 16),
+            ),
+            (
+                json!({ "entryLimit": 1e9, "sizeLimitMegabytes": 1e9 }),
+                (5000, 4096),
+            ),
+        ] {
+            assert_eq!(parse_limits(history), limits);
+        }
     }
 
     #[test]

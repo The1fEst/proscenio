@@ -3,11 +3,21 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::entry::{Entry, EntryId};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Limits {
     pub entry_count: usize,
     pub total_bytes: u64,
     pub entry_bytes: u64,
+}
+
+impl Limits {
+    pub fn cap(self, other: Limits) -> Limits {
+        Limits {
+            entry_count: self.entry_count.min(other.entry_count),
+            total_bytes: self.total_bytes.min(other.total_bytes),
+            entry_bytes: self.entry_bytes.min(other.entry_bytes),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -58,22 +68,21 @@ impl Index {
 
     pub fn evict(&mut self, limits: &Limits) -> Vec<EntryId> {
         let mut total_bytes = 0;
-        let kept_count = self
-            .entries
-            .iter()
-            .take(limits.entry_count)
-            .take_while(|entry| {
+        let mut evicted_ids = Vec::new();
+        for (position, entry) in std::mem::take(&mut self.entries).into_iter().enumerate() {
+            let is_kept = if entry.size_bytes > limits.total_bytes {
+                position == 0
+            } else {
                 total_bytes += entry.size_bytes;
-                total_bytes <= limits.total_bytes
-            })
-            .count()
-            .max(1)
-            .min(self.entries.len());
-        self.entries
-            .split_off(kept_count)
-            .into_iter()
-            .map(|entry| entry.id)
-            .collect()
+                total_bytes <= limits.total_bytes && self.entries.len() < limits.entry_count
+            };
+            if is_kept {
+                self.entries.push(entry);
+            } else {
+                evicted_ids.push(entry.id);
+            }
+        }
+        evicted_ids
     }
 
     pub fn compute_next_time(&self) -> u64 {

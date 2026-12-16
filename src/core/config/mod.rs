@@ -43,6 +43,11 @@ pub enum ScheduleMode {
     Sun,
 }
 
+pub const CLIPBOARD_HISTORY: &str = "/search/clipboardHistory";
+pub const CLIPBOARD_ENTRY_LIMIT: i64 = 750;
+pub const CLIPBOARD_ENTRY_LIMIT_RANGE: (i64, i64) = (50, 5000);
+pub const CLIPBOARD_SIZE_LIMIT_MEGABYTES: i64 = 256;
+pub const CLIPBOARD_SIZE_LIMIT_RANGE_MEGABYTES: (i64, i64) = (16, 4096);
 pub const SLIDESHOW_INTERVAL_MINUTES: i64 = 30;
 pub const SLIDESHOW_INTERVAL_RANGE_MINUTES: (i64, i64) = (1, 1440);
 
@@ -174,6 +179,8 @@ pub struct Config {
     pub search_shell: String,
     pub search_default_actions: bool,
     pub search_non_app_delay: u64,
+    pub clipboard_entry_limit: usize,
+    pub clipboard_size_limit_megabytes: u64,
     pub safety_clipboard: bool,
     pub safety_networks: Vec<String>,
     pub safety_links: Vec<String>,

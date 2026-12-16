@@ -1801,5 +1801,9 @@
   "Encrypted with the key in your keyring": "Được mã hóa bằng khóa trong chùm khóa của bạn",
   "Waiting for the keyring to be unlocked": "Đang chờ mở khóa chùm khóa",
   "Linear light blending": "Hòa trộn ánh sáng tuyến tính",
-  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Trên màn hình HDR; viền sáng và chữ trông dày hơn, và độ làm tối yếu hơn"
+  "On HDR displays; light edges and text look thicker, and dimming is weaker": "Trên màn hình HDR; viền sáng và chữ trông dày hơn, và độ làm tối yếu hơn",
+  "Clipboard history": "Lịch sử bảng nhớ tạm",
+  "Entries to keep": "Số mục giữ lại",
+  "Size limit (MB)": "Giới hạn dung lượng (MB)",
+  "Lowering it deletes the oldest entries that no longer fit": "Giảm giá trị sẽ xóa những mục cũ nhất không còn vừa"
 }
