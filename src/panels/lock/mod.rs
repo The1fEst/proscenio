@@ -26,6 +26,7 @@ use crate::platform::security::pam;
 use crate::platform::wayland::locknotify::LockNotifier;
 use crate::platform::wayland::sessionlock::SessionLock;
 use crate::services::Services;
+use crate::services::session::exits::Exit;
 use crate::ui::theme::SharedTheme;
 use exporter::GreeterExporter;
 use keyring::unlock_keyring;
@@ -739,12 +740,12 @@ impl Lock {
         match target {
             Target::Poweroff => {
                 self.context.reset();
-                self.services.session.poweroff();
+                self.services.exits.request(Exit::Poweroff);
                 return;
             }
             Target::Reboot => {
                 self.context.reset();
-                self.services.session.reboot();
+                self.services.exits.request(Exit::Reboot);
                 return;
             }
             Target::Unlock => {}

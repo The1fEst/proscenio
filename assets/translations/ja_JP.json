@@ -1813,5 +1813,15 @@
   "Delete stored history": "保存済みの履歴を削除",
   "Delete the clipboard history?": "クリップボードの履歴を削除しますか？",
   "Every stored copy is removed for good": "保存されたコピーはすべて完全に削除されます",
-  "Answer": "回答"
+  "Answer": "回答",
+  "Programs are keeping you from logging out": "プログラムがログアウトを妨げています",
+  "Programs are keeping you from shutting down": "プログラムがシャットダウンを妨げています",
+  "Programs are keeping you from restarting": "プログラムが再起動を妨げています",
+  "Log out anyway": "それでもログアウト",
+  "Shut down anyway": "それでもシャットダウン",
+  "Restart anyway": "それでも再起動",
+  "and %1 more windows": ["ほか%1個のウィンドウ"],
+  "You will be logged out once they close.": "閉じると、自動的にログアウトします。",
+  "The computer will shut down by itself once they close.": "閉じると、コンピューターは自動的にシャットダウンします。",
+  "The computer will restart by itself once they close.": "閉じると、コンピューターは自動的に再起動します。"
 }

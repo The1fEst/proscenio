@@ -1813,5 +1813,15 @@
   "Delete stored history": "删除已保存的历史",
   "Delete the clipboard history?": "删除剪贴板历史？",
   "Every stored copy is removed for good": "所有已保存的副本都将被永久删除",
-  "Answer": "回答"
+  "Answer": "回答",
+  "Programs are keeping you from logging out": "有程序阻止你注销",
+  "Programs are keeping you from shutting down": "有程序阻止你关机",
+  "Programs are keeping you from restarting": "有程序阻止你重启",
+  "Log out anyway": "仍然注销",
+  "Shut down anyway": "仍然关机",
+  "Restart anyway": "仍然重启",
+  "and %1 more windows": ["还有 %1 个窗口"],
+  "You will be logged out once they close.": "它们关闭后，你将自动注销。",
+  "The computer will shut down by itself once they close.": "它们关闭后，电脑会自动关机。",
+  "The computer will restart by itself once they close.": "它们关闭后，电脑会自动重启。"
 }

@@ -1813,5 +1813,15 @@
   "Delete stored history": "Eliminar el historial guardado",
   "Delete the clipboard history?": "¿Eliminar el historial del portapapeles?",
   "Every stored copy is removed for good": "Todas las copias guardadas se eliminan de forma definitiva",
-  "Answer": "Respuesta"
+  "Answer": "Respuesta",
+  "Programs are keeping you from logging out": "Hay programas que impiden cerrar la sesión",
+  "Programs are keeping you from shutting down": "Hay programas que impiden apagar",
+  "Programs are keeping you from restarting": "Hay programas que impiden reiniciar",
+  "Log out anyway": "Cerrar sesión de todos modos",
+  "Shut down anyway": "Apagar de todos modos",
+  "Restart anyway": "Reiniciar de todos modos",
+  "and %1 more windows": ["y %1 ventana más", "y %1 ventanas más"],
+  "You will be logged out once they close.": "Se cerrará tu sesión cuando se cierren.",
+  "The computer will shut down by itself once they close.": "La computadora se apagará sola cuando se cierren.",
+  "The computer will restart by itself once they close.": "La computadora se reiniciará sola cuando se cierren."
 }

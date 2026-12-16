@@ -1813,5 +1813,15 @@
   "Delete stored history": "Supprimer l'historique enregistré",
   "Delete the clipboard history?": "Supprimer l'historique du presse-papiers ?",
   "Every stored copy is removed for good": "Toutes les copies enregistrées sont supprimées définitivement",
-  "Answer": "Réponse"
+  "Answer": "Réponse",
+  "Programs are keeping you from logging out": "Des programmes vous empêchent de vous déconnecter",
+  "Programs are keeping you from shutting down": "Des programmes vous empêchent d'éteindre",
+  "Programs are keeping you from restarting": "Des programmes vous empêchent de redémarrer",
+  "Log out anyway": "Se déconnecter quand même",
+  "Shut down anyway": "Éteindre quand même",
+  "Restart anyway": "Redémarrer quand même",
+  "and %1 more windows": ["et %1 autre fenêtre", "et %1 autres fenêtres"],
+  "You will be logged out once they close.": "Vous serez déconnecté une fois qu'elles seront fermées.",
+  "The computer will shut down by itself once they close.": "L'ordinateur s'éteindra tout seul une fois qu'elles seront fermées.",
+  "The computer will restart by itself once they close.": "L'ordinateur redémarrera tout seul une fois qu'elles seront fermées."
 }

@@ -13,6 +13,7 @@ thread_local! {
     static CACHE: RefCell<HashMap<Key, Option<cairo::ImageSurface>>> =
         RefCell::new(HashMap::new());
     static NAMES: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+    static DISPLAY_NAMES: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -458,13 +459,29 @@ fn search(theme: &gtk4::IconTheme, class: &str) -> String {
     FALLBACK.to_owned()
 }
 
-fn lookup_entry_icon(class: &str) -> Option<String> {
+pub fn display_name(class: &str) -> String {
+    if let Some(name) = DISPLAY_NAMES.with(|names| names.borrow().get(class).cloned()) {
+        return name;
+    }
+    let name = list_matching_entries(class)
+        .next()
+        .map(|info| info.name().to_string())
+        .unwrap_or_else(|| class.to_owned());
+    DISPLAY_NAMES.with(|names| names.borrow_mut().insert(class.to_owned(), name.clone()));
+    name
+}
+
+fn list_matching_entries(class: &str) -> impl Iterator<Item = gio::AppInfo> {
     let desktop_id = format!("{}.desktop", class.to_lowercase());
-    for info in gio::AppInfo::all() {
+    let class = class.to_owned();
+    gio::AppInfo::all().into_iter().filter(move |info| {
         let id = info.id().map(|id| id.to_lowercase()).unwrap_or_default();
-        if id != desktop_id && !info.name().eq_ignore_ascii_case(class) {
-            continue;
-        }
+        id == desktop_id || info.name().eq_ignore_ascii_case(&class)
+    })
+}
+
+fn lookup_entry_icon(class: &str) -> Option<String> {
+    for info in list_matching_entries(class) {
         if let Some(name) = resolve_icon(&info) {
             return Some(name);
         }

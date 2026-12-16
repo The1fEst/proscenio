@@ -1813,5 +1813,15 @@
   "Delete stored history": "Видалити збережену історію",
   "Delete the clipboard history?": "Видалити історію буфера обміну?",
   "Every stored copy is removed for good": "Усі збережені копії видаляються назавжди",
-  "Answer": "Відповідь"
+  "Answer": "Відповідь",
+  "Programs are keeping you from logging out": "Програми заважають вийти із сеансу",
+  "Programs are keeping you from shutting down": "Програми заважають вимкнути комп'ютер",
+  "Programs are keeping you from restarting": "Програми заважають перезавантажити комп'ютер",
+  "Log out anyway": "Усе одно вийти",
+  "Shut down anyway": "Усе одно вимкнути",
+  "Restart anyway": "Усе одно перезавантажити",
+  "and %1 more windows": ["і ще %1 вікно", "і ще %1 вікна", "і ще %1 вікон"],
+  "You will be logged out once they close.": "Вихід відбудеться сам, коли вони закриються.",
+  "The computer will shut down by itself once they close.": "Комп'ютер вимкнеться сам, коли вони закриються.",
+  "The computer will restart by itself once they close.": "Комп'ютер перезавантажиться сам, коли вони закриються."
 }

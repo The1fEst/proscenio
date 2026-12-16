@@ -2,10 +2,12 @@ pub mod accounts;
 pub mod agenda;
 pub mod appearance;
 pub mod background;
+pub mod blockers;
 pub mod boot;
 pub mod darkmode;
 pub mod deadline;
 pub mod deadlineipc;
+pub mod exits;
 pub mod forecast;
 pub mod gameinhibitor;
 pub mod location;
@@ -28,7 +30,7 @@ use crate::core::process::{self, detach};
 use crate::core::{persistent, watch};
 use crate::services::hyprland::screencolor::{NEUTRAL_TEMPERATURE, ScreenColor};
 use crate::services::session::deadline::{Deadline, Hold};
-use boot::BootNumber;
+use exits::Exit;
 use location::Location;
 use schedule::Span;
 
@@ -458,45 +460,28 @@ impl Session {
         detach(&["bash", "-c", "systemctl hibernate || loginctl hibernate"]);
     }
 
-    pub fn logout(&self) {
-        close_all_windows();
-        process::launch(&[
-            "bash",
-            "-c",
-            "systemctl --user stop graphical-session.target; pkill -i Hyprland",
-        ]);
+    pub fn leave(&self, exit: Exit) {
+        self.run_exit(exit, false);
     }
 
-    pub fn poweroff(&self) {
-        close_all_windows();
-        poweroff();
+    pub fn leave_forcibly(&self, exit: Exit) {
+        self.run_exit(exit, true);
     }
 
-    pub fn reboot(&self) {
-        close_all_windows();
-        reboot();
-    }
-
-    pub fn reboot_to_firmware(&self) {
-        close_all_windows();
-        detach(&[
-            "bash",
-            "-c",
-            "systemctl reboot --firmware-setup || loginctl reboot --firmware-setup",
-        ]);
-    }
-
-    pub fn reboot_into(&self, number: BootNumber) {
-        close_all_windows();
-        std::thread::spawn(move || {
-            let number = number.to_string();
-            if !process::run(&["pkexec", "efibootmgr", "--bootnext", &number]) {
-                return;
+    fn run_exit(&self, exit: Exit, ignores_inhibitors: bool) {
+        let script = exits::build_script(exit, ignores_inhibitors);
+        match exit {
+            Exit::Logout => process::launch(&["bash", "-c", &script]),
+            Exit::RebootInto(number) => {
+                std::thread::spawn(move || {
+                    let number = number.to_string();
+                    if process::run(&["pkexec", "efibootmgr", "--bootnext", &number]) {
+                        process::run(&["bash", "-c", &script]);
+                    }
+                });
             }
-            if !process::run(&["systemctl", "reboot"]) {
-                process::run(&["loginctl", "reboot"]);
-            }
-        });
+            _ => detach(&["bash", "-c", &script]),
+        }
     }
 
     pub fn toggle_dark_mode(&self) {
@@ -574,20 +559,6 @@ pub fn poweroff() {
 
 pub fn reboot() {
     detach(&["bash", "-c", "reboot || loginctl reboot"]);
-}
-
-fn close_all_windows() {
-    let Some(clients) = crate::platform::hyprland::hypr::json("clients")
-        .and_then(|value| value.as_array().cloned())
-    else {
-        return;
-    };
-    for pid in clients
-        .iter()
-        .filter_map(|client| client.get("pid").and_then(serde_json::Value::as_i64))
-    {
-        detach(&["kill", &pid.to_string()]);
-    }
 }
 
 #[cfg(test)]

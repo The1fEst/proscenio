@@ -1813,5 +1813,15 @@
   "Delete stored history": "Gespeicherten Verlauf löschen",
   "Delete the clipboard history?": "Zwischenablageverlauf löschen?",
   "Every stored copy is removed for good": "Alle gespeicherten Kopien werden endgültig entfernt",
-  "Answer": "Antwort"
+  "Answer": "Antwort",
+  "Programs are keeping you from logging out": "Programme hindern dich am Abmelden",
+  "Programs are keeping you from shutting down": "Programme hindern dich am Herunterfahren",
+  "Programs are keeping you from restarting": "Programme hindern dich am Neustart",
+  "Log out anyway": "Trotzdem abmelden",
+  "Shut down anyway": "Trotzdem herunterfahren",
+  "Restart anyway": "Trotzdem neu starten",
+  "and %1 more windows": ["und %1 weiteres Fenster", "und %1 weitere Fenster"],
+  "You will be logged out once they close.": "Du wirst abgemeldet, sobald sie geschlossen sind.",
+  "The computer will shut down by itself once they close.": "Der Computer fährt von selbst herunter, sobald sie geschlossen sind.",
+  "The computer will restart by itself once they close.": "Der Computer startet von selbst neu, sobald sie geschlossen sind."
 }

@@ -1813,5 +1813,15 @@
   "Delete stored history": "Elimina la cronologia salvata",
   "Delete the clipboard history?": "Eliminare la cronologia degli appunti?",
   "Every stored copy is removed for good": "Tutte le copie salvate vengono rimosse definitivamente",
-  "Answer": "Risposta"
+  "Answer": "Risposta",
+  "Programs are keeping you from logging out": "Alcuni programmi ti impediscono di uscire",
+  "Programs are keeping you from shutting down": "Alcuni programmi ti impediscono di spegnere",
+  "Programs are keeping you from restarting": "Alcuni programmi ti impediscono di riavviare",
+  "Log out anyway": "Esci comunque",
+  "Shut down anyway": "Spegni comunque",
+  "Restart anyway": "Riavvia comunque",
+  "and %1 more windows": ["e %1 altra finestra", "e altre %1 finestre"],
+  "You will be logged out once they close.": "Verrai disconnesso quando saranno chiuse.",
+  "The computer will shut down by itself once they close.": "Il computer si spegnerà da solo quando saranno chiuse.",
+  "The computer will restart by itself once they close.": "Il computer si riavvierà da solo quando saranno chiuse."
 }

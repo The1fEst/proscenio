@@ -1813,5 +1813,15 @@
   "Delete stored history": "Delete stored history",
   "Delete the clipboard history?": "Delete the clipboard history?",
   "Every stored copy is removed for good": "Every stored copy is removed for good",
-  "Answer": "Answer"
+  "Answer": "Answer",
+  "Programs are keeping you from logging out": "Programs are keeping you from logging out",
+  "Programs are keeping you from shutting down": "Programs are keeping you from shutting down",
+  "Programs are keeping you from restarting": "Programs are keeping you from restarting",
+  "Log out anyway": "Log out anyway",
+  "Shut down anyway": "Shut down anyway",
+  "Restart anyway": "Restart anyway",
+  "and %1 more windows": ["and %1 more window", "and %1 more windows"],
+  "You will be logged out once they close.": "You will be logged out once they close.",
+  "The computer will shut down by itself once they close.": "The computer will shut down by itself once they close.",
+  "The computer will restart by itself once they close.": "The computer will restart by itself once they close."
 }

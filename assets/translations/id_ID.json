@@ -1813,5 +1813,15 @@
   "Delete stored history": "Hapus riwayat tersimpan",
   "Delete the clipboard history?": "Hapus riwayat papan klip?",
   "Every stored copy is removed for good": "Semua salinan yang tersimpan dihapus permanen",
-  "Answer": "Jawaban"
+  "Answer": "Jawaban",
+  "Programs are keeping you from logging out": "Program menghalangi Anda untuk keluar",
+  "Programs are keeping you from shutting down": "Program menghalangi Anda untuk mematikan",
+  "Programs are keeping you from restarting": "Program menghalangi Anda untuk memulai ulang",
+  "Log out anyway": "Tetap keluar",
+  "Shut down anyway": "Tetap matikan",
+  "Restart anyway": "Tetap mulai ulang",
+  "and %1 more windows": ["dan %1 jendela lagi"],
+  "You will be logged out once they close.": "Anda akan keluar sendiri setelah semuanya ditutup.",
+  "The computer will shut down by itself once they close.": "Komputer akan mati sendiri setelah semuanya ditutup.",
+  "The computer will restart by itself once they close.": "Komputer akan mulai ulang sendiri setelah semuanya ditutup."
 }

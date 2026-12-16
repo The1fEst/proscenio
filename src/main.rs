@@ -20,8 +20,8 @@ use crate::core::gsettings;
 use crate::core::paths;
 use crate::panels::overview::launcher;
 use crate::panels::{
-    bluetoothagent, conflicts, displayconfirm, gamepicker, keyringprompt, lock, osd, osk, polkit,
-    regionselector, renderercheck, settings, wallpaperselector, welcome,
+    bluetoothagent, conflicts, displayconfirm, exitprompt, gamepicker, keyringprompt, lock, osd,
+    osk, polkit, regionselector, renderercheck, settings, wallpaperselector, welcome,
 };
 use crate::platform::dbus::{dmenu, ipc};
 use crate::platform::hyprland::{gamerules, hypr, hyprconfig};
@@ -195,6 +195,12 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
         &services.bluez_agent,
     ));
     std::mem::forget(displayconfirm::DisplayConfirmWindows::new(app, &theme));
+    std::mem::forget(exitprompt::ExitPromptWindow::new(
+        app,
+        &theme,
+        &services.exits,
+        &services.hypr,
+    ));
     conflicts::check(app, &theme);
     std::mem::forget(panels::bellflash::watch(app, &services));
     platform::network::proxy::apply_at_start();

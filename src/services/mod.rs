@@ -55,6 +55,7 @@ use crate::services::session::Session;
 use crate::services::session::agenda::Agenda;
 use crate::services::session::background::BackgroundTasks;
 use crate::services::session::darkmode::DarkModeSchedule;
+use crate::services::session::exits::ExitCoordinator;
 use crate::services::session::gameinhibitor::GameInhibitor;
 use crate::services::session::location::{self, Location, LocationUpdate};
 use crate::services::session::notes::{self, Notes};
@@ -89,6 +90,7 @@ pub struct Services {
     pub bluez_agent: std::rc::Rc<BluezAgent>,
     pub power: Power,
     pub session: std::rc::Rc<Session>,
+    pub exits: std::rc::Rc<ExitCoordinator>,
     pub battery: Battery,
     pub updates: Updates,
     pub notifications: Notifications,
@@ -159,6 +161,7 @@ impl Services {
         let color = ScreenColor::new(&events);
         let location = Location::new(&encrypted_store, system.clone());
         let desktop_session = Session::new(config, &color, &location, system.as_ref());
+        let exits = ExitCoordinator::new(&desktop_session, &events, &states, system.as_ref());
         let dark_mode_schedule = DarkModeSchedule::new(&desktop_session, &location);
         location
             .subscribe({
@@ -211,6 +214,7 @@ impl Services {
             power: Power::new(system.clone()),
             polkit: Polkit::new(system.clone()),
             session: desktop_session,
+            exits,
             weather: Weather::new(&location),
             battery: Battery::new(system),
             updates: Updates::new(),

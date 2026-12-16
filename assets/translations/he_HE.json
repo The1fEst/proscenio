@@ -1813,5 +1813,15 @@
   "Delete stored history": "מחיקת ההיסטוריה השמורה",
   "Delete the clipboard history?": "למחוק את היסטוריית לוח העריכה?",
   "Every stored copy is removed for good": "כל ההעתקות השמורות יוסרו לצמיתות",
-  "Answer": "תשובה"
+  "Answer": "תשובה",
+  "Programs are keeping you from logging out": "תוכנות מונעות ממך להתנתק",
+  "Programs are keeping you from shutting down": "תוכנות מונעות ממך לכבות",
+  "Programs are keeping you from restarting": "תוכנות מונעות ממך להפעיל מחדש",
+  "Log out anyway": "התנתק בכל זאת",
+  "Shut down anyway": "כבה בכל זאת",
+  "Restart anyway": "הפעל מחדש בכל זאת",
+  "and %1 more windows": ["ועוד %1 חלון", "ועוד %1 חלונות"],
+  "You will be logged out once they close.": "תתנתק אוטומטית כשהם ייסגרו.",
+  "The computer will shut down by itself once they close.": "המחשב יכבה מעצמו כשהם ייסגרו.",
+  "The computer will restart by itself once they close.": "המחשב יופעל מחדש מעצמו כשהם ייסגרו."
 }

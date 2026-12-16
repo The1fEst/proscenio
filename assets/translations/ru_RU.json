@@ -1813,5 +1813,15 @@
   "Delete stored history": "Удалить сохранённую историю",
   "Delete the clipboard history?": "Удалить историю буфера обмена?",
   "Every stored copy is removed for good": "Все сохранённые копии удаляются безвозвратно",
-  "Answer": "Ответ"
+  "Answer": "Ответ",
+  "Programs are keeping you from logging out": "Программы мешают выходу из сеанса",
+  "Programs are keeping you from shutting down": "Программы мешают выключению",
+  "Programs are keeping you from restarting": "Программы мешают перезагрузке",
+  "Log out anyway": "Всё равно выйти",
+  "Shut down anyway": "Всё равно выключить",
+  "Restart anyway": "Всё равно перезагрузить",
+  "and %1 more windows": ["и ещё %1 окно", "и ещё %1 окна", "и ещё %1 окон"],
+  "You will be logged out once they close.": "Выход произойдёт сам, когда они закроются.",
+  "The computer will shut down by itself once they close.": "Компьютер выключится сам, когда они закроются.",
+  "The computer will restart by itself once they close.": "Компьютер перезагрузится сам, когда они закроются."
 }

@@ -1813,5 +1813,15 @@
   "Delete stored history": "Saklanan geçmişi sil",
   "Delete the clipboard history?": "Pano geçmişi silinsin mi?",
   "Every stored copy is removed for good": "Saklanan tüm kopyalar kalıcı olarak kaldırılır",
-  "Answer": "Yanıt"
+  "Answer": "Yanıt",
+  "Programs are keeping you from logging out": "Programlar oturumu kapatmanı engelliyor",
+  "Programs are keeping you from shutting down": "Programlar bilgisayarı kapatmanı engelliyor",
+  "Programs are keeping you from restarting": "Programlar yeniden başlatmanı engelliyor",
+  "Log out anyway": "Yine de oturumu kapat",
+  "Shut down anyway": "Yine de kapat",
+  "Restart anyway": "Yine de yeniden başlat",
+  "and %1 more windows": ["ve %1 pencere daha"],
+  "You will be logged out once they close.": "Kapandıklarında oturumun kendiliğinden kapatılacak.",
+  "The computer will shut down by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden kapanacak.",
+  "The computer will restart by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden yeniden başlayacak."
 }

@@ -9,8 +9,8 @@ use crate::core::i18n::tr;
 use crate::core::process;
 use crate::core::scope::Scope;
 use crate::services::Services;
-use crate::services::session::Session;
 use crate::services::session::boot::{self, BootEntry};
+use crate::services::session::exits::{Exit, ExitCoordinator};
 use crate::ui::anim::EXPRESSIVE_EFFECTS;
 use crate::ui::theme::{SharedTheme, rounding};
 use crate::ui::widgets::display::text;
@@ -115,7 +115,7 @@ pub fn build(
         rows: RefCell::new(Vec::new()),
         generation: Cell::new(0),
         theme: theme.clone(),
-        session: services.session.clone(),
+        exits: services.exits.clone(),
         window: window.downgrade(),
     });
 
@@ -137,7 +137,7 @@ pub fn build(
         tooltip::hover_delay(&button, &tip, 0);
         actions.push(action);
         button.connect_clicked({
-            let session = services.session.clone();
+            let services = services.clone();
             let window = window.downgrade();
             let menu = Rc::downgrade(&menu);
             let label = *label;
@@ -148,7 +148,7 @@ pub fn build(
                     }
                     return;
                 }
-                run(&session, label);
+                run(&services, label);
                 if let Some(window) = window.upgrade() {
                     window.set_visible(false);
                 }
@@ -331,15 +331,15 @@ pub fn build(
     screen
 }
 
-fn run(session: &Session, label: &str) {
+fn run(services: &Services, label: &str) {
     match label {
-        "Lock" => session.lock(),
-        "Sleep" => session.suspend(),
-        "Logout" => session.logout(),
-        "Hibernate" => session.hibernate(),
-        "Shutdown" => session.poweroff(),
-        "Reboot" => session.reboot(),
-        _ => session.reboot_to_firmware(),
+        "Lock" => services.session.lock(),
+        "Sleep" => services.session.suspend(),
+        "Logout" => services.exits.request(Exit::Logout),
+        "Hibernate" => services.session.hibernate(),
+        "Shutdown" => services.exits.request(Exit::Poweroff),
+        "Reboot" => services.exits.request(Exit::Reboot),
+        _ => services.exits.request(Exit::RebootToFirmware),
     }
 }
 
@@ -375,7 +375,7 @@ struct BootMenu {
     rows: RefCell<Vec<Rc<SessionAction>>>,
     generation: Cell<u64>,
     theme: SharedTheme,
-    session: Rc<Session>,
+    exits: Rc<ExitCoordinator>,
     window: glib::WeakRef<gtk4::ApplicationWindow>,
 }
 
@@ -459,11 +459,11 @@ impl BootMenu {
         });
         row.button.add_controller(focus_controller);
         row.button.connect_clicked({
-            let session = self.session.clone();
+            let exits = self.exits.clone();
             let window = self.window.clone();
             let number = entry.number;
             move |_| {
-                session.reboot_into(number);
+                exits.request(Exit::RebootInto(number));
                 if let Some(window) = window.upgrade() {
                     window.set_visible(false);
                 }

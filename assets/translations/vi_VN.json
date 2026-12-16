@@ -1813,5 +1813,15 @@
   "Delete stored history": "Xóa lịch sử đã lưu",
   "Delete the clipboard history?": "Xóa lịch sử bảng nhớ tạm?",
   "Every stored copy is removed for good": "Mọi bản sao đã lưu sẽ bị xóa vĩnh viễn",
-  "Answer": "Câu trả lời"
+  "Answer": "Câu trả lời",
+  "Programs are keeping you from logging out": "Chương trình đang ngăn bạn đăng xuất",
+  "Programs are keeping you from shutting down": "Chương trình đang ngăn bạn tắt máy",
+  "Programs are keeping you from restarting": "Chương trình đang ngăn bạn khởi động lại",
+  "Log out anyway": "Vẫn đăng xuất",
+  "Shut down anyway": "Vẫn tắt máy",
+  "Restart anyway": "Vẫn khởi động lại",
+  "and %1 more windows": ["và %1 cửa sổ nữa"],
+  "You will be logged out once they close.": "Bạn sẽ tự động đăng xuất khi chúng đóng lại.",
+  "The computer will shut down by itself once they close.": "Máy tính sẽ tự tắt khi chúng đóng lại.",
+  "The computer will restart by itself once they close.": "Máy tính sẽ tự khởi động lại khi chúng đóng lại."
 }

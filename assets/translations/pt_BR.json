@@ -1813,5 +1813,15 @@
   "Delete stored history": "Excluir o histórico salvo",
   "Delete the clipboard history?": "Excluir o histórico da área de transferência?",
   "Every stored copy is removed for good": "Todas as cópias salvas são removidas definitivamente",
-  "Answer": "Resposta"
+  "Answer": "Resposta",
+  "Programs are keeping you from logging out": "Programas estão impedindo você de sair",
+  "Programs are keeping you from shutting down": "Programas estão impedindo você de desligar",
+  "Programs are keeping you from restarting": "Programas estão impedindo você de reiniciar",
+  "Log out anyway": "Sair mesmo assim",
+  "Shut down anyway": "Desligar mesmo assim",
+  "Restart anyway": "Reiniciar mesmo assim",
+  "and %1 more windows": ["e mais %1 janela", "e mais %1 janelas"],
+  "You will be logged out once they close.": "Você será desconectado quando eles forem fechados.",
+  "The computer will shut down by itself once they close.": "O computador será desligado sozinho quando eles forem fechados.",
+  "The computer will restart by itself once they close.": "O computador será reiniciado sozinho quando eles forem fechados."
 }
