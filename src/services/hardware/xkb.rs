@@ -8,7 +8,6 @@ use std::time::Duration;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::hyprland::hypr::{self, Events};
 use crate::platform::hyprland::lockkeys;
-use crate::services::hyprland::lockkeys::write_lock_keys;
 
 const BASE_LAYOUTS: &str = "/usr/share/X11/xkb/rules/base.lst";
 const SETTLE_DELAY: Duration = Duration::from_millis(120);
@@ -68,7 +67,6 @@ impl Xkb {
         };
         xkb.fetch_layouts();
         xkb.refresh_locks();
-        write_lock_keys();
 
         events
             .subscribe({

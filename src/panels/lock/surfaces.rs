@@ -1,4 +1,5 @@
 use gtk4::gdk;
+use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
@@ -6,13 +7,16 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use super::scene::Scene;
-use super::{Lock, Target};
+use super::wallpaper::LockWallpaper;
+use super::{Context, Target};
 use crate::core::config;
 use crate::core::i18n::tr;
 use crate::core::listeners::Subscription;
 use crate::core::scope::Scope;
 use crate::panels::bar::tray;
 use crate::platform::security::pam;
+use crate::services::hardware::battery::Battery;
+use crate::services::hardware::xkb::Xkb;
 use crate::ui::anim::{EMPHASIZED_DECEL, EXPRESSIVE_EFFECTS, EXPRESSIVE_FAST, Tween};
 use crate::ui::shapes::{self, Shape};
 use crate::ui::theme::{SharedTheme, Theme, pixel_size, queue_draw_all};
@@ -202,7 +206,7 @@ fn frame_time(widget: &impl IsA<gtk4::Widget>) -> i64 {
         .unwrap_or_else(glib::monotonic_time)
 }
 
-fn display_name() -> String {
+pub(super) fn display_name() -> String {
     let user = glib::user_name().to_string_lossy().into_owned();
     std::fs::read_to_string("/etc/passwd")
         .ok()
@@ -252,6 +256,21 @@ fn pair(icon: &str, start: i32) -> (gtk4::Box, gtk4::Label, gtk4::Label) {
     text::set_color(&label, "colOnSurfaceVariant");
     row.append(&Centered::new(&label));
     (row, symbol, label)
+}
+
+pub(super) struct SurfaceSources<'a> {
+    pub(super) theme: &'a SharedTheme,
+    pub(super) context: &'a Rc<Context>,
+    pub(super) wallpaper: &'a Rc<LockWallpaper>,
+    pub(super) battery: &'a Battery,
+    pub(super) xkb: &'a Xkb,
+    pub(super) tray_bus: Option<&'a gio::DBusConnection>,
+}
+
+pub(super) struct SurfaceCallbacks {
+    pub(super) on_submit: Rc<dyn Fn(bool)>,
+    pub(super) on_suspend: Rc<dyn Fn()>,
+    pub(super) on_power: Rc<dyn Fn(Target)>,
 }
 
 pub(super) struct Surface {
@@ -432,10 +451,15 @@ fn mix(from: gdk::RGBA, to: gdk::RGBA, part: f64) -> gdk::RGBA {
     )
 }
 
-impl Lock {
-    pub(super) fn surface(self: &Rc<Self>, monitor: &gdk::Monitor) -> Rc<Surface> {
-        let theme = &self.palette.theme;
-        let context = &self.context;
+impl Surface {
+    pub(super) fn new(
+        monitor: &gdk::Monitor,
+        sources: &SurfaceSources,
+        callbacks: SurfaceCallbacks,
+        should_animate_zoom: bool,
+    ) -> Rc<Self> {
+        let theme = sources.theme;
+        let context = sources.context;
 
         let field = gtk4::Text::with_buffer(&gtk4::PasswordEntryBuffer::new());
         field.add_css_class("lock-field");
@@ -476,7 +500,6 @@ impl Lock {
         main_frame.append(&confirm_button);
 
         let (name_pair, _, name_label) = pair("account_circle", NAME_START);
-        name_label.set_text(&display_name());
         let layout_row = gtk4::Box::new(gtk4::Orientation::Horizontal, LAYOUT_SPACING);
         layout_row.set_margin_end(LAYOUT_END);
         let keyboard_icon = text::symbol_filled("keyboard_alt", pixel_size::HUGE as f64, 1.0);
@@ -489,7 +512,7 @@ impl Lock {
         left_frame.append(&name_pair);
         left_frame.append(&layout_row);
         let scope = Scope::default();
-        if let Some(bus) = &self.services.session_bus {
+        if let Some(bus) = sources.tray_bus {
             let fcitx = tray::build(
                 bus,
                 &config::current(),
@@ -552,7 +575,7 @@ impl Lock {
             notice_frame.upcast_ref(),
         );
         islands.set_opacity(0.0);
-        let scene = Scene::new(theme, monitor, &self.wallpaper, !self.is_granted.get());
+        let scene = Scene::new(theme, monitor, sources.wallpaper, should_animate_zoom);
         scene.root.add_overlay(&islands);
         let window = gtk4::Window::new();
         window.add_css_class("lock-surface");
@@ -616,7 +639,8 @@ impl Lock {
         let refresh = {
             let surface = Rc::downgrade(&surface);
             let context = Rc::downgrade(context);
-            let services = self.services.clone();
+            let battery = sources.battery.clone();
+            let xkb = sources.xkb.clone();
             let keyboard = keyboard.clone();
             move || {
                 let (Some(surface), Some(context)) = (surface.upgrade(), context.upgrade()) else {
@@ -648,6 +672,7 @@ impl Lock {
                 let mut caret = surface.caret.get();
                 caret.retarget(CHAR_SIZE * surface.field.position() as f64, now);
                 surface.caret.set(caret);
+                name_label.set_text(&context.display_name.borrow());
                 fingerprint_box.set_visible(context.is_fingerprint_active.get());
                 if config::value_bool("/lock/materialShapeChars", true) {
                     surface.field.remove_css_class("plain");
@@ -698,7 +723,7 @@ impl Lock {
                 surface
                     .reboot_button
                     .set_toggled(target == Some(Target::Reboot));
-                let charge = services.battery.charge.get();
+                let charge = battery.charge.get();
                 battery_pair.set_visible(charge.is_available);
                 let is_charging = charge.is_charging();
                 battery_icon.set_text(if is_charging {
@@ -716,7 +741,7 @@ impl Lock {
                 };
                 text::set_color(&battery_icon, tone);
                 text::set_color(&battery_level_label, tone);
-                layout_code_label.set_text(&services.xkb.current_code.borrow().to_uppercase());
+                layout_code_label.set_text(&xkb.current_code.borrow().to_uppercase());
                 let power_buttons = [
                     (&power_icon, &surface.power_button),
                     (&reboot_icon, &surface.reboot_button),
@@ -769,7 +794,7 @@ impl Lock {
         surface
             .subscriptions
             .borrow_mut()
-            .push(self.services.battery.subscribe({
+            .push(sources.battery.subscribe({
                 let refresh = Rc::downgrade(&refresh);
                 move || {
                     if let Some(refresh) = refresh.upgrade() {
@@ -780,7 +805,7 @@ impl Lock {
         surface
             .subscriptions
             .borrow_mut()
-            .push(self.services.xkb.subscribe({
+            .push(sources.xkb.subscribe({
                 let refresh = Rc::downgrade(&refresh);
                 move || {
                     if let Some(refresh) = refresh.upgrade() {
@@ -834,49 +859,29 @@ impl Lock {
             });
         }
         field.connect_activate({
-            let lock = Rc::downgrade(self);
+            let context = Rc::downgrade(context);
+            let on_submit = callbacks.on_submit.clone();
             move |_| {
-                if let Some(lock) = lock.upgrade() {
-                    let should_also_inhibit = lock.context.is_ctrl_held.get();
-                    lock.try_unlock(should_also_inhibit);
+                if let Some(context) = context.upgrade() {
+                    on_submit(context.is_ctrl_held.get());
                 }
             }
         });
         confirm_button.connect_clicked({
-            let lock = Rc::downgrade(self);
-            move |_| {
-                if let Some(lock) = lock.upgrade() {
-                    lock.try_unlock(false);
-                }
-            }
+            let on_submit = callbacks.on_submit;
+            move |_| on_submit(false)
         });
         sleep_button.connect_clicked({
-            let session = self.services.session.clone();
-            move |_| session.suspend()
+            let on_suspend = callbacks.on_suspend;
+            move |_| on_suspend()
         });
         for (button, target) in [
             (&power_button, Target::Poweroff),
             (&reboot_button, Target::Reboot),
         ] {
             button.connect_clicked({
-                let lock = Rc::downgrade(self);
-                move |_| {
-                    let Some(lock) = lock.upgrade().filter(|lock| !lock.is_unlocking()) else {
-                        return;
-                    };
-                    if !config::value_bool("/lock/security/requirePasswordToPower", false) {
-                        lock.run_target(target, None);
-                        return;
-                    }
-                    let context = &lock.context;
-                    if context.target.get() == Some(target) {
-                        context.target.set(None);
-                    } else {
-                        context.target.set(Some(target));
-                        context.focus_requested.notify();
-                    }
-                    context.changed.notify();
-                }
+                let on_power = callbacks.on_power.clone();
+                move |_| on_power(target)
             });
         }
 

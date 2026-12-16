@@ -31,6 +31,7 @@ use crate::services::hyprland::fullscreen::Fullscreen;
 use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
 use crate::services::hyprland::hyprstate::HyprState;
+use crate::services::hyprland::lockkeys::write_lock_keys;
 use crate::services::hyprland::screencolor::ScreenColor;
 use crate::services::hyprland::shellkeys::ShellKeyWriter;
 use crate::services::hyprland::steamgames::SteamGameDetector;
@@ -173,6 +174,7 @@ impl Services {
         location.start_load_timeout();
         let bluez = Bluez::new(system.clone());
         floatfit::start(&events);
+        write_lock_keys();
         let services = Services {
             bluez_agent: BluezAgent::new(system.clone(), &bluez),
             _bluez_player: BluezPlayer::new(system.clone(), &bluez, &mpris),

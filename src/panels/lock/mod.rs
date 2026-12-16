@@ -26,7 +26,7 @@ use crate::services::Services;
 use crate::ui::theme::SharedTheme;
 use keyring::unlock_keyring;
 use palette::LockPalette;
-use surfaces::Surface;
+use surfaces::{Surface, SurfaceCallbacks, SurfaceSources, display_name};
 use wallpaper::LockWallpaper;
 
 const PAM_SERVICE: &str = "login";
@@ -57,6 +57,7 @@ struct Context {
     target: Cell<Option<Target>>,
     should_also_inhibit: Cell<bool>,
     is_ctrl_held: Cell<bool>,
+    display_name: RefCell<String>,
     attempt: Cell<u64>,
     clear_timer: Cell<Option<glib::SourceId>>,
     changed: Listeners,
@@ -109,6 +110,16 @@ impl Context {
         self.target.set(None);
         self.is_in_progress.set(false);
         self.replace_text(String::new());
+        self.changed.notify();
+    }
+
+    fn toggle_target(&self, target: Target) {
+        if self.target.get() == Some(target) {
+            self.target.set(None);
+        } else {
+            self.target.set(Some(target));
+            self.focus_requested.notify();
+        }
         self.changed.notify();
     }
 
@@ -736,6 +747,17 @@ impl Lock {
         }
     }
 
+    fn press_power(self: &Rc<Self>, target: Target) {
+        if self.is_unlocking() {
+            return;
+        }
+        if config::value_bool("/lock/security/requirePasswordToPower", false) {
+            self.context.toggle_target(target);
+        } else {
+            self.run_target(target, None);
+        }
+    }
+
     fn is_unlocking(&self) -> bool {
         self.unlock_timer.borrow().is_some()
     }
@@ -814,6 +836,41 @@ impl Lock {
         }
     }
 
+    fn create_surface(self: &Rc<Self>, monitor: &gdk::Monitor) -> Rc<Surface> {
+        self.context.display_name.replace(display_name());
+        let sources = SurfaceSources {
+            theme: &self.palette.theme,
+            context: &self.context,
+            wallpaper: &self.wallpaper,
+            battery: &self.services.battery,
+            xkb: &self.services.xkb,
+            tray_bus: self.services.session_bus.as_ref(),
+        };
+        let callbacks = SurfaceCallbacks {
+            on_submit: Rc::new({
+                let lock = Rc::downgrade(self);
+                move |should_also_inhibit| {
+                    if let Some(lock) = lock.upgrade() {
+                        lock.try_unlock(should_also_inhibit);
+                    }
+                }
+            }),
+            on_suspend: Rc::new({
+                let session = self.services.session.clone();
+                move || session.suspend()
+            }),
+            on_power: Rc::new({
+                let lock = Rc::downgrade(self);
+                move |target| {
+                    if let Some(lock) = lock.upgrade() {
+                        lock.press_power(target);
+                    }
+                }
+            }),
+        };
+        Surface::new(monitor, &sources, callbacks, !self.is_granted.get())
+    }
+
     fn cover(self: &Rc<Self>, monitor: &gdk::Monitor) {
         let Some(instance) = self.instance.borrow().clone() else {
             return;
@@ -826,7 +883,7 @@ impl Lock {
         if is_covered || !monitor.is_valid() {
             return;
         }
-        let surface = self.surface(monitor);
+        let surface = self.create_surface(monitor);
         self.surfaces.borrow_mut().push(surface.clone());
         let was_granted = self.is_granted.get();
         instance.assign(&surface.window, monitor);
@@ -966,6 +1023,24 @@ mod tests {
                 "{stall:?} {replacement_count}"
             );
         }
+    }
+
+    #[test]
+    fn a_second_click_on_a_power_button_disarms_it() {
+        let context = Context::default();
+        let focus_count = Rc::new(Cell::new(0));
+        let _subscription = context.focus_requested.add({
+            let focus_count = focus_count.clone();
+            move || focus_count.set(focus_count.get() + 1)
+        });
+        context.toggle_target(Target::Reboot);
+        assert!(context.target() == Target::Reboot);
+        context.toggle_target(Target::Poweroff);
+        assert!(context.target() == Target::Poweroff);
+        assert_eq!(focus_count.get(), 2);
+        context.toggle_target(Target::Poweroff);
+        assert!(context.target() == Target::Unlock);
+        assert_eq!(focus_count.get(), 2);
     }
 
     #[test]
