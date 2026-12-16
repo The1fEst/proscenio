@@ -1,3 +1,4 @@
+use gtk4::gio;
 use gtk4::glib;
 use proscenio_protocol::catalog::{self, Feature};
 use proscenio_protocol::{Decoder, OUTDATED_SYSTEM_STATUS};
@@ -8,12 +9,22 @@ use std::rc::Rc;
 
 use super::manager::{aur_query, package_manager};
 use super::output::{decode_events, exit_code, watch_output};
-use super::runner::FAILED_STATUS;
+use super::runner::{FAILED_STATUS, LoggedCommand};
 use super::updateprogress::UpdateProgress;
 use super::{HELPER, Job, Review, Updates};
 use crate::core::process;
+use crate::platform::security::keysource::KeySource;
+use crate::platform::security::secretservice::SecretService;
 
 const MISSING_STATUS: i32 = 127;
+pub const KEYRING_PACKAGE: &str = "oo7";
+const KEYRING_SERVICE_COMMAND: [&str; 5] = [
+    "systemctl",
+    "--user",
+    "enable",
+    "--now",
+    "oo7-daemon.service",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Availability {
@@ -21,12 +32,20 @@ pub enum Availability {
     Repositories,
     Aur,
     AurWithoutHelper,
+    OtherKeyring,
+}
+
+impl Availability {
+    pub fn is_installable(self) -> bool {
+        matches!(self, Availability::Repositories | Availability::Aur)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackageState {
     missing_packages: HashSet<String>,
     packages_in_repositories: HashSet<String>,
+    has_keyring_service: bool,
 }
 
 impl PackageState {
@@ -38,6 +57,9 @@ impl PackageState {
             .peekable();
         if missing_packages.peek().is_none() {
             return Availability::Present;
+        }
+        if self.has_keyring_service && feature.packages.contains(&KEYRING_PACKAGE) {
+            return Availability::OtherKeyring;
         }
         if missing_packages.all(|package| self.packages_in_repositories.contains(*package)) {
             return Availability::Repositories;
@@ -92,10 +114,24 @@ pub async fn load_package_state() -> Option<PackageState> {
         .filter(|name| missing_packages.contains(*name))
         .map(str::to_owned)
         .collect();
+    let has_keyring_service = gio::spawn_blocking(|| {
+        let session_bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok();
+        !SecretService::new(session_bus).is_absent()
+    })
+    .await
+    .unwrap_or(true);
     Some(PackageState {
         missing_packages,
         packages_in_repositories,
+        has_keyring_service,
     })
+}
+
+fn find_service_command(installed_packages: &[String]) -> Option<[&'static str; 5]> {
+    installed_packages
+        .iter()
+        .any(|package| package == KEYRING_PACKAGE)
+        .then_some(KEYRING_SERVICE_COMMAND)
 }
 
 fn reports_outdated_system(wait_status: i32) -> bool {
@@ -176,6 +212,7 @@ impl Updates {
             }
         };
         let updates = self.clone();
+        let service_command = find_service_command(packages);
         watch_output(
             stdout,
             glib::Pid(child.id() as i32),
@@ -184,22 +221,57 @@ impl Updates {
                 updates
                     .is_system_outdated
                     .set(reports_outdated_system(status));
-                if status != 0 || review.aur_packages.is_empty() {
+                if status != 0 {
                     updates.end(status);
                     return;
                 }
-                if !has_aur_helper() {
-                    updates.push_log("No paru or yay: the AUR packages are not installed");
-                    updates.end(FAILED_STATUS);
-                    return;
-                }
-                if !updates.start_session(Job::Install, review, None) {
-                    updates.push_log("Could not start the installation");
-                    updates.end(FAILED_STATUS);
+                match service_command {
+                    Some(command) => updates.enable_service(&command, review),
+                    None => updates.install_from_aur(review),
                 }
             },
         );
         true
+    }
+
+    fn enable_service(&self, command: &[&str], review: Review) {
+        let updates = self.clone();
+        let child_pid = self.run_logged(
+            &LoggedCommand {
+                text: command.join(" "),
+                line: command.iter().map(|word| (*word).to_owned()).collect(),
+                current_dir: None,
+                environment: Vec::new(),
+            },
+            |_| {},
+            move |status| {
+                if status == 0 {
+                    updates.install_from_aur(review);
+                } else {
+                    updates.end(status);
+                }
+            },
+        );
+        if child_pid.is_none() {
+            self.push_log("Could not start systemctl");
+            self.end(FAILED_STATUS);
+        }
+    }
+
+    fn install_from_aur(&self, review: Review) {
+        if review.aur_packages.is_empty() {
+            self.end(0);
+            return;
+        }
+        if !has_aur_helper() {
+            self.push_log("No paru or yay: the AUR packages are not installed");
+            self.end(FAILED_STATUS);
+            return;
+        }
+        if !self.start_session(Job::Install, review, None) {
+            self.push_log("Could not start the installation");
+            self.end(FAILED_STATUS);
+        }
     }
 }
 
@@ -219,6 +291,7 @@ mod tests {
         let state = PackageState {
             missing_packages: collect_names(&["mpvpaper", "ffmpeg", "cava", "satty"]),
             packages_in_repositories: collect_names(&["ffmpeg", "cava", "satty"]),
+            has_keyring_service: true,
         };
         let cases = [
             (&["networkmanager"][..], true, Availability::Present),
@@ -257,6 +330,62 @@ mod tests {
                 vec!["mpvpaper".to_owned()]
             )
         );
+    }
+
+    #[test]
+    fn oo7_is_offered_only_when_nothing_else_serves_the_keyring() {
+        let keyring = Feature {
+            summary: "",
+            packages: &["oo7"],
+        };
+        let wave = Feature {
+            summary: "",
+            packages: &["cava"],
+        };
+        let cases = [
+            (&["cava"][..], false, Availability::Present, false),
+            (&["cava"][..], true, Availability::Present, false),
+            (
+                &["cava", "oo7"][..],
+                true,
+                Availability::OtherKeyring,
+                false,
+            ),
+            (
+                &["cava", "oo7"][..],
+                false,
+                Availability::Repositories,
+                true,
+            ),
+        ];
+        for (missing_packages, has_keyring_service, expected, is_installable) in cases {
+            let state = PackageState {
+                missing_packages: collect_names(missing_packages),
+                packages_in_repositories: collect_names(missing_packages),
+                has_keyring_service,
+            };
+            for has_aur_helper in [false, true] {
+                let availability = state.find_availability(&keyring, has_aur_helper);
+                assert_eq!(availability, expected, "{missing_packages:?}");
+                assert_eq!(availability.is_installable(), is_installable);
+                assert_eq!(
+                    state.find_availability(&wave, has_aur_helper),
+                    Availability::Repositories
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_keyring_service_is_enabled_after_an_installation_with_oo7() {
+        let find = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+            find_service_command(&names).map(|command| command.join(" "))
+        };
+        let command = "systemctl --user enable --now oo7-daemon.service";
+        assert_eq!(find(&["oo7"]).as_deref(), Some(command));
+        assert_eq!(find(&["cava", "oo7", "ufw"]).as_deref(), Some(command));
+        assert_eq!(find(&["cava", "ufw"]), None);
     }
 
     #[test]

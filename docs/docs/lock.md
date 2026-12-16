@@ -204,9 +204,10 @@ suspends at once either way.
 ### The keyring
 
 With `lock.security.unlockKeyring` on (the default), unlocking with a password also unlocks the
-GNOME keyring with it:
+keyring of the Secret Service, such as GNOME Keyring or
+[oo7](installing.md#services-on-the-session-bus), with it:
 
-- If the `login` keyring is locked, proscenio unlocks it in the running `gnome-keyring-daemon`.
+- If the `login` keyring is locked, proscenio unlocks it in the running service.
 - If there is no `login` keyring, proscenio creates one with that password, labels it "Login", and
   makes it the default keyring when none is set.
 - A keyring password prompt that waited while the screen was locked is answered with the same
@@ -277,4 +278,6 @@ because a D-Bus verification can be stopped when the password unlocks first, and
 
 The keyring is unlocked over the Secret Service API on the session bus: `UnlockWithMasterPassword`
 or `CreateWithMasterPassword` on `org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface`, inside
-a `plain` session. A keyring created this way lives at `/org/freedesktop/secrets/collection/login`.
+a `plain` session. GNOME Keyring and oo7 both have this interface; another Secret Service without it
+keeps its keyring as it is. A keyring created this way lives at
+`/org/freedesktop/secrets/collection/login`.

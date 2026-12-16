@@ -15,7 +15,6 @@ const fn tool(program: &'static str, package: &'static str) -> Tool {
 }
 
 pub const CLIPHIST: Tool = tool("cliphist", "cliphist");
-pub const GNOME_KEYRING: Tool = tool("gnome-keyring-daemon", "gnome-keyring");
 pub const GRIM: Tool = tool("grim", "grim");
 pub const HYPRIDLE: Tool = tool("hypridle", "hypridle");
 pub const HYPRLOCK: Tool = tool("hyprlock", "hyprlock");

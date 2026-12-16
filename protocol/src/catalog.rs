@@ -62,7 +62,7 @@ pub const GROUPS: &[Group] = &[
         features: &[
             Feature::new("Blanking, locking and suspending when idle", &["hypridle"]),
             Feature::new("Locking with hyprlock", &["hyprlock"]),
-            Feature::new("Unlocking the keyring with the session", &["gnome-keyring"]),
+            Feature::new("Unlocking the keyring with the session", &["oo7"]),
             Feature::new("Colors from JPEG wallpapers", &["libjpeg-turbo"]),
             Feature::new("Video wallpapers", &["mpvpaper", "ffmpeg"]),
             Feature::new(

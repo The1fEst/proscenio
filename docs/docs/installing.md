@@ -193,11 +193,22 @@ works without it.
 
 ## Services on the session bus
 
-Optional; without it the feature does not appear.
+Both are optional.
 
 | Service | What needs it |
 |---|---|
-| Evolution Data Server (`evolution-data-server`) | the events in the [calendar panel](calendar.md) and the [Calendars](settings-system.md#calendars) settings, where the shell selects, adds and removes the calendars |
+| Evolution Data Server (`evolution-data-server`) | the events in the [calendar panel](calendar.md) and the [Calendars](settings-system.md#calendars) settings, where the shell selects, adds and removes the calendars; without it they do not appear |
+| Secret Service (`org.freedesktop.secrets`), such as GNOME Keyring (`gnome-keyring`) or oo7 (`oo7`) | [encrypting](files.md#encryption) the shell's personal files, which are plain without it, and [unlocking the keyring](lock.md#the-keyring) with the session |
+
+Only one program can own `org.freedesktop.secrets`. GNOME Keyring needs no setup.
+[System › Optional features](settings-system.md#optional-features) offers oo7 when no other program
+serves the name, and enables its service after installing it. [Switching to oo7](switching-to-oo7.md)
+describes how to replace a keyring that is already there. After installing oo7 by hand, enable the
+service, which then serves from the next login:
+
+```bash
+systemctl --user enable oo7-daemon
+```
 
 ## Programs called on demand
 
@@ -217,7 +228,6 @@ AUR carry; and `paru` and `yay`.
 | `easyeffects` | easyeffects | the EasyEffects toggle does nothing |
 | `efibootmgr` | efibootmgr | the session screen has no **Reboot into…** button |
 | `flatpak` | flatpak | the update count leaves out Flatpak apps, and the Flatpak setting and lists do not appear |
-| `gnome-keyring-daemon` | gnome-keyring | unlocking leaves the keyring as it is, and the shell's personal files are not [encrypted](files.md#encryption) |
 | `grim`, `magick`, `wl-copy`, `satty` | grim, imagemagick, wl-clipboard, satty | screenshots and the snip actions fail |
 | `hypridle` | hypridle | the session never blanks, locks or suspends on its own |
 | `hyprlock` | hyprlock | the session always locks with proscenio's own lock screen |

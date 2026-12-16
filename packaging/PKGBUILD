@@ -29,6 +29,9 @@ depends=(
   'make'
   'pkgconf'
 )
+optdepends=(
+  'org.freedesktop.secrets: encrypted personal files, unlocking the keyring with the session'
+)
 makedepends=(
   'cargo'
   'python'

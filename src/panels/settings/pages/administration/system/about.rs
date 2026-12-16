@@ -27,7 +27,7 @@ const BANNER_ICON: i32 = 80;
 const BANNER_LINES: i32 = 5;
 const LINKS_SPACING: i32 = 5;
 const REPOSITORY: &str = "https://github.com/The1fEst/proscenio";
-const DOCUMENTATION: &str = "https://the1fest.github.io/proscenio/";
+pub(super) const DOCUMENTATION: &str = "https://the1fest.github.io/proscenio/";
 const VERSION: &str = env!("PROSCENIO_VERSION");
 const LOGO_COLORS: [&str; 4] = [
     "m3onPrimaryFixedVariant",
@@ -347,7 +347,7 @@ fn link_markup(url: &str) -> String {
     format!("<a href=\"{url}\"><span underline=\"none\">{url}</span></a>")
 }
 
-fn open(url: &str) {
+pub(super) fn open(url: &str) {
     let _ = gtk4::gio::AppInfo::launch_default_for_uri(url, gtk4::gio::AppLaunchContext::NONE);
 }
 

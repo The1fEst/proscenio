@@ -127,8 +127,9 @@ which are in memory and go with the session. Album art is not stored at all.
 ### The key
 
 The key is a random 256-bit key in the default collection of the keyring, the Secret Service
-`org.freedesktop.secrets` that GNOME Keyring provides, for example. Its item is labeled `proscenio
-file encryption key` and has the attributes `application=proscenio` and `purpose=file-encryption`.
+`org.freedesktop.secrets` that GNOME Keyring or oo7 provides, for example. Its item is labeled
+`proscenio file encryption key` and has the attributes `application=proscenio` and
+`purpose=file-encryption`.
 The shell creates it when there is none, and never writes it anywhere else.
 
 What the shell does depends on the keyring:

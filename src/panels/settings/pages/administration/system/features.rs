@@ -5,10 +5,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use super::about;
 use super::updates::{add_progress, append_to_header};
 use crate::core::i18n::tr;
 use crate::panels::settings::content::{Context, Page};
-use crate::services::updates::features::{self, Availability, PackageState};
+use crate::services::updates::features::{self, Availability, KEYRING_PACKAGE, PackageState};
 use crate::services::updates::{Job, Updates};
 use crate::ui::theme::{pixel_size, rounding};
 use crate::ui::widgets::display::text;
@@ -18,12 +19,15 @@ use crate::ui::widgets::layout::centered::Centered;
 const ROW_HEIGHT: i32 = 56;
 const ROW_PADDING: i32 = 12;
 const ROW_SPACING: i32 = 12;
+const BUTTON_SPACING: i32 = 4;
+const KEYRING_GUIDE: &str = "docs/switching-to-oo7";
 
 struct FeatureRow {
     feature: &'static Feature,
     button: RippleButton,
     check_box: gtk4::Label,
     detail_label: gtk4::Label,
+    guide_button: Option<RippleButton>,
 }
 
 pub fn build(context: &Context) -> Rc<Page> {
@@ -56,10 +60,9 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
             let selected_features: Vec<&Feature> = catalog::features()
                 .filter(|feature| {
                     selected_summaries.contains(feature.summary)
-                        && matches!(
-                            state.find_availability(feature, has_aur_helper),
-                            Availability::Repositories | Availability::Aur
-                        )
+                        && state
+                            .find_availability(feature, has_aur_helper)
+                            .is_installable()
                 })
                 .collect();
             let (repository_packages, aur_packages) = state.split_missing(&selected_features);
@@ -126,13 +129,13 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
                 let availability = state
                     .as_ref()
                     .map(|state| state.find_availability(row.feature, has_aur_helper.get()));
-                let is_selectable = matches!(
-                    availability,
-                    Some(Availability::Repositories | Availability::Aur)
-                );
+                let is_selectable = availability.is_some_and(Availability::is_installable);
                 let is_checked = is_selectable && selected_summaries.contains(row.feature.summary);
                 has_selection |= is_checked;
                 row.button.set_sensitive(is_selectable && !is_installing);
+                if let Some(guide_button) = &row.guide_button {
+                    guide_button.set_visible(availability == Some(Availability::OtherKeyring));
+                }
                 let is_box_checked = is_checked || availability == Some(Availability::Present);
                 row.check_box.set_text(if is_box_checked {
                     "check_box"
@@ -145,16 +148,14 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
                     if is_box_checked { 1.0 } else { 0.0 },
                 );
                 let packages = row.feature.packages.join(", ");
-                let status = match availability {
-                    Some(Availability::Present) => tr("Installed"),
-                    Some(Availability::Aur) => tr("AUR"),
-                    Some(Availability::AurWithoutHelper) => tr("Needs paru or yay"),
-                    Some(Availability::Repositories) | None => String::new(),
-                };
-                row.detail_label.set_text(&if status.is_empty() {
-                    packages
-                } else {
-                    format!("{packages} · {status}")
+                row.detail_label.set_text(&match availability {
+                    Some(Availability::Present) => format!("{packages} · {}", tr("Installed")),
+                    Some(Availability::Aur) => format!("{packages} · {}", tr("AUR")),
+                    Some(Availability::AurWithoutHelper) => {
+                        format!("{packages} · {}", tr("Needs paru or yay"))
+                    }
+                    Some(Availability::OtherKeyring) => tr("Another keyring is installed"),
+                    Some(Availability::Repositories) | None => packages,
                 });
             }
             install_button.set_sensitive(has_selection && updates.can_start(Job::Install));
@@ -262,11 +263,39 @@ fn build_feature_row(page: &Page, parent: &gtk4::Box, feature: &'static Feature)
     lines.append(&Centered::filling_width(&detail_label));
     row.append(&lines);
     button.set_content(&row, ROW_PADDING, 0);
-    parent.append(&button);
+    button.set_hexpand(true);
+    let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, BUTTON_SPACING);
+    buttons.append(&button);
+    parent.append(&buttons);
+    let guide_button = feature.packages.contains(&KEYRING_PACKAGE).then(|| {
+        let guide_button =
+            page.square_icon_button(&buttons, "auto_stories", &tr("Documentation"), || {
+                about::open(&format!("{}{KEYRING_GUIDE}", about::DOCUMENTATION));
+            });
+        guide_button.set_valign(gtk4::Align::Center);
+        guide_button.set_visible(false);
+        guide_button
+    });
     FeatureRow {
         feature,
         button,
         check_box,
         detail_label,
+        guide_button,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn the_keyring_guide_is_a_documentation_page() {
+        let page = format!("docs/{KEYRING_GUIDE}.md");
+        assert!(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(&page).is_file(),
+            "{page}"
+        );
     }
 }

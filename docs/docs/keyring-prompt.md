@@ -1,15 +1,15 @@
 ---
 title: Keyring prompt
 sidebar_label: Keyring prompt
-description: How proscenio serves as the gcr system prompter for gnome-keyring and other gcr clients, the D-Bus protocol and secret exchange behind it, and how the lock screen answers keyring prompts.
+description: How proscenio serves as the gcr system prompter for GNOME Keyring, oo7 and other clients, the D-Bus protocol and secret exchange behind it, and how the lock screen answers keyring prompts.
 ---
 
 # Keyring prompt
 
-gnome-keyring does not draw its own dialogs. When it needs a password, to unlock a keyring or to
-choose the password of one being created, it asks the system prompter on the session bus, and so do
-other gcr clients such as `pinentry-gnome3`. proscenio is that prompter: the question appears in the
-shell's own dialog, on every monitor.
+Keyring services such as GNOME Keyring and oo7 do not draw their own dialogs. When one needs a
+password, to unlock a keyring or to choose the password of one being created, it asks the system
+prompter on the session bus, and so do gcr clients such as `pinentry-gnome3`. proscenio is that
+prompter: the question appears in the shell's own dialog, on every monitor.
 
 ![The keyring prompt asking for a password to unlock a keyring](/img/screenshots/keyring-prompt.webp)
 
@@ -31,7 +31,7 @@ A caller runs one prompt per callback object it exports, which implements
    holds `choice-chosen` when the prompt offers a choice, and `password-strength` when it asks to
    choose a password: 0 for an empty one, 1 otherwise. For a password, the exchange carries it
    encrypted.
-4. The caller may perform the prompt again, as gnome-keyring does after a wrong password with
+4. The caller may perform the prompt again, as GNOME Keyring does after a wrong password with
    `warning` set, or end it with `StopPrompting(o callback)`, which proscenio answers with the
    callback's `PromptDone()`.
 

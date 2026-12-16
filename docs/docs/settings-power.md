@@ -121,8 +121,9 @@ braces or a `#`. Without `hyprlock` a notice says the session always locks with 
 | Require password to power off/restart | makes the lock screen's power off and restart buttons ask for the password first; holding the power button still forces a shutdown | `lock.security.requirePasswordToPower`, off |
 | Also unlock keyring | unlocks the login keyring along with the session, useful when locking on startup stands in for a display manager | `lock.security.unlockKeyring`, on |
 
-Unlocking the keyring needs `gnome-keyring-daemon`; without it a notice says unlocking leaves the
-keyring as it is.
+Unlocking the keyring needs a Secret Service, such as GNOME Keyring or
+[oo7](installing.md#services-on-the-session-bus). When `org.freedesktop.secrets` is neither owned nor
+activatable on the session bus, a notice says unlocking leaves the keyring as it is.
 
 **Style: general**
 

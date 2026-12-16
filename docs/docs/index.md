@@ -43,6 +43,7 @@ proscenio runs only on Hyprland, and leans on it in three places:
 | [Building and installing](installing.md) | What proscenio needs, where it goes, how to start it, and the programs each feature calls |
 | [First run](first-run.md) | What the first start sets up and the welcome window |
 | [Files and folders](files.md) | Every file proscenio reads or writes |
+| [Switching to oo7](switching-to-oo7.md) | Replacing GNOME Keyring with oo7, and going back |
 | [Command line](command-line.md) | The subcommands of the `proscenio` binary |
 
 ## The shell
@@ -102,7 +103,7 @@ proscenio runs only on Hyprland, and leans on it in three places:
 | [Global shortcuts](shortcuts.md) | Every shortcut name and how to bind it in Hyprland |
 | [IPC](ipc.md) | Calling the running shell from scripts |
 | [Polkit agent](polkit.md) | The authentication dialog for polkit |
-| [Keyring prompt](keyring-prompt.md) | The password prompt for gnome-keyring and other gcr clients |
+| [Keyring prompt](keyring-prompt.md) | The password prompt for GNOME Keyring, oo7 and other gcr prompter clients |
 
 ## Internals
 

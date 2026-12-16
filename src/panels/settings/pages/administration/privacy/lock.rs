@@ -1,3 +1,4 @@
+use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use serde_json::Value;
@@ -12,6 +13,8 @@ use crate::panels::settings::pages::desktop::power::{
     IdleTimeout, check_hypridle_available, general_switch, idle_timeout_row,
 };
 use crate::platform::hyprland::hypridle::locks;
+use crate::platform::security::keysource::KeySource;
+use crate::platform::security::secretservice::SecretService;
 use crate::services::files::wallpapers::EXTENSIONS;
 use crate::services::hyprland::idleoptions::IdleOptions;
 
@@ -193,11 +196,14 @@ pub fn build(context: &Context) -> Rc<Page> {
             "Remember that on most devices one can always hold the power button to force shutdown\nThis only makes it a tiny bit harder for accidents to happen",
         ),
     );
-    page.tools_notice(
-        &security_section,
-        &[&tools::GNOME_KEYRING],
-        &tr("unlocking leaves the keyring as it is"),
-    );
+    let session_bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok();
+    if SecretService::new(session_bus).is_absent() {
+        page.notice(
+            &security_section,
+            "info",
+            &tr("No keyring service, such as GNOME Keyring or oo7, is running, so unlocking leaves the keyring as it is."),
+        );
+    }
     let keyring_switch = page.config_switch(
         &security_section,
         "key_vertical",

@@ -567,8 +567,15 @@ their state: **Installed** when each of them is installed or provided by an inst
 lists them; **AUR** when one is not; and **Needs paru or yay** when one is not and neither AUR
 helper is installed. Clicking anywhere on a row checks it. Installed rows show a checked box that
 cannot be changed, rows that need an AUR helper cannot be checked, and no row can while an
-installation runs. When `pacman` cannot tell, the
-section says **Could not check the packages** and no row can be checked.
+installation runs. When `pacman` cannot tell, the section says **Could not check the packages** and
+no row can be checked.
+
+The keyring row offers `oo7`. While `oo7` is not installed and `org.freedesktop.secrets` is owned or
+activatable on the session bus, or the bus cannot be asked, the row says **Another keyring is
+installed** and cannot be checked, and the **Documentation** button beside it opens
+[Switching to oo7](switching-to-oo7.md). After installing `oo7`, the shell runs
+`systemctl --user enable --now oo7-daemon.service`, before the AUR packages of the same installation.
+When that fails, the installation ends as **Failed** with the reason in the log.
 
 **Install**, beside the title, installs the missing packages of the checked rows. Those in the
 repositories go first, through `pkexec /usr/lib/proscenio/proscenio-packages install` and their
