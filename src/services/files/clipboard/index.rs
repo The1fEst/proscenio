@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::entry::{Entry, EntryId};
+use super::entry::{ContentDigest, Entry, EntryId};
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Limits {
@@ -64,6 +64,25 @@ impl Index {
             .map(|entry| entry.id)
             .filter(|id| *id != newest_id)
             .collect()
+    }
+
+    pub fn find_content(&self, digest: &ContentDigest) -> Option<usize> {
+        self.entries
+            .iter()
+            .position(|entry| entry.digest == *digest)
+    }
+
+    pub fn compute_free_bytes(&self, limits: &Limits) -> u64 {
+        if self.entries.len() >= limits.entry_count {
+            return 0;
+        }
+        let stored_bytes: u64 = self
+            .entries
+            .iter()
+            .map(|entry| entry.size_bytes)
+            .filter(|size_bytes| *size_bytes <= limits.total_bytes)
+            .sum();
+        limits.total_bytes.saturating_sub(stored_bytes)
     }
 
     pub fn evict(&mut self, limits: &Limits) -> Vec<EntryId> {

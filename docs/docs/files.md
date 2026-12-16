@@ -104,7 +104,7 @@ The files in `generated/`:
 |---|---|
 | `~/.cache/proscenio/notifications.json.enc` | The notification history, at most 50 notifications, [encrypted](#encryption) |
 | `~/.cache/proscenio/notifications/<id>-<n>.png.enc` | Images that notifications send as raw pixels, [encrypted](#encryption), `<n>` being the number of the image request that wrote it, removed with the notification or when a newer image replaces it |
-| `~/.cache/proscenio/clipboard/` | The clipboard history, [encrypted](#encryption): one `<id>.enc` per copy with all its types, `<id>.thumbnail.enc` for an image, and `index.json.enc`. It holds at most 750 copies and 256 MiB unless the [Search page](settings.md#the-search-page) says otherwise, and the oldest are removed first; a type that would take a copy past 64 MiB, or past the size limit when that is lower, is left out. Copies a password manager marks as secret are not read, and with `search.clipboardHistory.enable` off no copy is. Clearing the history also deletes its [renamed files](#a-lost-key) |
+| `~/.cache/proscenio/clipboard/` | The clipboard history, [encrypted](#encryption): one `<id>.enc` per copy with all its types, `<id>.thumbnail.enc` for an image, and `index.json.enc`. It holds at most 750 copies and 256 MiB unless the [Search page](settings.md#the-search-page) says otherwise, and the oldest are removed first; a type that would take a copy past 64 MiB, or past the size limit when that is lower, is left out. Copies a password manager marks as secret are not read, and with `search.clipboardHistory.enable` off no copy is. Clearing the history also deletes its [renamed files](#a-lost-key) and a [cliphist database](#a-cliphist-database) |
 | `~/.cache/proscenio/clipboard-held/` | Copies made while the keyring is locked and `search.clipboardHistory.enable` is on, at most 50 and 64 MiB and never more than `clipboard/` may hold, encrypted with a key that only the running shell has. They move to `clipboard/` once the keyring is unlocked, and are lost when the shell exits before that |
 | `~/.cache/proscenio/package/` | The shell's own update: the downloaded `PKGBUILD`, the build and the built `*.pkg.tar.*` packages with their `.sig` files. At each shell start, all but the two most recently built packages of each package name are removed with their signatures; files that are not named like a package stay |
 | `~/.cache/proscenio/pacman/` | The package databases the update check downloads, so that it needs no root; refreshed by each check and never removed |
@@ -153,6 +153,29 @@ When a keyring becomes available, the plain files are encrypted: each one is wri
 back and compared, and only then deleted. Where an encrypted file of the same name exists, the two
 are merged; of two positions, the plain one is kept. Plain copies of the clipboard history join the
 encrypted ones instead, without being read back; of two equal copies only the newer stays.
+
+### A cliphist database
+
+When the shell starts and finds a database of [cliphist](https://github.com/sentriz/cliphist), which
+holds copies as plain text, it moves them into the clipboard history and deletes the database. The
+path is the one `cliphist version` prints, normally `~/.cache/cliphist/db`; without the program it is
+`$CLIPHIST_DB_PATH` or that default.
+
+- The import waits until the keyring is unlocked and the config has been read, runs in the background
+  and needs `cliphist` to be installed. Without a keyring service the database stays as it is.
+- It runs whether `search.clipboardHistory.enable` is on or off.
+- The entries join below the copies already in the history, in their order. UTF-8 text is offered as
+  plain text, anything else as the type its content looks like, such as `image/png`.
+- From the newest to the oldest, each entry that fits what the limits leave free is taken, and the
+  others are dropped with the database. No copy already in the history makes room for them, and an
+  equal one keeps its place.
+- Each entry is written, read back from the disk, decrypted and compared with what `cliphist` gave.
+  The database is deleted once all of them are stored, the keyring still hands out the key, and the
+  database has not changed since it was listed; copies added in the meantime join below the others
+  before that.
+- After any error the database stays, the reason is in the shell's log, and the next start tries again
+  without storing an entry twice.
+- Clearing the history deletes the database too and stops an import that is running.
 
 ### A lost key
 

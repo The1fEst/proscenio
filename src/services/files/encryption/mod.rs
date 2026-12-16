@@ -18,7 +18,10 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::security::keysource::KeySource;
-pub use disk::{Disk, Folders, Listing, create_private_file, create_private_folder, remove_folder};
+pub use disk::{
+    Disk, Folders, Listing, create_private_file, create_private_folder, remove_folder,
+    remove_if_present,
+};
 use disk::{Job, QueuedWrite};
 pub use document::Document;
 pub use migration::{FileGroup, Merge};
@@ -202,6 +205,10 @@ impl EncryptedStore {
 
     pub fn disk(&self) -> Option<Disk> {
         self.disk.borrow().clone()
+    }
+
+    pub fn key_source(&self) -> Arc<dyn KeySource> {
+        self.source.clone()
     }
 
     pub fn opening_count(&self) -> u64 {

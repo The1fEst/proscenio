@@ -245,7 +245,7 @@ Under **Clipboard history**:
 | Control | Does | Key, default |
 |---|---|---|
 | Remember what you copy | records copies in the [clipboard history](overview.md#clipboard) | `search.clipboardHistory.enable`, on |
-| Delete stored history, the button beside the switch | deletes the whole history after a confirmation, like the `/wipeclipboard` action | |
+| Delete stored history, the button beside the switch | deletes the whole history and a [cliphist database](files.md#a-cliphist-database) after a confirmation, like the `/wipeclipboard` action | |
 | Entries to keep | how many copies the history holds; 50 to 5000 in steps of 50 | `search.clipboardHistory.entryLimit`, 750 |
 | Size limit (MB) | how many MiB their contents may take together; 16 to 4096 in steps of 16 | `search.clipboardHistory.sizeLimitMegabytes`, 256 |
 

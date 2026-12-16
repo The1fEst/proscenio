@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod allocations;
+mod cliphist;
 mod entry;
 mod entryfile;
 #[cfg(test)]
@@ -24,6 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use wayland_client::Connection;
 
+use cliphist::DatabaseImporter;
 pub use entry::{Entry, EntryId};
 use entryfile::EntryReader;
 use index::Limits;
@@ -85,6 +87,9 @@ pub fn start(store: &Rc<EncryptedStore>) -> Option<Rc<ClipboardHistory>> {
             )
         });
     let history = report(result)?;
+    history
+        .importer
+        .replace(Some(Arc::new(DatabaseImporter::for_user())));
     history.follow_config(config::config_path());
     Some(history)
 }
@@ -137,6 +142,10 @@ pub struct ClipboardHistory {
     recording_state: Cell<RecordingState>,
     capture_permission: RefCell<Arc<AtomicBool>>,
     deferred_offer: RefCell<Option<SelectionOffer>>,
+    has_applied_settings: Cell<bool>,
+    importer: RefCell<Option<Arc<DatabaseImporter>>>,
+    has_started_import: Cell<bool>,
+    import_permission: Arc<AtomicBool>,
     prepared_opening_count: Cell<u64>,
     has_pending_clear: Cell<bool>,
     pending_choice: RefCell<Option<EntryId>>,
@@ -185,6 +194,10 @@ impl ClipboardHistory {
             recording_state: Cell::new(RecordingState::Undecided),
             capture_permission: RefCell::new(Arc::new(AtomicBool::new(true))),
             deferred_offer: RefCell::new(None),
+            has_applied_settings: Cell::new(false),
+            importer: RefCell::new(None),
+            has_started_import: Cell::new(false),
+            import_permission: Arc::new(AtomicBool::new(true)),
             prepared_opening_count: Cell::new(0),
             has_pending_clear: Cell::new(false),
             pending_choice: RefCell::new(None),
@@ -285,7 +298,14 @@ impl ClipboardHistory {
         self.deferred_offer.take();
         self.tracker.borrow_mut().forget_capture();
         self.forget_selection(|_| true);
+        self.import_permission.store(false, Ordering::SeqCst);
+        let importer = self.importer.borrow().clone();
+        let removal = importer
+            .map(|importer| gio::spawn_blocking(move || report(importer.remove_database())));
         self.change_storages(EntryStorage::clear).await;
+        if let Some(removal) = removal {
+            let _ = removal.await;
+        }
     }
 }
 
@@ -366,6 +386,8 @@ impl ClipboardHistory {
                     if settings.limits != history.limits.get() {
                         history.apply_limits(settings.limits).await;
                     }
+                    history.has_applied_settings.set(true);
+                    history.start_import();
                     return;
                 }
                 last_settings = settings;
@@ -451,6 +473,36 @@ impl ClipboardHistory {
             history.schedule_restore();
             history.change_storages(EntryStorage::evict).await;
             history.adopt_held_entries().await;
+            history.listeners.notify();
+            history.start_import();
+        });
+    }
+
+    fn start_import(self: &Rc<Self>) {
+        let (Some(importer), Some(storage)) = (
+            self.importer.borrow().clone(),
+            self.main_storage.borrow().clone(),
+        ) else {
+            return;
+        };
+        if !self.has_applied_settings.get()
+            || !storage.disk.is_encrypted()
+            || self.has_started_import.replace(true)
+        {
+            return;
+        }
+        let key_source = self.store.key_source();
+        let permission = self.import_permission.clone();
+        let history = self.clone();
+        glib::spawn_future_local(async move {
+            history.adopt_held_entries().await;
+            let result = history
+                .run_blocking(move || {
+                    let is_permitted = || permission.load(Ordering::SeqCst);
+                    importer.import(&storage, key_source.as_ref(), is_permitted)
+                })
+                .await;
+            report(result);
             history.listeners.notify();
         });
     }
@@ -726,6 +778,7 @@ fn read_last_entry(path: &std::path::Path, session: &str) -> Option<EntryId> {
 
 #[cfg(test)]
 mod tests {
+    use super::cliphist::tests::{build_importer, has_database, write_database, write_hook};
     use super::fakes::{Fixture, SESSION, TEXT};
     use super::storage::tests::{ROOMY_LIMITS, lock_index};
     use super::*;
@@ -1456,6 +1509,116 @@ mod tests {
         assert!(fixture.compositor.requested_mime_types().is_empty());
         write_config(&fixture, "[search.clipboardHistory]\nenable = true");
         fixture.wait_for_top("text");
+    }
+
+    fn start_import(fixture: &Fixture) {
+        let importer = Arc::new(build_importer(&fixture.scratch));
+        fixture.history.importer.replace(Some(importer));
+        fixture.history.has_applied_settings.set(true);
+        fixture
+            .context
+            .with_thread_default(|| fixture.history.start_import())
+            .unwrap();
+    }
+
+    #[test]
+    fn an_old_database_is_imported_whether_recording_is_on_or_off() {
+        for should_record in [true, false] {
+            let fixture = Fixture::new(FakeKeySource::new_unlocked());
+            fixture.wait_until_open();
+            fixture.copy_text("stored");
+            fixture.set_recording(should_record);
+            write_database(&fixture.scratch, &[b"one", b"two"]);
+            start_import(&fixture);
+            fixture.wait_until_idle();
+            assert_eq!(fixture.list(), ["stored", "two", "one"]);
+            assert!(!has_database(&fixture.scratch));
+            assert!(!fixture.scratch.contains_text("two"));
+        }
+    }
+
+    #[test]
+    fn an_import_waits_until_the_key_is_available() {
+        let fixture = Fixture::new(FakeKeySource::new_locked());
+        fixture.copy_text("held");
+        write_database(&fixture.scratch, &[b"one", b"held"]);
+        start_import(&fixture);
+        fixture.wait_until_idle();
+        assert!(has_database(&fixture.scratch));
+        assert_eq!(fixture.list(), ["held"]);
+        fixture.source.unlock();
+        fixture.refresh_store();
+        fixture.run_until(|| !has_database(&fixture.scratch));
+        fixture.wait_until_idle();
+        assert_eq!(fixture.list(), ["held", "one"]);
+    }
+
+    #[test]
+    fn nothing_is_imported_into_plain_files() {
+        let fixture = Fixture::new(FakeKeySource::new_absent());
+        fixture.wait_until_open();
+        write_database(&fixture.scratch, &[b"one"]);
+        start_import(&fixture);
+        fixture.wait_until_idle();
+        assert!(has_database(&fixture.scratch));
+        assert!(fixture.list().is_empty());
+    }
+
+    #[test]
+    fn an_import_waits_for_the_settings_and_follows_their_limits() {
+        let fixture = Fixture::new_undecided(FakeKeySource::new_unlocked());
+        let contents: Vec<String> = (0..60).map(|number| number.to_string()).collect();
+        let contents: Vec<&[u8]> = contents.iter().map(String::as_bytes).collect();
+        write_database(&fixture.scratch, &contents);
+        let importer = Arc::new(build_importer(&fixture.scratch));
+        fixture.history.importer.replace(Some(importer));
+        fixture.wait_until_open();
+        fixture.wait_until_idle();
+        assert!(has_database(&fixture.scratch));
+        let path = write_config(&fixture, "[search.clipboardHistory]\nentryLimit = 50");
+        schedule_settings(&fixture, &path);
+        fixture.run_until(|| !has_database(&fixture.scratch));
+        fixture.wait_until_idle();
+        assert_eq!(fixture.list().len(), 50);
+        assert_eq!(fixture.list()[49], "10");
+    }
+
+    #[test]
+    fn clearing_the_history_removes_a_database_that_still_waits() {
+        let fixture = Fixture::new(FakeKeySource::new_locked());
+        write_database(&fixture.scratch, &[b"one"]);
+        start_import(&fixture);
+        fixture.run(fixture.history.clear());
+        assert!(!has_database(&fixture.scratch));
+        write_database(&fixture.scratch, &[b"two"]);
+        fixture.source.unlock();
+        fixture.refresh_store();
+        fixture.wait_until_open();
+        fixture.wait_until_idle();
+        assert!(fixture.list().is_empty());
+    }
+
+    #[test]
+    fn clearing_the_history_stops_a_running_import_for_good() {
+        let fixture = Fixture::new(FakeKeySource::new_unlocked());
+        fixture.wait_until_open();
+        write_database(&fixture.scratch, &[b"one", b"two", b"three"]);
+        write_hook(
+            &fixture.scratch,
+            "[ \"$*\" = 'decode 1' ] && for _ in $(seq 3000); do [ -e \"$database.resumed\" ] && break; sleep 0.01; done",
+        );
+        start_import(&fixture);
+        fixture.run_until(|| {
+            let storage = fixture.history.main_storage.borrow().clone().unwrap();
+            storage.list().unwrap().len() == 2
+        });
+        fixture.run(fixture.history.clear());
+        assert!(!has_database(&fixture.scratch));
+        write_database(&fixture.scratch, &[b"one", b"two", b"three"]);
+        fixture.scratch.write("runtime/cliphist/db.resumed", b"");
+        fixture.wait_until_idle();
+        assert!(fixture.list().is_empty());
+        assert!(has_database(&fixture.scratch));
     }
 
     #[test]

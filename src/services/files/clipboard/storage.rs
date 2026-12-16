@@ -1,4 +1,4 @@
-use hkdf::hmac::{HmacReset, KeyInit};
+use hkdf::hmac::{HmacReset, KeyInit, Mac};
 use sha2::Sha256;
 use std::collections::HashSet;
 use std::io;
@@ -8,8 +8,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use super::entry::{ContentDigest, Entry, EntryId};
 use super::entryfile::{Description, EntryReader, EntryWriter, PendingEntry};
 use super::index::{Index, Limits};
+use super::mimetypes;
 use super::thumbnail::Thumbnail;
 use crate::platform::security::filecipher::NO_SOURCE;
+use crate::platform::security::keysource::KeySource;
 use crate::services::files::encryption::{Disk, FileGroup};
 
 pub const FOLDER: &str = "cache/clipboard";
@@ -44,6 +46,14 @@ pub fn report<T>(result: io::Result<T>) -> Option<T> {
     result
         .inspect_err(|error| eprintln!("clipboard history: {error}"))
         .ok()
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AppendResult {
+    Stored,
+    TooLarge,
+    Full,
+    Canceled,
 }
 
 pub struct EntryStorage {
@@ -123,6 +133,94 @@ impl EntryStorage {
         self.evict_from(&mut index);
         report(self.write_index(&index));
         Ok(true)
+    }
+
+    pub fn create_oldest_entry(&self, default_time_ms: u64) -> io::Result<EntryWriter<'_>> {
+        let time_ms = {
+            let _guard = lock(&self.index_lock);
+            let index = self.load_index()?;
+            index
+                .entries
+                .last()
+                .map_or(default_time_ms, |entry| entry.time_ms.saturating_sub(1))
+        };
+        EntryWriter::new(
+            self,
+            EntryId::generate()?,
+            time_ms,
+            self.clear_count(),
+            self.limits().entry_bytes,
+        )
+    }
+
+    pub fn append(
+        &self,
+        pending_entry: PendingEntry,
+        is_permitted: impl FnOnce() -> bool,
+    ) -> io::Result<AppendResult> {
+        let PendingEntry {
+            file,
+            entry,
+            thumbnail_png,
+            ..
+        } = pending_entry;
+        let _guard = lock(&self.index_lock);
+        if !is_permitted() {
+            return Ok(AppendResult::Canceled);
+        }
+        let mut index = self.load_index()?;
+        if let Some(position) = index.find_content(&entry.digest) {
+            let equal_id = index.entries[position].id.clone();
+            match self.verify(&equal_id, &entry.digest) {
+                Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                    self.set_aside(&equal_id)?;
+                    index.entries.remove(position);
+                }
+                result => return result.map(|()| AppendResult::Stored),
+            }
+        }
+        let free_bytes = index.compute_free_bytes(&self.limits());
+        if free_bytes == 0 {
+            return Ok(AppendResult::Full);
+        }
+        if entry.size_bytes > free_bytes {
+            return Ok(AppendResult::TooLarge);
+        }
+        if let Some(png) = thumbnail_png {
+            let name = self.build_thumbnail_name(&entry.id);
+            self.disk.write(&name, &png, &NO_SOURCE)?;
+        }
+        file.publish()?;
+        if let Err(error) = self.verify(&entry.id, &entry.digest) {
+            report(self.remove_files(&entry.id));
+            return Err(error);
+        }
+        index.add(entry);
+        self.write_index(&index)?;
+        Ok(AppendResult::Stored)
+    }
+
+    fn verify(&self, id: &EntryId, digest: &ContentDigest) -> io::Result<()> {
+        let reader = self.open_entry(id)?.ok_or(io::ErrorKind::NotFound)?;
+        let name = mimetypes::find_primary(&reader.entry.mime_types).unwrap_or_default();
+        let mut stream = reader.stream(name)?.ok_or(io::ErrorKind::InvalidData)?;
+        let mut digester = self.build_digester();
+        while let Some(chunk) = stream.next_chunk()? {
+            digester.update(chunk);
+        }
+        let is_equal = digester.finalize().into_bytes().as_slice() == digest;
+        is_equal
+            .then_some(())
+            .ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+
+    pub fn confirm_durable(&self, key_source: &dyn KeySource) -> io::Result<()> {
+        self.disk.sync_parents(self.folder)?;
+        if self.disk.has_key_in(key_source) {
+            Ok(())
+        } else {
+            Err(io::Error::other("the keyring does not hand out the key"))
+        }
     }
 
     pub fn evict(&self) -> io::Result<()> {
@@ -907,6 +1005,40 @@ pub mod tests {
             assert_eq!(is_stored, is_permitted);
             assert_eq!(storage.list().unwrap().len(), usize::from(is_permitted));
         }
+    }
+
+    #[test]
+    fn an_appended_copy_that_reads_back_differently_is_refused() {
+        let scratch = ScratchFolder::new("clipboard-mismatch");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        let mut pending_entry = write_entry(&storage, &[("text/plain", b"one")]).unwrap();
+        pending_entry.entry.digest = [0; 32];
+        let error = storage.append(pending_entry, || true).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(scratch.list_files().is_empty());
+    }
+
+    #[test]
+    fn an_appended_copy_replaces_an_equal_one_that_is_damaged() {
+        let scratch = ScratchFolder::new("clipboard-damaged-duplicate");
+        let storage = build_storage(&scratch, ROOMY_LIMITS);
+        let id = add_text(&storage, "one");
+        let append = || {
+            let pending_entry = write_entry(&storage, &[("text/plain", b"one")]).unwrap();
+            assert_eq!(
+                storage.append(pending_entry, || true).unwrap(),
+                AppendResult::Stored
+            );
+            storage.list().unwrap()[0].id.clone()
+        };
+        assert_eq!(append(), id);
+        let name = name_file(&id, "");
+        let mut bytes = scratch.read(&name);
+        bytes[60] ^= 1;
+        scratch.write(&name, &bytes);
+        assert_ne!(append(), id);
+        assert_eq!(list_previews(&storage), ["one"]);
+        assert!(scratch.list_files().contains(&format!("{name}.unreadable")));
     }
 
     #[test]

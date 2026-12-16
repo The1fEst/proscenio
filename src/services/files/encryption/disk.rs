@@ -11,7 +11,7 @@ use crate::core::paths;
 use crate::platform::security::filecipher::{
     FileCipher, HEADER_BYTES, NO_SOURCE, OVERHEAD_BYTES, OpenedFile, SourceDigest,
 };
-use crate::platform::security::keysource::KEY_BYTES;
+use crate::platform::security::keysource::{KEY_BYTES, KeyLookup, KeySource};
 
 pub(super) const SEALED_SUFFIX: &str = ".enc";
 const UNREADABLE_SUFFIX: &str = ".unreadable";
@@ -162,6 +162,27 @@ impl Disk {
         self.cipher
             .as_ref()
             .map_or([0; KEY_BYTES], |cipher| cipher.derive_key(purpose))
+    }
+
+    pub fn has_key_in(&self, source: &dyn KeySource) -> bool {
+        let Some(cipher) = &self.cipher else {
+            return false;
+        };
+        match source.look_up() {
+            KeyLookup::Unlocked { keys, .. } => keys
+                .into_iter()
+                .any(|key| cipher.has_sealed(FileCipher::new(key).chunked_header())),
+            KeyLookup::Locked => false,
+        }
+    }
+
+    pub fn sync_parents(&self, folder: &str) -> io::Result<()> {
+        let path = self.folders.resolve(folder);
+        create_private_folder(&path)?;
+        path.ancestors()
+            .skip(1)
+            .take(2)
+            .try_for_each(|parent| File::open(parent)?.sync_all())
     }
 
     pub fn runtime_folder(&self) -> &Path {
@@ -353,7 +374,7 @@ pub fn create_private_file(path: &Path) -> io::Result<File> {
         .open(path)
 }
 
-pub(super) fn remove_if_present(path: &Path) -> io::Result<()> {
+pub fn remove_if_present(path: &Path) -> io::Result<()> {
     match std::fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

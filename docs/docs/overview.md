@@ -112,7 +112,7 @@ query starts with it. Whatever follows the first space is the action's argument:
 | `notepad` | Opens or closes the [left sidebar](sidebar-left.md) |
 | `superpaste` | Pastes the last N clipboard entries, oldest first, by copying each and pressing Ctrl+V with `mayido`; `/superpaste 4i` pastes the last four images |
 | `wallpaper` | Opens the [wallpaper selector](wallpaper-selector.md) |
-| `wipeclipboard` | Deletes the whole clipboard history |
+| `wipeclipboard` | Deletes the whole clipboard history and a [cliphist database](files.md#a-cliphist-database) that has not been imported yet |
 
 Every file in `~/.config/proscenio/actions/` whose name does not start with a dot is an action too,
 named after the file without its extension. It runs as a program, so it has to be executable, and

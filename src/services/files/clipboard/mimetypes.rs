@@ -19,7 +19,7 @@ const SKIPPED_TYPES: [&str; 10] = [
     OWN_MARKER,
 ];
 
-const PLAIN_TEXT_TYPES: [&str; 5] = [
+pub const PLAIN_TEXT_TYPES: [&str; 5] = [
     "text/plain;charset=utf-8",
     "UTF8_STRING",
     "text/plain",
