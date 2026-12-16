@@ -98,6 +98,7 @@ impl Weather {
                     return;
                 }
                 match update {
+                    LocationUpdate::CacheSettled => {}
                     LocationUpdate::Found => weather.fetch(),
                     LocationUpdate::Failed { had_position } => {
                         notify::send(&Notification {
@@ -368,6 +369,7 @@ async fn run(line: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::session::location::new_detached;
 
     fn build_forecast_response(days: &[&str]) -> Value {
         let hours = [0, 300, 600, 900, 1200, 1500, 1800, 2100];
@@ -430,7 +432,7 @@ mod tests {
 
     #[test]
     fn a_dropped_weather_service_is_freed() {
-        let weather = Weather::new(&Location::new(None));
+        let weather = Weather::new(&new_detached());
         let weak_weather = Rc::downgrade(&weather);
         drop(weather);
         assert!(weak_weather.upgrade().is_none());
@@ -438,7 +440,7 @@ mod tests {
 
     #[test]
     fn only_the_report_of_the_newest_fetch_is_shown() {
-        let weather = Weather::new(&Location::new(None));
+        let weather = Weather::new(&new_detached());
         let response =
             |city: &str| serde_json::json!({"nearest_area": [{"areaName": [{"value": city}]}]});
         let older = weather.start_fetch();

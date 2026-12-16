@@ -144,7 +144,7 @@ pub struct EncryptedStore {
     source: Arc<dyn KeySource>,
     folders: Folders,
     groups: Vec<FileGroup>,
-    importer: Option<Importer>,
+    importers: Vec<Importer>,
     storage: Arc<Storage>,
     protection: Cell<Protection>,
     opening_count: Cell<u64>,
@@ -162,13 +162,13 @@ impl EncryptedStore {
         source: Arc<dyn KeySource>,
         folders: Folders,
         groups: Vec<FileGroup>,
-        importer: Option<Importer>,
+        importers: Vec<Importer>,
     ) -> Rc<Self> {
         Rc::new(EncryptedStore {
             source,
             folders,
             groups,
-            importer,
+            importers,
             storage: Arc::default(),
             protection: Cell::new(Protection::Waiting),
             opening_count: Cell::new(0),
@@ -251,24 +251,28 @@ impl EncryptedStore {
         }
         let (source, folders) = (self.source.clone(), self.folders.clone());
         let (groups, storage) = (self.groups.clone(), self.storage.clone());
-        let import = self.importer.and_then(|importer| {
-            Some(Import {
-                name: importer.name,
-                bytes: (importer.read)()?,
-                merge: importer.merge,
+        let imports: Vec<Import> = self
+            .importers
+            .iter()
+            .filter_map(|importer| {
+                Some(Import {
+                    name: importer.name,
+                    bytes: (importer.read)()?,
+                    merge: importer.merge,
+                })
             })
-        });
+            .collect();
         let result = gio::spawn_blocking(move || {
             storage.close();
             let queued_writes = storage.collect_queued_writes();
             let OpenResult {
                 disk,
-                is_import_done,
+                imported_names,
             } = migration::open(
                 source.as_ref(),
                 &folders,
                 &groups,
-                import.as_ref(),
+                &imports,
                 &queued_writes,
                 &storage.has_set_aside,
             )
@@ -277,15 +281,17 @@ impl EncryptedStore {
             let is_encrypted = disk.is_encrypted();
             storage.forget_queued_writes(&queued_writes);
             *storage.lock_disk() = Some(disk);
-            Some((is_encrypted, is_import_done))
+            Some((is_encrypted, imported_names))
         })
         .await;
         self.announce_set_aside();
-        let Ok(Some((is_encrypted, is_import_done))) = result else {
+        let Ok(Some((is_encrypted, imported_names))) = result else {
             return;
         };
-        if let Some(importer) = self.importer.filter(|_| is_import_done) {
-            (importer.remove)();
+        for importer in &self.importers {
+            if imported_names.contains(&importer.name) {
+                (importer.remove)();
+            }
         }
         self.protection.set(if is_encrypted {
             Protection::Encrypted
@@ -398,7 +404,7 @@ mod tests {
                 source.clone(),
                 scratch.folders(),
                 fakes::build_groups(),
-                None,
+                Vec::new(),
             );
             Fixture {
                 context: glib::MainContext::new(),
@@ -561,7 +567,7 @@ mod tests {
             source.clone(),
             fixture.scratch.folders(),
             fakes::build_groups(),
-            None,
+            Vec::new(),
         );
         let fixture = Fixture {
             source,
@@ -693,12 +699,12 @@ mod tests {
             source.clone(),
             scratch.folders(),
             fakes::build_groups(),
-            Some(Importer {
+            vec![Importer {
                 name: LOG,
                 merge: fakes::append,
                 read: || NAMES.with_borrow(Clone::clone),
                 remove: || NAMES.set(None),
-            }),
+            }],
         );
         let fixture = Fixture {
             context: glib::MainContext::new(),

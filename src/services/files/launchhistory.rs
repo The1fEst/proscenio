@@ -83,7 +83,12 @@ mod tests {
         }
         scratch.write(FILE_NAME, &stored_history.serialize());
         let source = Arc::new(FakeKeySource::new_locked());
-        let store = EncryptedStore::new(source.clone(), scratch.folders(), vec![FILE_GROUP], None);
+        let store = EncryptedStore::new(
+            source.clone(),
+            scratch.folders(),
+            vec![FILE_GROUP],
+            Vec::new(),
+        );
         let context = glib::MainContext::new();
         let launch_history = context
             .with_thread_default(|| {

@@ -53,7 +53,7 @@ use crate::services::session::agenda::Agenda;
 use crate::services::session::background::BackgroundTasks;
 use crate::services::session::darkmode::DarkModeSchedule;
 use crate::services::session::gameinhibitor::GameInhibitor;
-use crate::services::session::location::Location;
+use crate::services::session::location::{self, Location, LocationUpdate};
 use crate::services::session::notes::{self, Notes};
 use crate::services::session::states::States;
 use crate::services::session::timer::Timer;
@@ -127,10 +127,10 @@ impl Services {
             [
                 &notifications::FILE_GROUPS[..],
                 &notes::storage::FILE_GROUPS,
-                &[launchhistory::FILE_GROUP],
+                &[launchhistory::FILE_GROUP, location::FILE_GROUP],
             ]
             .concat(),
-            Some(notifications::appnames::IMPORTER),
+            vec![notifications::appnames::IMPORTER, location::IMPORTER],
         );
         process::subscribe_restart({
             let store = encrypted_store.clone();
@@ -147,14 +147,27 @@ impl Services {
         );
         notices::follow(&encrypted_store);
         let color = ScreenColor::new(&events);
-        let location = Location::new(system.clone());
+        let location = Location::new(&encrypted_store, system.clone());
         let desktop_session = Session::new(config, &color, &location, system.as_ref());
+        let dark_mode_schedule = DarkModeSchedule::new(&desktop_session, &location);
+        location
+            .subscribe({
+                let (session, schedule) = (desktop_session.clone(), dark_mode_schedule.clone());
+                move |update| {
+                    if matches!(update, LocationUpdate::CacheSettled | LocationUpdate::Found) {
+                        session.follow_clock();
+                        schedule.follow_clock();
+                    }
+                }
+            })
+            .detach();
+        location.start_load_timeout();
         let bluez = Bluez::new(system.clone());
         floatfit::start(&events);
         let services = Services {
             bluez_agent: BluezAgent::new(system.clone(), &bluez),
             _bluez_player: BluezPlayer::new(system.clone(), &bluez, &mpris),
-            dark_mode_schedule: DarkModeSchedule::new(&desktop_session, &location),
+            dark_mode_schedule,
             background: BackgroundTasks::start(),
             resources: std::rc::Rc::new(Resources::default()),
             xkb: Xkb::new(&events),

@@ -300,18 +300,15 @@ impl Session {
         self.re_evaluate();
     }
 
-    fn resolve_night_span(&self) -> Span {
-        let schedule = &self.schedule;
-        let mode = schedule.mode.get();
-        let daylight = (mode == ScheduleMode::Sun)
-            .then(|| self.location.compute_daylight_today())
-            .flatten();
-        Span::resolve(mode, schedule.from.get(), schedule.to.get(), daylight)
-    }
-
     fn re_evaluate(&self) {
         let schedule = &self.schedule;
-        let span = self.resolve_night_span();
+        let Some(span) = self.location.resolve_dark_span(
+            schedule.mode.get(),
+            schedule.from.get(),
+            schedule.to.get(),
+        ) else {
+            return;
+        };
         let is_released = match (
             span,
             schedule.manual_override.get(),

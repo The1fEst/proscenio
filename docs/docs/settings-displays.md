@@ -215,9 +215,11 @@ sleep take effect within one polling interval. The shell asks GeoClue only while
 schedule and **Sunset to sunrise** are both on, or the [automatic dark mode](settings.md#quick) is
 on with its own **Sunset to sunrise**, or the weather is on with GPS (one client serves all of
 them), and keeps the last position it received in
-`~/.local/state/proscenio/states.json` under `location`, which it uses at startup until GeoClue
-answers. While no position is known, the From and To times apply. Where the sun stays up all day
-night light stays off, and where it stays down all day it stays on.
+`~/.local/state/proscenio/location.json.enc`, [encrypted](files.md#encryption), which it uses at
+startup until GeoClue answers. While no position is known, the From and To times apply; at startup
+the shell waits up to 5 seconds for the kept position, which it cannot read while the keyring is
+locked. Where the sun stays up all day night light stays off, and where it stays down all day it
+stays on.
 
 The From and To fields are inactive while the schedule is off. They take a 24-hour time such as
 `7:05` or `19:30`, stored as `07:05` and `19:30`; anything else is not stored, and the field shows

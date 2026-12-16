@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use super::location::Location;
-use super::schedule::{Span, plan_dark_switch};
+use super::schedule::plan_dark_switch;
 use super::{Session, now_seconds, parse_clock_minutes};
 use crate::core::config::{self, ScheduleMode};
 
@@ -48,18 +48,16 @@ impl DarkModeSchedule {
                 config::DARK_MODE_LIGHT_FROM,
             ),
         };
-        if self.settings.replace(Some(settings)) != Some(settings) {
-            self.schedule_is_dark.set(None);
-        }
-        let daylight = (settings.schedule == ScheduleMode::Sun)
-            .then(|| self.location.compute_daylight_today())
-            .flatten();
-        let span = Span::resolve(
+        let Some(span) = self.location.resolve_dark_span(
             settings.schedule,
             settings.dark_from_minutes,
             settings.light_from_minutes,
-            daylight,
-        );
+        ) else {
+            return;
+        };
+        if self.settings.replace(Some(settings)) != Some(settings) {
+            self.schedule_is_dark.set(None);
+        }
         let schedule_is_dark = span.contains(now_seconds() / 60);
         let previous_schedule_is_dark = self.schedule_is_dark.replace(Some(schedule_is_dark));
         if let Some(is_dark) = plan_dark_switch(

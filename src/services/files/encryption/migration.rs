@@ -31,14 +31,14 @@ pub struct Import {
 
 pub struct OpenResult {
     pub disk: Disk,
-    pub is_import_done: bool,
+    pub imported_names: Vec<&'static str>,
 }
 
 pub fn open(
     source: &dyn KeySource,
     folders: &Folders,
     groups: &[FileGroup],
-    import: Option<&Import>,
+    imports: &[Import],
     queued_writes: &[QueuedWrite],
     has_set_aside: &Arc<AtomicBool>,
 ) -> io::Result<Option<OpenResult>> {
@@ -68,15 +68,17 @@ pub fn open(
         migrate(&disk, folders, groups);
         disk
     };
-    let is_import_done = import.is_some_and(|import| {
-        report(
-            import.name,
-            write_merged(&disk, import.name, &import.bytes, import.merge),
-        )
-    });
+    let imported_names = imports
+        .iter()
+        .filter(|import| {
+            let result = write_merged(&disk, import.name, &import.bytes, import.merge);
+            report(import.name, result)
+        })
+        .map(|import| import.name)
+        .collect();
     Ok(Some(OpenResult {
         disk,
-        is_import_done,
+        imported_names,
     }))
 }
 
@@ -269,7 +271,7 @@ mod tests {
             source,
             &scratch.folders(),
             &build_groups(),
-            None,
+            &[],
             &[],
             &Arc::default(),
         )
@@ -332,7 +334,7 @@ mod tests {
                 &source,
                 &scratch.folders(),
                 &build_groups(),
-                None,
+                &[],
                 &[],
                 &Arc::default()
             )
@@ -446,7 +448,7 @@ mod tests {
                     &source,
                     &scratch.folders(),
                     &build_groups(),
-                    Some(&import),
+                    std::slice::from_ref(&import),
                     &[],
                     &Arc::default(),
                 )
@@ -454,12 +456,32 @@ mod tests {
                 .unwrap()
             };
             let result = offer();
-            assert!(result.is_import_done);
+            assert_eq!(result.imported_names, [LOG]);
             assert_eq!(read_text(&result.disk, LOG).as_deref(), Some("import\n"));
             if result.disk.is_encrypted() {
                 assert_eq!(read_text(&offer().disk, LOG).as_deref(), Some("import\n"));
             }
         }
+    }
+
+    #[test]
+    fn an_import_that_fails_is_not_reported_as_done() {
+        let (source, scratch) = (FakeKeySource::new_unlocked(), ScratchFolder::new("imports"));
+        scratch.write("state/log.txt.enc.tmp/blocking", b"");
+        let imports = [LOG, NOTE].map(|name| Import {
+            name,
+            bytes: b"import\n".to_vec(),
+            merge: append,
+        });
+        let result = open(
+            &source,
+            &scratch.folders(),
+            &build_groups(),
+            &imports,
+            &[],
+            &Arc::default(),
+        );
+        assert_eq!(result.unwrap().unwrap().imported_names, [NOTE]);
     }
 
     #[test]
@@ -478,11 +500,11 @@ mod tests {
             &source,
             &scratch.folders(),
             &build_groups(),
-            Some(&import),
+            std::slice::from_ref(&import),
             &[queued_write],
             &Arc::default(),
         );
-        assert!(result.unwrap().unwrap().is_import_done);
+        assert_eq!(result.unwrap().unwrap().imported_names, [LOG]);
         assert_eq!(scratch.read(LOG), b"queued\nimport\n");
     }
 
@@ -550,7 +572,7 @@ mod tests {
             &source,
             &scratch.folders(),
             &build_groups(),
-            None,
+            &[],
             &[queued_write],
             &has_set_aside,
         );
@@ -569,7 +591,7 @@ mod tests {
             &source,
             &scratch.folders(),
             &build_groups(),
-            None,
+            &[],
             &[],
             &Arc::default(),
         );

@@ -178,7 +178,8 @@ loop and runs the command only when the scheduled mode has changed since the las
 from the current one, and once at startup, when the schedule is turned on and when its times change,
 if the current mode is wrong. A manual switch therefore holds until the next change of the schedule.
 After sleep the first tick catches up, so the mode is right within one polling interval. While no
-position is known, the fixed times apply.
+position is known, the fixed times apply; at startup the shell waits up to 5 seconds for the
+[last known position](settings-displays.md#night-light).
 
 ### Keep awake
 

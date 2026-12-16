@@ -20,7 +20,7 @@ impl Fixture {
             source.clone(),
             scratch.folders(),
             FILE_GROUPS.to_vec(),
-            None,
+            Vec::new(),
         );
         Fixture {
             context: glib::MainContext::new(),
@@ -75,7 +75,7 @@ pub fn new_detached() -> Notifications {
         Arc::new(FakeKeySource::new_locked()),
         scratch.folders(),
         FILE_GROUPS.to_vec(),
-        None,
+        Vec::new(),
     ))
 }
 
