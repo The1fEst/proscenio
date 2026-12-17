@@ -5,6 +5,7 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use super::updates::append_to_header;
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page, Style};
 use crate::services::session::agenda::Agenda;
@@ -27,7 +28,6 @@ const CARD_SPACING: i32 = 10;
 const SWATCH_SIZE: i32 = 16;
 const REMOVE_SIZE: i32 = 32;
 const REMOVE_ICON: f64 = 20.0;
-const BUTTON_TOP: i32 = 4;
 const DIALOG_WIDTH: f64 = 420.0;
 
 type DialogPresenter = Rc<dyn Fn(Rc<WindowDialog>)>;
@@ -375,7 +375,6 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
     notice.set_visible(false);
     let list = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-    section.append(&list);
     let status_label = text::styled("");
     text::set_color(&status_label, "colError");
     status_label.set_xalign(0.0);
@@ -392,7 +391,6 @@ pub fn build(context: &Context) -> Rc<Page> {
                 }
             }
         });
-        add_button.set_margin_top(BUTTON_TOP);
         add_button.set_sensitive(false);
         let agenda = context.services.agenda.clone();
         let registry_watch = agenda.watch_calendars({
@@ -417,8 +415,9 @@ pub fn build(context: &Context) -> Rc<Page> {
             _registry_watch: registry_watch,
         }
     });
-    section.append(&manager.add_button);
+    append_to_header(&section, &[&manager.add_button]);
     section.append(&status_label);
+    section.append(&manager.list);
     manager.reload();
     page.keep(manager);
     page

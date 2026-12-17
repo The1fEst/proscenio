@@ -248,7 +248,6 @@ pub fn build(context: &Context) -> Rc<Page> {
     explanation_section.append(&explanation_label);
     let entries_section = page.section("start", &tr("Starts with the session"));
     let list = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-    entries_section.append(&list);
     let status_label = text::styled("");
     text::set_color(&status_label, "colError");
     status_label.set_xalign(0.0);
@@ -284,6 +283,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     buttons.append(&command_button);
     entries_section.append(&buttons);
     entries_section.append(&status_label);
+    entries_section.append(&autostart.list);
     autostart.reload();
     page.keep(autostart);
     page

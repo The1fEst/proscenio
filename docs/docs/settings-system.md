@@ -235,14 +235,14 @@ A calendar EDS allows removing has a **−** button, which asks for confirmation
 `Source.Removable` `Remove`. The built-in personal calendar and the birthdays calendar have no such
 button.
 
-**Add web calendar…** asks for a name and an address and creates a read-only calendar through
-`SourceManager` `CreateSources`. The address starts with `https://`, `http://`, `webcal://` (fetched
-over HTTP) or `webcals://` (over HTTPS). For Google Calendar, use the *secret address in iCal
-format* from the calendar's settings. Addresses with a username or password are refused. The new
-source is a `webcal` backend calendar under the `webcal-stub` parent, selected, with the first
-color of the palette that no calendar uses yet, refreshed every 30 minutes and kept for offline
-use. The address is stored split the way EDS stores it: host, port, `[Security]` method (`tls` for
-HTTPS), path and query.
+**Add web calendar…**, a button in the header of the section above the list, asks for a name and an
+address and creates a read-only calendar through `SourceManager` `CreateSources`. The address starts
+with `https://`, `http://`, `webcal://` (fetched over HTTP) or `webcals://` (over HTTPS). For Google
+Calendar, use the *secret address in iCal format* from the calendar's settings. Addresses with a
+username or password are refused. The new source is a `webcal` backend calendar under the
+`webcal-stub` parent, selected, with the first color of the palette that no calendar uses yet,
+refreshed every 30 minutes and kept for offline use. The address is stored split the way EDS stores
+it: host, port, `[Security]` method (`tls` for HTTPS), path and query.
 
 ### Users
 
@@ -290,9 +290,9 @@ Every AccountsService call lets polkit ask for a password.
 
 ### Autostart
 
-**Starts with the session** lists one card per `.desktop` file in `~/.config/autostart`, by name,
-with its icon (or a terminal symbol), its `Exec` line, a switch and a remove button. While there are
-none it reads "Nothing starts with the session yet".
+**Starts with the session** has the two add buttons on top and, below them, one card per `.desktop`
+file in `~/.config/autostart`, by name, with its icon (or a terminal symbol), its `Exec` line, a
+switch and a remove button. While there are none it reads "Nothing starts with the session yet".
 
 - The switch writes `Hidden`, and `X-GNOME-Autostart-enabled` where the file has it. An entry counts
   as enabled unless `Hidden` is true or `X-GNOME-Autostart-enabled` is false.
@@ -303,7 +303,7 @@ none it reads "Nothing starts with the session yet".
   and `Exec`. The file is named after the name in lower-case letters, digits and dashes (`command`
   when nothing is left), with `-2`, `-3` and so on when the name is taken.
 
-Errors show under the buttons.
+Errors show between the buttons and the list.
 
 The shell starts the enabled entries itself, once per session. When it starts, unless
 `$XDG_RUNTIME_DIR/proscenio/autostarted` exists, it creates that file and launches each enabled
