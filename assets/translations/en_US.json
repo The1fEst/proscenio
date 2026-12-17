@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "You will be logged out once they close.",
   "The computer will shut down by itself once they close.": "The computer will shut down by itself once they close.",
   "The computer will restart by itself once they close.": "The computer will restart by itself once they close.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Something is keeping the computer from turning off or restarting. Unlock it first."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Something is keeping the computer from turning off or restarting. Unlock it first.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Allow, deny or ask for each app, and see what is allowed now",
+  "What apps asked for and what was decided": "What apps asked for and what was decided"
 }

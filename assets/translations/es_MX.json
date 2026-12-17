@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Se cerrará tu sesión cuando se cierren.",
   "The computer will shut down by itself once they close.": "La computadora se apagará sola cuando se cierren.",
   "The computer will restart by itself once they close.": "La computadora se reiniciará sola cuando se cierren.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Algo impide que la computadora se apague o se reinicie. Desbloquéala primero."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Algo impide que la computadora se apague o se reinicie. Desbloquéala primero.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Permite, niega o pregunta por cada app y mira qué está permitido ahora",
+  "What apps asked for and what was decided": "Qué pidieron las apps y qué se decidió"
 }

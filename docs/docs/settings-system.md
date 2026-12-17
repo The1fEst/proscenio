@@ -135,21 +135,29 @@ nothing else then. Failures show in red at the top of the page: `The mayido daem
 when the daemon is stopped, and `mayido refused the change` with the daemon's reason when it
 refuses, for example a loosened rule while the session is locked.
 
-| Section | Control | Effect |
-|---|---|---|
-| Input permissions | Refresh | Reloads the lists and the prompt position and reconnects the event log |
-| App rules | Rule duration | Until changed, 10 minutes, 30 minutes, 1 hour, 8 hours or 1 day; applies to the next Allow, Deny or Ask |
-| App rules | one card per rule | Allow, Deny or Ask runs `mayido set`; the delete button runs `mayido forget`; a rule that expires shows the time left |
-| App rules | Add a rule | An app's file name or program path, then Allow, Deny or Ask |
-| Live grants | one card per grant | The process, its pid and how long it lasts: time left, until the session closes or until the process exits |
-| Live grants | Revoke all | `mayido revoke --all` |
-| Prompt window | Position | One of the nine anchors, such as Top right |
-| Prompt window | Horizontal gap, Vertical gap | 0–2000 px in steps of 4 |
-| Event log | | The last 50 events of `mayido watch`, newest first |
+The page holds the prompt window controls and two link rows, **App rules** (`inputrules`) and
+**Event log** (`inputlog`), which open subpages. The notice and the failures show on all three pages.
 
-The prompt controls stay disabled until the position has loaded. The lists load when the page is shown and again after every change and every grant or revoke event.
-The event stream runs only while the page is shown. The prompt position is the one `mayido prompt
-position` prints and stores in `~/.config/mayido/prompt.json`.
+| Page | Section | Control | Effect |
+|---|---|---|---|
+| Input Permissions | Prompt window | Position | One of the nine anchors, such as Top right |
+| Input Permissions | Prompt window | Horizontal gap, Vertical gap | 0–2000 px in steps of 4 |
+| App rules | Live grants | one card per grant | The process, its pid and how long it lasts: time left, until the session closes or until the process exits |
+| App rules | Live grants | Revoke all | `mayido revoke --all` |
+| App rules | App rules | Refresh | Reloads the rules and the live grants |
+| App rules | App rules | Rule duration | Until changed, 10 minutes, 30 minutes, 1 hour, 8 hours or 1 day; applies to the next Allow, Deny or Ask |
+| App rules | App rules | Add a rule | An app's file name or program path, then Allow, Deny or Ask |
+| App rules | App rules | one card per rule | Allow, Deny or Ask runs `mayido set`; the delete button runs `mayido forget`; a rule that expires shows the time left |
+| Event log | | | The last 50 events of `mayido watch`, newest first |
+
+The prompt controls stay disabled until the position has loaded. The rules and grants load when
+**App rules** is shown and again after every change and every grant or revoke event. The prompt
+position is the one `mayido prompt position` prints and stores in `~/.config/mayido/prompt.json`.
+
+One `mayido watch` process and one event log serve all three pages. The process starts when the
+first of them is shown and keeps running while moving between them, so the log is filled when
+**Event log** opens. It stops when settings opens another page or closes, and the log starts empty
+the next time.
 
 ## System
 

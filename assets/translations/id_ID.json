@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Anda akan keluar sendiri setelah semuanya ditutup.",
   "The computer will shut down by itself once they close.": "Komputer akan mati sendiri setelah semuanya ditutup.",
   "The computer will restart by itself once they close.": "Komputer akan mulai ulang sendiri setelah semuanya ditutup.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Ada yang mencegah komputer dimatikan atau dimulai ulang. Buka kunci terlebih dahulu."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Ada yang mencegah komputer dimatikan atau dimulai ulang. Buka kunci terlebih dahulu.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Izinkan, tolak, atau tanyakan untuk tiap aplikasi, dan lihat apa yang sedang diizinkan",
+  "What apps asked for and what was decided": "Apa yang diminta aplikasi dan apa yang diputuskan"
 }

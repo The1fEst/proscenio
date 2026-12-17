@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Bạn sẽ tự động đăng xuất khi chúng đóng lại.",
   "The computer will shut down by itself once they close.": "Máy tính sẽ tự tắt khi chúng đóng lại.",
   "The computer will restart by itself once they close.": "Máy tính sẽ tự khởi động lại khi chúng đóng lại.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Có thứ đang ngăn máy tính tắt hoặc khởi động lại. Hãy mở khóa trước."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Có thứ đang ngăn máy tính tắt hoặc khởi động lại. Hãy mở khóa trước.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Cho phép, từ chối hoặc hỏi cho từng ứng dụng, và xem điều gì đang được cho phép",
+  "What apps asked for and what was decided": "Ứng dụng đã yêu cầu gì và đã quyết định gì"
 }

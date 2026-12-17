@@ -172,7 +172,7 @@ These open a page inside one of them, with the way back to it:
 | `apps` | `filetypes`, `windowrules`, `games` |
 | `mouse` | `mousedevice`, `touchpad` |
 | `keyboard` | `shortcuts`, `keyoptions` |
-| `privacy` | `lock`, `capture` |
+| `privacy` | `lock`, `capture`, `mayido` (and inside it `inputrules`, `inputlog`) |
 | `system` | `region`, `datetime`, `users`, `autostart`, `about`, `services`, `advanced` |
 
 An unknown ID opens the settings where they were.

@@ -337,7 +337,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 50] = [
+pub const SUBPAGES: [Subpage; 52] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -467,6 +467,16 @@ pub const SUBPAGES: [Subpage; 50] = [
         id: "mayido",
         title: "Input Permissions",
         parent: "privacy",
+    },
+    Subpage {
+        id: "inputrules",
+        title: "App rules",
+        parent: "mayido",
+    },
+    Subpage {
+        id: "inputlog",
+        title: "Event log",
+        parent: "mayido",
     },
     Subpage {
         id: "region",
@@ -689,6 +699,8 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "privacy" => administration::privacy::build(context),
         "capture" => administration::privacy::capture::build(context),
         "mayido" => administration::privacy::mayido::build(context),
+        "inputrules" => administration::privacy::mayido::inputrules::build(context),
+        "inputlog" => administration::privacy::mayido::inputlog::build(context),
         "system" => administration::system::build(context),
         "region" => administration::system::region::build(context),
         "datetime" => administration::system::datetime::build(context),
@@ -746,6 +758,8 @@ mod tests {
         assert_eq!(ancestors("capture"), ["privacy"]);
         assert_eq!(ancestors("notificationapps"), ["notifications"]);
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
+        assert_eq!(ancestors("inputlog"), ["privacy", "mayido"]);
+        assert!(is_within("inputrules", "mayido"));
         assert!(is_within("ipv4", "connection"));
         assert!(is_within("connection", "connection"));
         assert!(!is_within("network", "connection"));

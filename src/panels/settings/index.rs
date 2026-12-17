@@ -137,9 +137,10 @@ impl Index {
             .filter(|setting| !page_name(setting.page).is_empty())
             .filter(|setting| is_listed(setting.title, self.is_flatpak_installed))
             .filter(|setting| {
-                !SUBPAGES
-                    .iter()
-                    .any(|subpage| subpage.parent == setting.page && subpage.title == setting.title)
+                !SUBPAGES.iter().any(|subpage| {
+                    subpage.title == setting.title
+                        && (subpage.parent == setting.page || subpage.id == setting.page)
+                })
             })
             .map(|setting| {
                 let trail: Vec<&'static str> = once(page_name(setting.page))
@@ -286,6 +287,18 @@ mod tests {
             .map(|hit| (hit.page, hit.is_setting))
             .collect();
         assert_eq!(found, [("keyoptions", false)]);
+    }
+
+    #[test]
+    fn a_section_titled_like_its_own_subpage_is_found_once() {
+        for (title, page) in [("App rules", "inputrules"), ("Event log", "inputlog")] {
+            let found: Vec<(&str, bool)> = search("en_US", title)
+                .iter()
+                .filter(|hit| hit.title == title)
+                .map(|hit| (hit.page, hit.is_setting))
+                .collect();
+            assert_eq!(found, [(page, false)], "{title}");
+        }
     }
 
     #[test]

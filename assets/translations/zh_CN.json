@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "它们关闭后，你将自动注销。",
   "The computer will shut down by itself once they close.": "它们关闭后，电脑会自动关机。",
   "The computer will restart by itself once they close.": "它们关闭后，电脑会自动重启。",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "有东西阻止电脑关机或重启。请先解锁。"
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "有东西阻止电脑关机或重启。请先解锁。",
+  "Allow, deny or ask for each app, and see what is allowed now": "为每个应用设置允许、拒绝或询问，并查看当前允许的内容",
+  "What apps asked for and what was decided": "应用请求了什么以及如何决定"
 }

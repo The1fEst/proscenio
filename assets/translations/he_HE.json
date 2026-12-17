@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "תתנתק אוטומטית כשהם ייסגרו.",
   "The computer will shut down by itself once they close.": "המחשב יכבה מעצמו כשהם ייסגרו.",
   "The computer will restart by itself once they close.": "המחשב יופעל מחדש מעצמו כשהם ייסגרו.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "משהו מונע מהמחשב להיכבות או לעלות מחדש. בטל קודם את הנעילה."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "משהו מונע מהמחשב להיכבות או לעלות מחדש. בטל קודם את הנעילה.",
+  "Allow, deny or ask for each app, and see what is allowed now": "לאפשר, לחסום או לשאול לכל אפליקציה, ולראות מה מותר כרגע",
+  "What apps asked for and what was decided": "מה אפליקציות ביקשו ומה הוחלט"
 }

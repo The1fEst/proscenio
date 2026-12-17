@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "閉じると、自動的にログアウトします。",
   "The computer will shut down by itself once they close.": "閉じると、コンピューターは自動的にシャットダウンします。",
   "The computer will restart by itself once they close.": "閉じると、コンピューターは自動的に再起動します。",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "コンピューターのシャットダウンまたは再起動を妨げているものがあります。先にロックを解除してください。"
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "コンピューターのシャットダウンまたは再起動を妨げているものがあります。先にロックを解除してください。",
+  "Allow, deny or ask for each app, and see what is allowed now": "アプリごとに許可・拒否・確認を設定し、現在許可されているものを確認します",
+  "What apps asked for and what was decided": "アプリが求めたことと、その決定"
 }

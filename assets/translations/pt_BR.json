@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Você será desconectado quando eles forem fechados.",
   "The computer will shut down by itself once they close.": "O computador será desligado sozinho quando eles forem fechados.",
   "The computer will restart by itself once they close.": "O computador será reiniciado sozinho quando eles forem fechados.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Algo está impedindo o computador de desligar ou reiniciar. Desbloqueie-o primeiro."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Algo está impedindo o computador de desligar ou reiniciar. Desbloqueie-o primeiro.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Permita, negue ou pergunte para cada app e veja o que está permitido agora",
+  "What apps asked for and what was decided": "O que os apps pediram e o que foi decidido"
 }

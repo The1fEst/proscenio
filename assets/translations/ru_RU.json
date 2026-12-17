@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Выход произойдёт сам, когда они закроются.",
   "The computer will shut down by itself once they close.": "Компьютер выключится сам, когда они закроются.",
   "The computer will restart by itself once they close.": "Компьютер перезагрузится сам, когда они закроются.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Что-то мешает выключить или перезагрузить компьютер. Сначала разблокируйте его."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Что-то мешает выключить или перезагрузить компьютер. Сначала разблокируйте его.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Разрешить, запретить или спрашивать для каждого приложения и увидеть, что разрешено сейчас",
+  "What apps asked for and what was decided": "Что запрашивали приложения и что было решено"
 }

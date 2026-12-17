@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Du wirst abgemeldet, sobald sie geschlossen sind.",
   "The computer will shut down by itself once they close.": "Der Computer fährt von selbst herunter, sobald sie geschlossen sind.",
   "The computer will restart by itself once they close.": "Der Computer startet von selbst neu, sobald sie geschlossen sind.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Etwas hindert den Computer am Ausschalten oder Neustarten. Entsperre ihn zuerst."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Etwas hindert den Computer am Ausschalten oder Neustarten. Entsperre ihn zuerst.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Pro App erlauben, verbieten oder nachfragen und sehen, was gerade erlaubt ist",
+  "What apps asked for and what was decided": "Was Apps angefragt haben und was entschieden wurde"
 }

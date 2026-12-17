@@ -1825,5 +1825,7 @@
   "You will be logged out once they close.": "Kapandıklarında oturumun kendiliğinden kapatılacak.",
   "The computer will shut down by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden kapanacak.",
   "The computer will restart by itself once they close.": "Kapandıklarında bilgisayar kendiliğinden yeniden başlayacak.",
-  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Bir şey bilgisayarın kapanmasını veya yeniden başlamasını engelliyor. Önce kilidi aç."
+  "Something is keeping the computer from turning off or restarting. Unlock it first.": "Bir şey bilgisayarın kapanmasını veya yeniden başlamasını engelliyor. Önce kilidi aç.",
+  "Allow, deny or ask for each app, and see what is allowed now": "Her uygulama için izin ver, reddet veya sor ve şu an nelere izin verildiğini gör",
+  "What apps asked for and what was decided": "Uygulamaların ne istediği ve ne karar verildiği"
 }
