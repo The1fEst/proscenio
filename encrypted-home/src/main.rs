@@ -1,8 +1,10 @@
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use pam_proscenio_home::account::find_by_uid;
 use pam_proscenio_home::holders::SystemHolderTerminator;
+use pam_proscenio_home::logout::{DirectoryWatcher, SESSION_DIRECTORY, watch};
 use pam_proscenio_home::runner::SystemRunner;
 use pam_proscenio_home::volume::close_home;
 use pam_proscenio_home::{EncryptedHome, HomeError, SystemPaths};
@@ -13,28 +15,39 @@ const CLOSING_TIMEOUT: Duration = Duration::from_secs(235);
 fn main() -> ExitCode {
     let deadline = Instant::now() + CLOSING_TIMEOUT;
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let uid = match arguments.as_slice() {
-        [command, uid] if command == "close" => uid.parse().ok(),
-        _ => None,
+    let (command, uid) = match arguments.as_slice() {
+        [command, uid] => (command.as_str(), uid.parse().ok()),
+        _ => ("", None),
     };
-    let Some(uid) = uid else {
-        eprintln!("usage: proscenio-encrypted-home close UID");
-        return ExitCode::from(2);
+    let (result, failure) = match (command, uid) {
+        ("close", Some(uid)) => (close_home_by_uid(uid, deadline), "could not be closed"),
+        ("watch", Some(uid)) => (watch_logout_by_uid(uid), "is not watched for a logout"),
+        _ => {
+            eprintln!("usage: proscenio-encrypted-home close|watch UID");
+            return ExitCode::from(2);
+        }
     };
-    match close_home_by_uid(uid, deadline) {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("The encrypted home of user {uid} could not be closed: {error}");
+            eprintln!(
+                "The encrypted home of user {} {failure}: {error}",
+                uid.unwrap_or_default()
+            );
             ExitCode::FAILURE
         }
     }
 }
 
+fn find_home_by_uid(uid: u32) -> Result<Option<EncryptedHome>, HomeError> {
+    match find_by_uid(uid)? {
+        Some(account) => EncryptedHome::find(SystemPaths::default(), account),
+        None => Ok(None),
+    }
+}
+
 fn close_home_by_uid(uid: u32, deadline: Instant) -> Result<(), HomeError> {
-    let Some(account) = find_by_uid(uid)? else {
-        return Ok(());
-    };
-    let Some(home) = EncryptedHome::find(SystemPaths::default(), account)? else {
+    let Some(home) = find_home_by_uid(uid)? else {
         return Ok(());
     };
     std::env::set_current_dir("/")?;
@@ -44,4 +57,14 @@ fn close_home_by_uid(uid: u32, deadline: Instant) -> Result<(), HomeError> {
         &SystemRunner::with_deadline(&on_message, deadline),
         &mut SystemHolderTerminator::new(&on_message, deadline),
     )
+}
+
+fn watch_logout_by_uid(uid: u32) -> Result<(), HomeError> {
+    if find_home_by_uid(uid)?.is_none() {
+        return Ok(());
+    }
+    let mut watcher = DirectoryWatcher::new(Path::new(SESSION_DIRECTORY))?;
+    let on_message = |text: &str| eprintln!("{text}");
+    let runner = SystemRunner::new(&|_| {});
+    Err(watch(uid, &runner, &mut watcher, &on_message).into())
 }

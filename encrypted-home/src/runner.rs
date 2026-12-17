@@ -1,6 +1,7 @@
 use std::ffi::{c_char, c_int};
+use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::AsRawFd;
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -11,12 +12,14 @@ use crate::commands::Invocation;
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(5);
 const MAX_ERROR_SIZE: usize = 16 * 1024;
+const MAX_TEXT_SIZE: usize = 1024 * 1024;
 const MAX_ARGUMENT_COUNT: usize = 15;
 const FIRST_INHERITED_DESCRIPTOR: u32 = 3;
 
 pub struct CommandOutput {
     pub is_success: bool,
     pub exit_code: Option<i32>,
+    pub text: String,
     pub errors: String,
 }
 
@@ -87,7 +90,11 @@ fn spawn(invocation: &Invocation) -> io::Result<Child> {
         .current_dir("/")
         .process_group(0)
         .stdin(input)
-        .stdout(Stdio::null())
+        .stdout(if invocation.has_output {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::piped());
     // A set-user-ID program such as passwd has the caller's real user ID.
     if unsafe { libc::geteuid() } == 0 {
@@ -176,13 +183,26 @@ fn collect_pointers(strings: &[Secret]) -> Option<[*const c_char; MAX_ARGUMENT_C
 }
 
 fn read_output(child: &mut Child, deadline: Instant) -> io::Result<CommandOutput> {
-    let errors = read_errors(child, deadline)?;
+    let errors = child.stderr.take().ok_or(io::ErrorKind::BrokenPipe)?;
+    let mut errors = OutputStream::new(errors, MAX_ERROR_SIZE);
+    let mut text = child
+        .stdout
+        .take()
+        .map(|text| OutputStream::new(text, MAX_TEXT_SIZE));
+    read_streams(
+        std::iter::once(&mut errors).chain(&mut text).collect(),
+        deadline,
+    )?;
+    if text.as_ref().is_some_and(|text| text.is_truncated) {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(CommandOutput {
                 is_success: status.success(),
                 exit_code: status.code(),
-                errors,
+                text: text.map(OutputStream::into_text).unwrap_or_default(),
+                errors: errors.into_text(),
             });
         }
         if Instant::now() >= deadline {
@@ -192,39 +212,69 @@ fn read_output(child: &mut Child, deadline: Instant) -> io::Result<CommandOutput
     }
 }
 
-fn read_errors(child: &mut Child, deadline: Instant) -> io::Result<String> {
-    let mut stream = child.stderr.take().ok_or(io::ErrorKind::BrokenPipe)?;
-    let mut errors = Vec::new();
-    let mut chunk = [0; 1024];
-    loop {
+struct OutputStream {
+    pipe: File,
+    content: Vec<u8>,
+    max_size: usize,
+    is_truncated: bool,
+}
+
+impl OutputStream {
+    fn new(pipe: impl Into<OwnedFd>, max_size: usize) -> Self {
+        Self {
+            pipe: pipe.into().into(),
+            content: Vec::new(),
+            max_size,
+            is_truncated: false,
+        }
+    }
+
+    fn read_chunk(&mut self) -> io::Result<bool> {
+        let mut chunk = [0; 1024];
+        let count = self.pipe.read(&mut chunk)?;
+        let space = self.max_size.saturating_sub(self.content.len());
+        self.is_truncated |= count > space;
+        self.content.extend(chunk.iter().take(count.min(space)));
+        Ok(count > 0)
+    }
+
+    fn into_text(self) -> String {
+        String::from_utf8_lossy(&self.content).trim().to_owned()
+    }
+}
+
+fn read_streams(mut streams: Vec<&mut OutputStream>, deadline: Instant) -> io::Result<()> {
+    while !streams.is_empty() {
         let timeout = deadline.saturating_duration_since(Instant::now());
         if timeout.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        let mut descriptor = libc::pollfd {
-            fd: stream.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
+        let mut descriptors: Vec<libc::pollfd> = streams
+            .iter()
+            .map(|stream| libc::pollfd {
+                fd: stream.pipe.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            })
+            .collect();
         let timeout_millis = c_int::try_from(timeout.as_millis()).unwrap_or(c_int::MAX);
-        match unsafe { libc::poll(&mut descriptor, 1, timeout_millis.max(1)) } {
-            0 => continue,
-            1.. => {}
-            _ => {
-                let error = io::Error::last_os_error();
-                if error.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return Err(error);
+        let count = descriptors.len() as libc::nfds_t;
+        if unsafe { libc::poll(descriptors.as_mut_ptr(), count, timeout_millis.max(1)) } < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+        let mut open_streams = Vec::with_capacity(streams.len());
+        for (stream, descriptor) in streams.into_iter().zip(&descriptors) {
+            if descriptor.revents == 0 || stream.read_chunk()? {
+                open_streams.push(stream);
             }
         }
-        let count = stream.read(&mut chunk)?;
-        if count == 0 {
-            return Ok(String::from_utf8_lossy(&errors).trim().to_owned());
-        }
-        let space = MAX_ERROR_SIZE.saturating_sub(errors.len());
-        errors.extend(chunk.iter().take(count.min(space)));
+        streams = open_streams;
     }
+    Ok(())
 }
 
 // A host that ignores SIGCHLD, or reaps every child in a handler, would take the exit status away.
@@ -256,7 +306,7 @@ impl Drop for ChildSignalGuard {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::os::fd::{FromRawFd, OwnedFd};
+    use std::os::fd::FromRawFd;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     static SIGNAL_LOCK: Mutex<()> = Mutex::new(());
@@ -284,6 +334,7 @@ mod tests {
             arguments: vec!["-c".to_owned(), script.to_owned()],
             environment: vec![encode_c_string("PIN=hunter2")],
             input: input.map(|text| Secret::new(text.as_bytes().to_vec())),
+            has_output: false,
         }
     }
 
@@ -310,6 +361,22 @@ mod tests {
         let replaced_handler = unsafe { libc::signal(libc::SIGCHLD, previous_handler) };
         assert!(output.unwrap().is_success);
         assert_eq!(replaced_handler, libc::SIG_IGN);
+    }
+
+    #[test]
+    fn the_output_is_kept_apart_and_never_cut_off() {
+        let _lock = lock_signals();
+        let run_query = |script: &str| {
+            let mut invocation = script_invocation(script, None);
+            invocation.has_output = true;
+            SystemRunner::new(&|_| {}).run(&invocation)
+        };
+        let script = "head -c 100000 /dev/zero | tr '\\0' e >&2; seq 20000";
+        let output = run_query(script).unwrap();
+        assert_eq!(output.text.lines().count(), 20000);
+        assert_eq!(output.errors, "e".repeat(MAX_ERROR_SIZE));
+        let error = run_query("yes | head -c 2000000").err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
     }
 
     #[test]

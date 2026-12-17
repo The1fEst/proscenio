@@ -54,13 +54,14 @@ sudo install -Dm755 target/release/proscenio-packages /usr/lib/proscenio/proscen
 sudo install -m644 packaging/dev.fEst.Proscenio.policy /usr/share/polkit-1/actions/
 ```
 
-For an [encrypted home](encrypted-home.md), also install its module, helper and drop-in:
+For an [encrypted home](encrypted-home.md), also install its module, helper, drop-in and unit:
 
 ```bash
 sudo install -Dm755 target/release/libpam_proscenio_home.so /usr/lib/security/pam_proscenio_home.so
 sudo install -Dm755 target/release/proscenio-encrypted-home /usr/lib/proscenio/proscenio-encrypted-home
 sudo install -Dm644 packaging/user-runtime-dir-encrypted-home.conf \
   /usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf
+sudo install -Dm644 -t /usr/lib/systemd/system packaging/proscenio-encrypted-home-logout@.service
 sudo systemctl daemon-reload
 ```
 

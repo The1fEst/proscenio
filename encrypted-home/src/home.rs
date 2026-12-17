@@ -74,6 +74,7 @@ impl From<io::Error> for HomeError {
 pub struct EncryptedHome {
     paths: SystemPaths,
     user: String,
+    uid: u32,
     mount_point: String,
 }
 
@@ -95,12 +96,17 @@ impl EncryptedHome {
         Ok(Some(Self {
             paths,
             user: account.name,
+            uid: account.uid,
             mount_point: account.home_directory,
         }))
     }
 
     pub fn user(&self) -> &str {
         &self.user
+    }
+
+    pub fn uid(&self) -> u32 {
+        self.uid
     }
 
     pub fn mapping_name(&self) -> String {

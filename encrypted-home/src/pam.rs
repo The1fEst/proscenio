@@ -2,7 +2,7 @@ use std::ffi::{CStr, CString, c_char, c_int, c_void};
 
 use crate::account::find_by_name;
 use crate::enrollment::change_password;
-use crate::login::{Conversation, LoginError, OpenOutcome, open};
+use crate::login::{Conversation, LoginError, OpenOutcome, open, prepare_session};
 use crate::runner::SystemRunner;
 use crate::{EncryptedHome, HomeError, Secret, SystemPaths};
 
@@ -150,12 +150,12 @@ fn authenticate(handle: *mut PamHandle, flags: c_int) -> Result<Option<OpenOutco
     .map(Some)
 }
 
-fn check_session(handle: *mut PamHandle) -> Result<bool, HomeError> {
+fn open_session(handle: *mut PamHandle) -> Result<bool, HomeError> {
     let Some(home) = find_home(handle)? else {
         return Ok(true);
     };
-    let _lock = home.lock()?;
-    Ok(home.is_mounted()?)
+    let on_failure = |text: &str| write_log(handle, text);
+    Ok(prepare_session(&home, &SystemRunner::new(&on_failure))?)
 }
 
 fn update_password(handle: *mut PamHandle) -> Result<(), HomeError> {
@@ -222,7 +222,7 @@ pub extern "C" fn pam_sm_open_session(
     _argument_count: c_int,
     _arguments: *const *const c_char,
 ) -> c_int {
-    let text = match check_session(handle) {
+    let text = match open_session(handle) {
         Ok(true) => return PAM_IGNORE,
         Ok(false) => {
             "Your encrypted home is closed. Wait half a minute, then log in again. Only a login on \

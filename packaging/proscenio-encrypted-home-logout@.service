@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for the logout of user %i from an encrypted home
+PartOf=user-runtime-dir@%i.service
+IgnoreOnIsolate=yes
+
+[Service]
+ExecStart=/usr/lib/proscenio/proscenio-encrypted-home watch %i
+Restart=on-failure
+RestartSec=5s

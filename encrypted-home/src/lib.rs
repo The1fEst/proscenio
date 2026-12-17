@@ -16,6 +16,7 @@ mod enrollment;
 pub mod holders;
 mod home;
 mod login;
+pub mod logout;
 mod pam;
 mod recovery_key;
 pub mod runner;

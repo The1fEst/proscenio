@@ -1,5 +1,8 @@
+use std::io;
+
 use crate::commands::{self, Key};
 use crate::enrollment::enroll_password;
+use crate::logout::format_watcher_unit;
 use crate::recovery_key;
 use crate::runner::CommandRunner;
 use crate::volume::close_volume;
@@ -142,6 +145,16 @@ pub fn open(
     Err(LoginError::Denied)
 }
 
+pub fn prepare_session(home: &EncryptedHome, runner: &dyn CommandRunner) -> io::Result<bool> {
+    let lock = home.lock()?;
+    if !home.is_mounted()? {
+        return Ok(false);
+    }
+    drop(lock);
+    let _ = runner.run(&commands::queue_unit(&format_watcher_unit(home.uid())));
+    Ok(true)
+}
+
 fn unlock(
     home: &EncryptedHome,
     runner: &dyn CommandRunner,
@@ -196,6 +209,9 @@ fn start_mount(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
+    use std::time::{Duration, Instant};
+
     use crate::fakes::{FakeConversation, FakeMachine, RECOVERY_KEY, TpmState, make_secret};
 
     const WRONG_PASSWORD_MESSAGE: &str = "This password does not open your encrypted home.";
@@ -387,6 +403,51 @@ mod tests {
         check(&machine, "MissingDevice", &[]);
         machine.configure("bea", "/dev/sda");
         check(&machine, "InvalidConfiguration", &[]);
+    }
+
+    #[test]
+    fn a_session_in_an_open_home_starts_the_watch_for_its_end() {
+        let machine = FakeMachine::new("hunter2");
+        let home = machine.home();
+        assert!(!prepare_session(&home, &machine).unwrap());
+        assert_eq!(machine.take_commands(), Vec::<String>::new());
+        machine.create_mapping();
+        machine.mount("/home/bea", "home-bea");
+        for failing_command in [None, Some("start")] {
+            machine.failing_command.set(failing_command);
+            assert!(prepare_session(&home, &machine).unwrap());
+            assert_eq!(
+                machine.take_commands(),
+                ["start proscenio-encrypted-home-logout@1000.service"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_session_waits_for_a_home_that_is_being_closed() {
+        let machine = FakeMachine::new("hunter2");
+        let home = machine.home();
+        machine.create_mapping();
+        machine.mount("/home/bea", "home-bea");
+        let lock = home.lock().unwrap();
+        let inode_field = format!(":{} ", lock.metadata().unwrap().ino());
+        let session = std::thread::spawn(move || {
+            let idle_machine = FakeMachine::new("hunter2");
+            prepare_session(&home, &idle_machine).unwrap()
+        });
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !session.is_finished()
+            && !std::fs::read_to_string("/proc/locks")
+                .unwrap()
+                .lines()
+                .any(|line| line.contains("->") && line.contains(&inode_field))
+        {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        machine.mount("/mnt", "home-bea");
+        drop(lock);
+        assert!(!session.join().unwrap());
     }
 
     #[test]

@@ -30,8 +30,10 @@ account for example, leaves the home open until the next logout or shutdown.
 
 ### Programs that outlive the logout
 
-A program that the user left running in a session, such as `tmux`, keeps the session from ending and
-the home open.
+Programs that a user leaves running in a session, such as `tmux` or one started with `nohup`, run on
+while the user has another open session. Ten seconds after the last one has been logged out,
+`proscenio-encrypted-home-logout@<uid>.service` stops what is left of the user's sessions, and the
+logout goes on as above. Users without an encrypted home keep such programs.
 
 A program of any user, `root` and system services included, is ended when the home cannot be
 unmounted or its partition cannot be locked because of it. That is a program whose working directory,
@@ -51,7 +53,7 @@ after `umount --lazy`.
 
 Leave [lingering](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html) off for a
 user with an encrypted home: with it, the user's systemd manager starts before the home is open and
-runs on after logout, so the home is never closed.
+runs on after logout, so the home is never closed and no leftovers are ended.
 
 ### When the password does not open the home
 
@@ -76,6 +78,7 @@ which works while the TPM is locked. The login password cannot be enrolled until
 | `/usr/lib/security/pam_proscenio_home.so` | The PAM module |
 | `/usr/lib/proscenio/proscenio-encrypted-home` | The helper that closes a home: `close <uid>`. systemd runs it after the logout, and it ends every program that uses the home |
 | `/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf` | Runs the helper once the user's sessions and systemd manager are gone |
+| `/usr/lib/systemd/system/proscenio-encrypted-home-logout@.service` | Runs `proscenio-encrypted-home watch <uid>` from the first login to the logout, which ends the leftovers of the user's sessions once all of them are closed |
 | `/run/proscenio-home-<user>.lock` | Keeps two logins, or a login and a logout, from working on one home at the same time |
 
 The open partition is `/dev/mapper/home-<user>`. `/etc/fstab` mounts it on the home directory that
@@ -91,8 +94,8 @@ mounted somewhere else. Neither is mounted again at the next login.
 The path of the home directory and the username may hold letters, digits, `-`, `_` and `.`. The
 username starts with a letter, a digit or `_` and has 64 characters at most.
 
-The module and the helper run `systemd-cryptsetup`, `systemd-cryptenroll`, `systemctl`, `umount`
-and `unix_chkpwd`. The TPM needs the `tpm2-tss` package.
+The module and the helper run `systemd-cryptsetup`, `systemd-cryptenroll`, `systemctl`, `loginctl`,
+`umount` and `unix_chkpwd`. The TPM needs the `tpm2-tss` package.
 
 ## PAM
 
@@ -136,7 +139,8 @@ password   optional     pam_proscenio_home.so
 In `/etc/pam.d/login` the line above it includes `system-local-login` instead.
 
 A service without these lines, such as `sshd`, does not open the home. The two `session` lines alone
-make it refuse a user whose home is closed or is being closed.
+make it refuse a user whose home is closed or is being closed. They also make sure that the programs
+left over from its sessions are ended after the logout.
 
 ## What stays readable
 

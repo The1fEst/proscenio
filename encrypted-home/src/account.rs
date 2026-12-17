@@ -7,6 +7,7 @@ const MAX_BUFFER_SIZE: usize = 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     pub name: String,
+    pub uid: u32,
     pub home_directory: String,
 }
 
@@ -37,6 +38,7 @@ fn look_up(
             0 => {
                 return Ok(Some(Account {
                     name: unsafe { copy_text(entry.pw_name) },
+                    uid: entry.pw_uid,
                     home_directory: unsafe { copy_text(entry.pw_dir) },
                 }));
             }
@@ -64,6 +66,7 @@ mod tests {
     fn both_lookups_find_root_and_miss_unknown_users() {
         let root = Account {
             name: "root".to_owned(),
+            uid: 0,
             home_directory: "/root".to_owned(),
         };
         assert_eq!(find_by_name(c"root").unwrap(), Some(root.clone()));

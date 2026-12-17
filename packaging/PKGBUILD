@@ -85,6 +85,8 @@ package() {
     "$pkgdir/usr/lib/security/pam_proscenio_home.so"
   install -Dm644 packaging/user-runtime-dir-encrypted-home.conf \
     "$pkgdir/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
+    packaging/proscenio-encrypted-home-logout@.service
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
   install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" packaging/greeter/*

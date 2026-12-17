@@ -5,6 +5,7 @@ use crate::Secret;
 const CRYPTSETUP: &str = "/usr/bin/systemd-cryptsetup";
 const CRYPTENROLL: &str = "/usr/bin/systemd-cryptenroll";
 const PASSWORD_CHECKER: &str = "/usr/bin/unix_chkpwd";
+const LOGINCTL: &str = "/usr/bin/loginctl";
 const SYSTEMCTL: &str = "/usr/bin/systemctl";
 const UMOUNT: &str = "/usr/bin/umount";
 const STANDARD_INPUT: &str = "/dev/stdin";
@@ -19,6 +20,7 @@ pub struct Invocation {
     pub arguments: Vec<String>,
     pub environment: Vec<Secret>,
     pub input: Option<Secret>,
+    pub has_output: bool,
 }
 
 impl Invocation {
@@ -28,11 +30,17 @@ impl Invocation {
             arguments: arguments.map(str::to_owned).into(),
             environment: vec![format_variable("SYSTEMD_LOG_TARGET", b"console")],
             input: None,
+            has_output: false,
         }
     }
 
     fn with_variable(mut self, name: &str, value: &[u8]) -> Self {
         self.environment.push(format_variable(name, value));
+        self
+    }
+
+    fn with_output(mut self) -> Self {
+        self.has_output = true;
         self
     }
 
@@ -89,6 +97,54 @@ pub fn detach(mapping_name: &str) -> Invocation {
 
 pub fn start_unit(unit: &str) -> Invocation {
     Invocation::new(SYSTEMCTL, ["--no-ask-password", "start", unit])
+}
+
+pub fn queue_unit(unit: &str) -> Invocation {
+    Invocation::new(
+        SYSTEMCTL,
+        ["--no-ask-password", "--no-block", "start", unit],
+    )
+}
+
+pub fn stop_unit(unit: &str) -> Invocation {
+    Invocation::new(
+        SYSTEMCTL,
+        ["--no-ask-password", "--no-block", "stop", "--", unit],
+    )
+}
+
+pub fn list_sessions() -> Invocation {
+    Invocation::new(LOGINCTL, ["--no-legend", "--no-pager", "list-sessions"]).with_output()
+}
+
+pub fn show_session(id: &str) -> Invocation {
+    Invocation::new(
+        LOGINCTL,
+        [
+            "--no-pager",
+            "--property=Class",
+            "--property=State",
+            "--property=Scope",
+            "show-session",
+            "--",
+            id,
+        ],
+    )
+    .with_output()
+}
+
+pub fn show_lingering(uid: u32) -> Invocation {
+    Invocation::new(
+        LOGINCTL,
+        [
+            "--no-pager",
+            "--property=Linger",
+            "show-user",
+            "--",
+            &uid.to_string(),
+        ],
+    )
+    .with_output()
 }
 
 pub fn unmount(mount_point: &str) -> Invocation {
@@ -160,6 +216,11 @@ mod tests {
                 start_unit("home-bea.mount"),
                 unmount("/home/bea"),
                 verify_password("bea", &make_secret("new")),
+                queue_unit("watch@1000.service"),
+                stop_unit("session-5.scope"),
+                list_sessions(),
+                show_session("5"),
+                show_lingering(1000),
             ]
             .map(|invocation| describe(&invocation)),
             [
@@ -209,8 +270,35 @@ mod tests {
                 ),
                 (
                     "/usr/bin/unix_chkpwd bea nonull".to_owned(),
-                    vec![log_target],
+                    vec![log_target.clone()],
                     Some("new\0".to_owned()),
+                ),
+                (
+                    "/usr/bin/systemctl --no-ask-password --no-block start watch@1000.service"
+                        .to_owned(),
+                    vec![log_target.clone()],
+                    None,
+                ),
+                (
+                    "/usr/bin/systemctl --no-ask-password --no-block stop -- session-5.scope"
+                        .to_owned(),
+                    vec![log_target.clone()],
+                    None,
+                ),
+                (
+                    "/usr/bin/loginctl --no-legend --no-pager list-sessions".to_owned(),
+                    vec![log_target.clone()],
+                    None,
+                ),
+                (
+                    "/usr/bin/loginctl --no-pager --property=Class --property=State --property=Scope show-session -- 5".to_owned(),
+                    vec![log_target.clone()],
+                    None,
+                ),
+                (
+                    "/usr/bin/loginctl --no-pager --property=Linger show-user -- 1000".to_owned(),
+                    vec![log_target],
+                    None,
                 ),
             ]
         );

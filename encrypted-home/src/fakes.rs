@@ -31,7 +31,17 @@ pub struct FakeMachine {
     pub tpm: Cell<TpmState>,
     pub failing_command: Cell<Option<&'static str>>,
     pub hanging_command: Cell<Option<&'static str>>,
+    pub sessions: RefCell<Vec<FakeSession>>,
+    pub late_session: RefCell<Option<FakeSession>>,
+    pub is_lingering: Cell<bool>,
     commands: RefCell<Vec<String>>,
+}
+
+pub struct FakeSession {
+    pub id: &'static str,
+    pub uid: u32,
+    pub class: &'static str,
+    pub state: &'static str,
 }
 
 impl FakeMachine {
@@ -53,6 +63,9 @@ impl FakeMachine {
             tpm: Cell::new(TpmState::Working),
             failing_command: Cell::new(None),
             hanging_command: Cell::new(None),
+            sessions: RefCell::default(),
+            late_session: RefCell::default(),
+            is_lingering: Cell::new(false),
             commands: RefCell::new(Vec::new()),
         };
         machine.configure("bea", &format!("{UUID}\n"));
@@ -85,6 +98,7 @@ impl FakeMachine {
         };
         let account = Account {
             name: user.to_owned(),
+            uid: 1000,
             home_directory: home_directory.to_owned(),
         };
         EncryptedHome::find(paths, account)
@@ -155,6 +169,34 @@ impl FakeMachine {
         }
     }
 
+    fn format_output(&self, command: &str, invocation: &Invocation) -> String {
+        let sessions = self.sessions.borrow();
+        match command {
+            "list-sessions" => sessions
+                .iter()
+                .map(|session| {
+                    let FakeSession { id, uid, class, .. } = session;
+                    format!(" {id} {uid} bea - 841 {class} - no -\n")
+                })
+                .collect(),
+            "show-session" => {
+                let id = invocation.arguments.last().unwrap();
+                let Some(session) = sessions.iter().find(|session| session.id == id) else {
+                    return String::new();
+                };
+                format!(
+                    "Scope=session-{id}.scope\nClass={}\nState={}",
+                    session.class, session.state
+                )
+            }
+            "show-user" => format!(
+                "Linger={}",
+                if self.is_lingering.get() { "yes" } else { "no" }
+            ),
+            _ => String::new(),
+        }
+    }
+
     fn apply(&self, command: &str, invocation: &Invocation) -> Result<(), &'static str> {
         if self.failing_command.get() == Some(command) {
             return Err("failed");
@@ -175,7 +217,17 @@ impl FakeMachine {
                     return Err("");
                 }
             }
-            "start" => self.mount("/home/bea", "home-bea"),
+            "start" => {
+                if invocation.arguments.last().unwrap() == "home-bea.mount" {
+                    self.mount("/home/bea", "home-bea");
+                }
+            }
+            "show-user" => self.sessions.borrow_mut().extend(self.late_session.take()),
+            "show-session" if invocation.arguments.last().unwrap() == "gone" => {
+                self.sessions.borrow_mut().clear();
+                return Err("No session 'gone' known");
+            }
+            "stop" | "list-sessions" | "show-session" => {}
             "unmount" => self.remove_mount(&invocation.arguments[1]),
             "detach" => fs::remove_file(self.mapping()).unwrap(),
             _ => panic!("{command}"),
@@ -194,12 +246,21 @@ impl CommandRunner for FakeMachine {
     fn run(&self, invocation: &Invocation) -> io::Result<CommandOutput> {
         let command = match invocation.program {
             "/usr/bin/systemd-cryptenroll" => "enroll",
-            "/usr/bin/systemctl" => &invocation.arguments[1],
+            "/usr/bin/systemctl" | "/usr/bin/loginctl" => {
+                let mut arguments = invocation.arguments.iter();
+                arguments
+                    .find(|argument| !argument.starts_with("--"))
+                    .unwrap()
+            }
             "/usr/bin/unix_chkpwd" => "verify",
             "/usr/bin/umount" => "unmount",
             _ => &invocation.arguments[0],
         };
-        let secret = match &invocation.input {
+        let detail = match &invocation.input {
+            _ if matches!(command, "start" | "stop") => {
+                let unit = invocation.arguments.last().unwrap();
+                format!(" {unit}").replace(" home-bea.mount", "")
+            }
             Some(_) if command == "verify" => String::new(),
             Some(_) => " recovery key".to_owned(),
             None => match read_variable(invocation, "PIN") {
@@ -209,8 +270,10 @@ impl CommandRunner for FakeMachine {
         };
         self.commands
             .borrow_mut()
-            .push(format!("{command}{secret}"));
-        assert!(command == "verify" || self.is_locked(), "{command}");
+            .push(format!("{command}{detail}"));
+        let needs_lock = matches!(command, "attach" | "enroll" | "unmount" | "detach")
+            || invocation.arguments.last().unwrap() == "home-bea.mount";
+        assert!(!needs_lock || self.is_locked(), "{command}");
         let result = self.apply(command, invocation);
         if self.hanging_command.get() == Some(command) {
             return Err(io::ErrorKind::TimedOut.into());
@@ -222,6 +285,7 @@ impl CommandRunner for FakeMachine {
                 Err(_) if command == "verify" && self.failing_command.get() != Some("verify") => 7,
                 Err(_) => 1,
             }),
+            text: self.format_output(command, invocation),
             errors: result.err().unwrap_or_default().to_owned(),
         })
     }
