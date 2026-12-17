@@ -62,6 +62,14 @@ pub fn toggle_special_workspace(name: &str) {
     ));
 }
 
+pub fn move_workspace_to_monitor(workspace: &str, monitor: &str) {
+    request(&format!(
+        "dispatch hl.dsp.workspace.move({{ workspace = {}, monitor = {} }})",
+        lua_string(workspace),
+        lua_string(monitor)
+    ));
+}
+
 fn is_accepted(reply: Option<String>) -> bool {
     reply.is_some_and(|reply| reply.trim() == "ok")
 }

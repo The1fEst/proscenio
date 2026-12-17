@@ -184,12 +184,12 @@ screen.
 
 **Display** chooses where the games workspace opens. **Automatic** opens it on the display that has
 the focus when the game opens. **Main display** opens it on the [main display](settings-displays.md),
-and follows it when the main display changes. A named display binds the workspace to that display as
-long as the workspace is created while the display is connected. A display that is stored but not
-connected is listed as its name followed by "(not connected)"; while it is missing, Hyprland creates
-the workspace on the display that has the focus. A game that asks for a display of its own is ignored
-while games have their own workspace. A games workspace that already exists stays on its display until
-it is created again.
+and follows it when the main display changes. A named display binds the workspace to that display.
+Choosing a display, or changing the main display while **Main display** is chosen, moves a games
+workspace that already exists to that display, keeping it shown or hidden as it was. A display that
+is stored but not connected is listed as its name followed by "(not connected)"; while it is
+missing, the workspace stays where it is, and a new one is created on the display that has the
+focus. A game that asks for a display of its own is ignored while games have their own workspace.
 
 **Treat as a game** and **Do not treat as a game** each list window classes with a remove button
 ("None" stands in while a list is empty), and take a class the way **Add a rule** on the Window rules

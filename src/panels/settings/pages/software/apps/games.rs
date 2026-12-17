@@ -43,8 +43,12 @@ struct Editor {
 
 impl Editor {
     fn change(&self, edit: impl FnOnce(&mut Settings)) {
+        let previous_display = gamerules::read().display;
         if gamerules::update(edit).is_ok_and(|is_changed| is_changed) {
             hypr::request("reload");
+            if gamerules::read().display != previous_display {
+                gamerules::move_workspace_to_display();
+            }
         }
         self.notify();
     }

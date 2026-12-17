@@ -1,5 +1,6 @@
+use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::hyprconfig::{self, Area, lua_string, read_lua_string};
-use crate::platform::hyprland::monitorrules::PRIMARY_VARIABLE;
+use crate::platform::hyprland::monitorrules::{self, PRIMARY_VARIABLE};
 use crate::platform::hyprland::windowrules::{escape_regex, unescape_regex};
 
 pub const TAG: &str = "proscenio-game";
@@ -236,6 +237,38 @@ pub fn read() -> Settings {
 
 pub fn read_for_edit() -> std::io::Result<Settings> {
     hyprconfig::read_for_edit(Area::Games).map(|text| parse(&text))
+}
+
+fn find_display_to_move_to<'a>(
+    settings: &'a Settings,
+    main: &'a str,
+    connected_names: &[String],
+) -> Option<&'a str> {
+    if !settings.is_enabled || !settings.has_own_workspace {
+        return None;
+    }
+    let name = match &settings.display {
+        DisplayChoice::Automatic => return None,
+        DisplayChoice::Main => main,
+        DisplayChoice::Named(name) => name,
+    };
+    connected_names
+        .iter()
+        .any(|output| output == name)
+        .then_some(name)
+}
+
+pub fn move_workspace_to_display() {
+    let connected_names: Vec<String> = hypr::json("monitors")
+        .and_then(|monitors| monitors.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|monitor| monitor.get("name")?.as_str().map(str::to_owned))
+        .collect();
+    let main = monitorrules::read().primary;
+    if let Some(name) = find_display_to_move_to(&read(), &main, &connected_names) {
+        hypr::move_workspace_to_monitor(WORKSPACE, name);
+    }
 }
 
 pub fn update(edit: impl FnOnce(&mut Settings)) -> std::io::Result<bool> {
@@ -584,6 +617,67 @@ mod tests {
         ] {
             assert_eq!(is_built_in_class(class), is_expected, "{class}");
         }
+    }
+
+    #[test]
+    fn the_workspace_moves_only_to_a_connected_display_it_is_meant_for() {
+        let connected_names = build_classes(&["DP-1", "DP-2"]);
+        let build_own_workspace_settings = |display: DisplayChoice| Settings {
+            has_own_workspace: true,
+            display,
+            ..build_enabled_settings()
+        };
+        let build_named_settings =
+            |name: &str| build_own_workspace_settings(DisplayChoice::Named(name.to_owned()));
+        let cases = [
+            ("named", build_named_settings("DP-2"), Some("DP-2")),
+            (
+                "named but not connected",
+                build_named_settings("HDMI-A-1"),
+                None,
+            ),
+            (
+                "main",
+                build_own_workspace_settings(DisplayChoice::Main),
+                Some("DP-1"),
+            ),
+            (
+                "automatic",
+                build_own_workspace_settings(DisplayChoice::Automatic),
+                None,
+            ),
+            (
+                "no own workspace",
+                Settings {
+                    has_own_workspace: false,
+                    ..build_named_settings("DP-2")
+                },
+                None,
+            ),
+            (
+                "switched off",
+                Settings {
+                    is_enabled: false,
+                    ..build_named_settings("DP-2")
+                },
+                None,
+            ),
+        ];
+        for (name, settings, expected) in cases {
+            assert_eq!(
+                find_display_to_move_to(&settings, "DP-1", &connected_names),
+                expected,
+                "{name}"
+            );
+        }
+        assert_eq!(
+            find_display_to_move_to(
+                &build_own_workspace_settings(DisplayChoice::Main),
+                "HDMI-A-1",
+                &connected_names
+            ),
+            None
+        );
     }
 
     #[test]

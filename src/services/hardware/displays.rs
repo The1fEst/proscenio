@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::core::listeners::Subscription;
+use crate::platform::hyprland::gamerules;
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::monitorrules::{self, Rule, RuleSet};
@@ -271,10 +272,14 @@ impl Displays {
         let restore_text = requires_confirmation
             .then(|| hyprconfig::read_for_edit(Area::Displays).ok())
             .flatten();
+        let previous_primary = monitorrules::read().primary;
         match monitorrules::write_rules(&rules, primary) {
             Ok(()) => {
                 self.write_error.take();
                 hypr::request("reload");
+                if monitorrules::read().primary != previous_primary {
+                    gamerules::move_workspace_to_display();
+                }
                 self.reload();
                 if let Some(restore_text) = restore_text {
                     DisplayConfirmation::shared().begin(restore_text);
