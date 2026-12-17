@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
+use crate::panels::settings::pages::connectivity::network::connectionlist::ConnectionKind;
 use crate::panels::settings::pages::software::apps::games::{self, ClassList};
 use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::settingsmigration;
@@ -338,7 +339,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 57] = [
+pub const SUBPAGES: [Subpage; 59] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -433,6 +434,16 @@ pub const SUBPAGES: [Subpage; 57] = [
         id: "savednetworks",
         title: "Saved Networks",
         parent: "wifi",
+    },
+    Subpage {
+        id: "vpnconnections",
+        title: "VPN",
+        parent: "network",
+    },
+    Subpage {
+        id: "virtualconnections",
+        title: "Virtual interfaces",
+        parent: "network",
     },
     Subpage {
         id: "connection",
@@ -678,6 +689,12 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "quick" => quick::build(context),
         "wifi" => connectivity::wifi::build(context),
         "network" => connectivity::network::build(context),
+        "vpnconnections" => {
+            connectivity::network::connectionlist::build(context, ConnectionKind::Vpn)
+        }
+        "virtualconnections" => {
+            connectivity::network::connectionlist::build(context, ConnectionKind::Virtual)
+        }
         "connection" => connectivity::network::connection::build(context),
         "ipv4" => connectivity::network::connection::ipv4::build(context),
         "ipv6" => connectivity::network::connection::ipv6::build(context),
@@ -789,6 +806,7 @@ mod tests {
         assert_eq!(ancestors("capture"), ["privacy"]);
         assert_eq!(ancestors("notificationapps"), ["notifications"]);
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
+        assert_eq!(ancestors("vpnconnections"), ["network"]);
         assert_eq!(ancestors("firewallrules"), ["network", "firewall"]);
         assert_eq!(ancestors("inputlog"), ["privacy", "mayido"]);
         assert_eq!(ancestors("closekept"), ["apps", "games"]);

@@ -15,8 +15,9 @@ shell keeps one copy of NetworkManager's devices, access points, active connecti
 read with `GetManagedObjects` and `GetSettings` and kept current from NetworkManager's signals, so
 every page follows a change as soon as NetworkManager reports it, at most four times a second. Calls
 that change something let polkit ask for a password. Only **Import from a file…** runs `nmcli`.
-Without NetworkManager on the system bus, Saved Networks, Hotspot and the connection editor show only
-a notice saying so, and the Network page shows that notice above its Firewall & Proxy links.
+Without NetworkManager on the system bus, Saved Networks, Hotspot, the connection editor and the VPN
+and Virtual interfaces subpages show only a notice saying so, and the Network page shows that notice
+above its Firewall & Proxy links.
 
 ## Wi-Fi
 
@@ -132,13 +133,18 @@ has no `H:true`. A profile without a readable password shows "This network canno
 
 ![The Network page with the wired, VPN, virtual interfaces and firewall and proxy sections](/img/screenshots/settings-network.webp)
 
-Three sections list NetworkManager's connections, sorted by name:
+Three sections hold NetworkManager's connections, sorted by name:
 
-| Section | Connection types | Add buttons |
-|---|---|---|
-| Wired | `802-3-ethernet`, except the ports of a bridge or bond | Add wired connection |
-| VPN | `vpn`, `wireguard`, `tun`, `ip-tunnel` | Add WireGuard, Add OpenVPN, Import from a file… |
-| Virtual interfaces | `vlan`, `bridge`, `bond` | Add VLAN, Add bridge, Add bond |
+| Section | Connection types | Add buttons | Where the list is |
+|---|---|---|---|
+| Wired | `802-3-ethernet`, except the ports of a bridge or bond | Add wired connection | on the page |
+| VPN | `vpn`, `wireguard`, `tun`, `ip-tunnel` | Add WireGuard, Add OpenVPN, Import from a file… | the **VPN** subpage (`vpnconnections`) |
+| Virtual interfaces | `vlan`, `bridge`, `bond` | Add VLAN, Add bridge, Add bond | the **Virtual interfaces** subpage (`virtualconnections`) |
+
+Under the add buttons of the VPN and Virtual interfaces sections, a link row opens the subpage with
+the list. Its second line names the connections of that kind, or reads "No VPN is set up" or "No
+VLAN, bridge or bond is set up". Back from the connection editor returns to the subpage the editor
+was opened from.
 
 A card shows the connection's name over "Connected · *device*" or "Not connected", an **Edit**
 button that opens the connection editor, and a switch that brings the connection up or down

@@ -1,4 +1,5 @@
 pub mod connection;
+pub mod connectionlist;
 pub mod firewall;
 pub mod proxy;
 
@@ -15,9 +16,10 @@ use crate::panels::settings::content::{Context, Page, Parent};
 use crate::panels::settings::pages::connectivity::network::connection::{
     NEW_BOND, NEW_BRIDGE, NEW_OPENVPN, NEW_VLAN, NEW_WIRED, NEW_WIREGUARD,
 };
+use crate::panels::settings::pages::connectivity::network::connectionlist::ConnectionKind;
 use crate::platform::network::firewall as platform_firewall;
 use crate::platform::network::proxy as platform_proxy;
-use crate::services::network::net::{Connection, Connections, VIRTUAL_KINDS, VPN_KINDS, WIRED};
+use crate::services::network::net::{Connection, Connections, WIRED};
 use crate::services::network::nmsettings;
 use crate::ui::theme::{SharedTheme, pixel_size};
 use crate::ui::widgets::display::text;
@@ -79,7 +81,6 @@ pub fn build(context: &Context) -> Rc<Page> {
     wired_section.append(&add_wired_button);
 
     let vpn_section = page.section("vpn_key", &tr("VPN"));
-    let vpn_group = group(&vpn_section, &tr("No VPN is set up"));
     let vpn_buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, BUTTON_SPACING);
     vpn_buttons.set_margin_top(BUTTON_TOP);
     let (add_wireguard_button, _) = page.icon_button("add", true, &tr("Add WireGuard"), {
@@ -133,9 +134,15 @@ pub fn build(context: &Context) -> Rc<Page> {
     }
     vpn_section.append(&vpn_buttons);
     vpn_section.append(&problem_label);
+    let vpn_summary_label = page.link_row(
+        &vpn_section,
+        "list",
+        &tr("VPN"),
+        &ConnectionKind::Vpn.empty_text(),
+        context.subpage_opener("vpnconnections"),
+    );
 
     let virtual_section = page.section("device_hub", &tr("Virtual interfaces"));
-    let virtual_group = group(&virtual_section, &tr("No VLAN, bridge or bond is set up"));
     let virtual_buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, BUTTON_SPACING);
     virtual_buttons.set_margin_top(BUTTON_TOP);
     for (label, kind) in [
@@ -150,6 +157,13 @@ pub fn build(context: &Context) -> Rc<Page> {
         virtual_buttons.append(&add_button);
     }
     virtual_section.append(&virtual_buttons);
+    let virtual_summary_label = page.link_row(
+        &virtual_section,
+        "list",
+        &tr("Virtual interfaces"),
+        &ConnectionKind::Virtual.empty_text(),
+        context.subpage_opener("virtualconnections"),
+    );
     protection_links(&page, context);
 
     let show_connections = {
@@ -166,26 +180,9 @@ pub fn build(context: &Context) -> Rc<Page> {
                 .filter(|connection| connection.kind == WIRED && !connection.is_port)
                 .cloned()
                 .collect();
-            let vpn_list: Vec<Connection> = list
-                .iter()
-                .filter(|connection| VPN_KINDS.contains(&connection.kind.as_str()))
-                .cloned()
-                .collect();
-            let virtual_list: Vec<Connection> = list
-                .iter()
-                .filter(|connection| VIRTUAL_KINDS.contains(&connection.kind.as_str()))
-                .cloned()
-                .collect();
             fill(&theme, &page, &connections, &open, &wired_group, wired_list);
-            fill(&theme, &page, &connections, &open, &vpn_group, vpn_list);
-            fill(
-                &theme,
-                &page,
-                &connections,
-                &open,
-                &virtual_group,
-                virtual_list,
-            );
+            vpn_summary_label.set_text(&ConnectionKind::Vpn.summarize(&list));
+            virtual_summary_label.set_text(&ConnectionKind::Virtual.summarize(&list));
         }
     };
     show_connections();

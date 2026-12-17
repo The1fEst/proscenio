@@ -297,6 +297,8 @@ mod tests {
             ("Treat as a game", "gamesincluded"),
             ("Do not treat as a game", "gamesexcluded"),
             ("Apps the close shortcut leaves open", "closekept"),
+            ("VPN", "vpnconnections"),
+            ("Virtual interfaces", "virtualconnections"),
         ] {
             let found: Vec<(&str, bool)> = search("en_US", title)
                 .iter()

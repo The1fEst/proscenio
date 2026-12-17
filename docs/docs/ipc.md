@@ -164,7 +164,7 @@ These open a page inside one of them, with the way back to it:
 | Under | Page IDs |
 |---|---|
 | `wifi` | `savednetworks`, `hiddennetwork`, `hotspot` |
-| `network` | `connection` (and inside it `ipv4`, `ipv6`, `eap`), `proxy`, `firewall` (and inside it `firewallrules`) |
+| `network` | `vpnconnections`, `virtualconnections`, `connection` (and inside it `ipv4`, `ipv6`, `eap`), `proxy`, `firewall` (and inside it `firewallrules`) |
 | `displays` | `displaycolor`, `nightlight` |
 | `sound` | `volumelevels`, `soundcards` |
 | `multitasking` | `overview`, `swiping` |
