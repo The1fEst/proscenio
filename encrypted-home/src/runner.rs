@@ -27,6 +27,7 @@ pub trait CommandRunner {
 pub struct SystemRunner<'a> {
     on_failure: &'a dyn Fn(&str),
     timeout: Duration,
+    deadline: Option<Instant>,
 }
 
 impl<'a> SystemRunner<'a> {
@@ -34,13 +35,27 @@ impl<'a> SystemRunner<'a> {
         Self {
             on_failure,
             timeout: COMMAND_TIMEOUT,
+            deadline: None,
+        }
+    }
+
+    pub fn with_deadline(on_failure: &'a dyn Fn(&str), deadline: Instant) -> Self {
+        Self {
+            deadline: Some(deadline),
+            ..Self::new(on_failure)
         }
     }
 
     fn execute(&self, invocation: &Invocation) -> io::Result<CommandOutput> {
+        let start_time = Instant::now();
+        let deadline = start_time + self.timeout;
+        let deadline = self.deadline.map_or(deadline, |limit| limit.min(deadline));
+        if deadline <= start_time {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
         let _guard = ChildSignalGuard::install()?;
         let mut child = spawn(invocation)?;
-        let output = read_output(&mut child, Instant::now() + self.timeout);
+        let output = read_output(&mut child, deadline);
         if output.is_err() {
             let _ = child.kill();
             let _ = child.wait();
@@ -258,6 +273,7 @@ mod tests {
         let runner = SystemRunner {
             on_failure: &|_| {},
             timeout,
+            deadline: None,
         };
         runner.run(&script_invocation(script, input))
     }
@@ -274,7 +290,8 @@ mod tests {
     #[test]
     fn a_child_gets_the_secrets_and_nothing_else_of_the_host() {
         let _lock = lock_signals();
-        let inherited_descriptor = unsafe { OwnedFd::from_raw_fd(libc::dup(2)) };
+        let inherited_descriptor =
+            unsafe { OwnedFd::from_raw_fd(libc::fcntl(2, libc::F_DUPFD, 100)) };
         let script = format!(
             "{{ /usr/bin/env | grep -v -e ^PWD= -e ^SHLVL= -e ^_=; cat /dev/stdin; pwd; \
              test -e /proc/self/fd/{} && echo leaked; }} >&2; exit 3",
@@ -293,6 +310,19 @@ mod tests {
         let replaced_handler = unsafe { libc::signal(libc::SIGCHLD, previous_handler) };
         assert!(output.unwrap().is_success);
         assert_eq!(replaced_handler, libc::SIG_IGN);
+    }
+
+    #[test]
+    fn no_command_runs_past_the_deadline() {
+        let _lock = lock_signals();
+        let start_time = Instant::now();
+        let deadline = start_time + Duration::from_millis(50);
+        let runner = SystemRunner::with_deadline(&|_| {}, deadline);
+        for script in ["exec sleep 60", "exit 0"] {
+            let error = runner.run(&script_invocation(script, None)).err().unwrap();
+            assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        }
+        assert!(start_time.elapsed() < Duration::from_secs(30));
     }
 
     #[test]

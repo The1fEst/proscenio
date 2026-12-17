@@ -1,7 +1,7 @@
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, Read};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use crate::account::Account;
@@ -10,6 +10,8 @@ const MAX_USER_NAME_LENGTH: usize = 64;
 const UUID_LENGTH: usize = 36;
 const UUID_DASH_INDEXES: [usize; 4] = [8, 13, 18, 23];
 const MAX_CONFIGURATION_SIZE: u64 = 64;
+// These have a device number of their own instead of the partition's.
+const FILE_SYSTEMS_WITH_VIRTUAL_DEVICES: [&[u8]; 2] = [b"btrfs", b"bcachefs"];
 
 pub struct SystemPaths {
     pub configuration_directory: PathBuf,
@@ -145,14 +147,32 @@ impl EncryptedHome {
         let mapping = fs::canonicalize(self.mapping_path())?;
         let mount_point = self.mount_point.trim_end_matches('/').as_bytes();
         let table = fs::read(&self.paths.mount_table)?;
-        Ok(table
-            .split(|byte| *byte == b'\n')
-            .filter_map(parse_mount)
-            .any(|mount| {
-                mount.mount_point == mount_point
-                    && std::str::from_utf8(mount.source)
-                        .is_ok_and(|source| is_same_file(Path::new(source), &mapping))
-            }))
+        Ok(parse_mounts(&table).any(|mount| {
+            mount.mount_point == mount_point
+                && std::str::from_utf8(mount.source)
+                    .is_ok_and(|source| is_same_file(Path::new(source), &mapping))
+        }))
+    }
+
+    pub fn find_mount_point(&self, ignored_mount_points: &[String]) -> io::Result<Option<String>> {
+        let mapping = self.find_mapping()?;
+        let table = fs::read(&self.paths.mount_table)?;
+        Ok(parse_mounts(&table)
+            .filter(|mount| mapping.contains(mount))
+            .map(|mount| decode_mount_point(mount.mount_point))
+            .find(|mount_point| !ignored_mount_points.contains(mount_point)))
+    }
+
+    pub(crate) fn find_mapping(&self) -> io::Result<Mapping> {
+        let path = fs::canonicalize(self.mapping_path())?;
+        let number = fs::metadata(&path)?.rdev();
+        Ok(Mapping {
+            path,
+            device: DeviceNumber {
+                major: libc::major(number),
+                minor: libc::minor(number),
+            },
+        })
     }
 
     pub fn lock(&self) -> io::Result<File> {
@@ -181,19 +201,77 @@ impl EncryptedHome {
     }
 }
 
-struct Mount<'a> {
-    mount_point: &'a [u8],
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct DeviceNumber {
+    pub major: u32,
+    pub minor: u32,
+}
+
+impl DeviceNumber {
+    pub fn parse(text: &[u8], radix: u32) -> Option<Self> {
+        let (major, minor) = std::str::from_utf8(text).ok()?.split_once(':')?;
+        Some(Self {
+            major: u32::from_str_radix(major, radix).ok()?,
+            minor: u32::from_str_radix(minor, radix).ok()?,
+        })
+    }
+}
+
+pub(crate) struct Mapping {
+    path: PathBuf,
+    device: DeviceNumber,
+}
+
+impl Mapping {
+    // Any user can name any source for a FUSE mount.
+    pub fn contains(&self, mount: &Mount) -> bool {
+        (mount.device == self.device
+            || FILE_SYSTEMS_WITH_VIRTUAL_DEVICES.contains(&mount.file_system))
+            && std::str::from_utf8(mount.source)
+                .is_ok_and(|source| is_same_file(Path::new(source), &self.path))
+    }
+}
+
+pub(crate) struct Mount<'a> {
+    pub id: u64,
+    pub parent_id: u64,
+    pub device: DeviceNumber,
+    pub mount_point: &'a [u8],
+    file_system: &'a [u8],
     source: &'a [u8],
+}
+
+pub(crate) fn parse_mounts(table: &[u8]) -> impl Iterator<Item = Mount<'_>> {
+    table.split(|byte| *byte == b'\n').filter_map(parse_mount)
 }
 
 fn parse_mount(line: &[u8]) -> Option<Mount<'_>> {
     let mut fields = line.split(|byte| *byte == b' ');
-    let mount_point = fields.nth(4)?;
-    let source = fields.skip_while(|field| *field != b"-").nth(2)?;
+    let id = parse_number(fields.next()?)?;
+    let parent_id = parse_number(fields.next()?)?;
+    let device = DeviceNumber::parse(fields.next()?, 10)?;
+    let mount_point = fields.nth(1)?;
+    let mut fields = fields.skip_while(|field| *field != b"-").skip(1);
     Some(Mount {
+        id,
+        parent_id,
+        device,
         mount_point,
-        source,
+        file_system: fields.next()?,
+        source: fields.next()?,
     })
+}
+
+pub(crate) fn parse_number(text: &[u8]) -> Option<u64> {
+    std::str::from_utf8(text).ok()?.parse().ok()
+}
+
+fn decode_mount_point(text: &[u8]) -> String {
+    String::from_utf8_lossy(text)
+        .replace("\\040", " ")
+        .replace("\\011", "\t")
+        .replace("\\012", "\n")
+        .replace("\\134", "\\")
 }
 
 fn is_same_file(path: &Path, canonical_path: &Path) -> bool {
@@ -249,6 +327,7 @@ fn format_mount_unit(directory: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::fakes::{FakeMachine, UUID};
+    use std::time::{Duration, Instant};
 
     #[test]
     fn only_configured_users_with_a_plain_name_have_an_encrypted_home() {
@@ -353,6 +432,11 @@ mod tests {
         let path = home.paths.lock_directory.join("proscenio-home-bea.lock");
         assert!(File::open(&path).unwrap().try_lock().is_err());
         drop(lock);
-        assert!(File::open(&path).unwrap().try_lock().is_ok());
+        // A child of another test has the lock too until it starts its program.
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while File::open(&path).unwrap().try_lock().is_err() {
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
     }
 }

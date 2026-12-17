@@ -13,6 +13,7 @@
 pub mod account;
 mod commands;
 mod enrollment;
+pub mod holders;
 mod home;
 mod login;
 mod pam;

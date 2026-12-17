@@ -22,15 +22,32 @@ has a file in `/etc/proscenio/homes` and the PAM services have the [lines below]
 |---|---|
 | Login | Once `pam_unix` has accepted the password, `pam_proscenio_home.so` opens the partition with it and mounts the home. A home that is already open stays as it is |
 | Password change | After `passwd` has set the new password, the module enrolls it in the TPM slot. The old slot is wiped once the new one is written |
-| Logout | About ten seconds after the last session has ended, systemd stops the user's systemd manager, kills what is left of its services and stops `user-runtime-dir@<uid>.service`. `proscenio-encrypted-home close` then unmounts the home and locks the partition. A login before that keeps the home open |
+| Logout | About ten seconds after the last session has ended, systemd stops the user's systemd manager, kills what is left of its services and stops `user-runtime-dir@<uid>.service`. `proscenio-encrypted-home close` then ends the programs that still use the home, unmounts it and locks the partition. A login before that keeps the home open |
 
 The login fails when the home cannot be opened, so a session never starts on the empty directory
-below the mount point. The home stays open after logout while a program outside the user's sessions and
-systemd manager, such as a root shell or a system service, still uses it; the journal of
-`user-runtime-dir@<uid>.service` says so. It also stays open while a program that the user left
-running, such as `tmux`, keeps a session from ending. A login that is refused after the password was
-accepted, for an expired account for example, leaves the home open until the next logout or
-shutdown.
+below the mount point. A login that is refused after the password was accepted, for an expired
+account for example, leaves the home open until the next logout or shutdown.
+
+### Programs that outlive the logout
+
+A program that the user left running in a session, such as `tmux`, keeps the session from ending and
+the home open.
+
+A program of any user, `root` and system services included, is ended when the home cannot be
+unmounted or its partition cannot be locked because of it. That is a program whose working directory,
+root directory, executable, an open file or a mapped file is in the home or on a file system mounted
+below it, or one whose mount namespace keeps the home mounted. It gets `SIGTERM` and, five seconds
+later, `SIGKILL`. `journalctl -u user-runtime-dir@<uid>.service` lists the name and the PID of each
+one.
+
+A service with `Restart=always` starts again and then finds an empty directory in place of the home.
+What it writes there is not encrypted, so keep system services out of the home.
+
+The home stays open, and the same journal says so, when the cause is nothing that can be ended this way.
+Examples are a swap file or a loop device in the home, an overlay file system built on it, a socket in
+it that a program outside the user's sessions listens on, a program that reads the partition itself or
+survives `SIGKILL`, one with its own mount namespace and root directory, and a file that is still open
+after `umount --lazy`.
 
 Leave [lingering](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html) off for a
 user with an encrypted home: with it, the user's systemd manager starts before the home is open and
@@ -57,7 +74,7 @@ which works while the TPM is locked. The login password cannot be enrolled until
 |---|---|
 | `/etc/proscenio/homes/<user>` | The UUID of the user's LUKS partition on one line, and nothing else. The folder has mode 755, the file 644 |
 | `/usr/lib/security/pam_proscenio_home.so` | The PAM module |
-| `/usr/lib/proscenio/proscenio-encrypted-home` | The helper that closes a home: `close <uid>` |
+| `/usr/lib/proscenio/proscenio-encrypted-home` | The helper that closes a home: `close <uid>`. systemd runs it after the logout, and it ends every program that uses the home |
 | `/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf` | Runs the helper once the user's sessions and systemd manager are gone |
 | `/run/proscenio-home-<user>.lock` | Keeps two logins, or a login and a logout, from working on one home at the same time |
 
@@ -68,8 +85,8 @@ The open partition is `/dev/mapper/home-<user>`. `/etc/fstab` mounts it on the h
 /dev/mapper/home-bea /home/bea btrfs noauto,noatime,compress=zstd,nodev,nosuid 0 0
 ```
 
-A file system mounted below the home is unmounted at logout, even when a program keeps the home
-itself open, and is not mounted again at the next login.
+A file system mounted below the home is unmounted at logout, and so is a directory of the home that is
+mounted somewhere else. Neither is mounted again at the next login.
 
 The path of the home directory and the username may hold letters, digits, `-`, `_` and `.`. The
 username starts with a letter, a digit or `_` and has 64 characters at most.
@@ -118,8 +135,8 @@ password   optional     pam_proscenio_home.so
 
 In `/etc/pam.d/login` the line above it includes `system-local-login` instead.
 
-A service without these lines, such as `sshd`, does not open the home. The first `session`
-line alone makes it refuse a user whose home is closed.
+A service without these lines, such as `sshd`, does not open the home. The two `session` lines alone
+make it refuse a user whose home is closed or is being closed.
 
 ## What stays readable
 

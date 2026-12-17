@@ -112,7 +112,25 @@ impl FakeMachine {
         fs::write(self.root.join("mounts"), table).unwrap();
     }
 
-    fn is_locked(&self) -> bool {
+    pub fn add_mount(&self, line: &str) {
+        let path = self.root.join("mounts");
+        let source = self.mapping().display().to_string();
+        let table = fs::read_to_string(&path).unwrap() + &line.replace("SOURCE", &source) + "\n";
+        fs::write(path, table).unwrap();
+    }
+
+    fn remove_mount(&self, mount_point: &str) {
+        let path = self.root.join("mounts");
+        let mut table = String::new();
+        for line in fs::read_to_string(&path).unwrap().lines() {
+            if line.split(' ').nth(4).unwrap().replace("\\040", " ") != mount_point {
+                table += &format!("{line}\n");
+            }
+        }
+        fs::write(path, table).unwrap();
+    }
+
+    pub fn is_locked(&self) -> bool {
         File::open(self.root.join("locks/proscenio-home-bea.lock"))
             .is_ok_and(|file| file.try_lock().is_err())
     }
@@ -158,7 +176,7 @@ impl FakeMachine {
                 }
             }
             "start" => self.mount("/home/bea", "home-bea"),
-            "unmount" => fs::write(self.root.join("mounts"), "").unwrap(),
+            "unmount" => self.remove_mount(&invocation.arguments[1]),
             "detach" => fs::remove_file(self.mapping()).unwrap(),
             _ => panic!("{command}"),
         }

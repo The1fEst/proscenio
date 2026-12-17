@@ -154,6 +154,7 @@ fn check_session(handle: *mut PamHandle) -> Result<bool, HomeError> {
     let Some(home) = find_home(handle)? else {
         return Ok(true);
     };
+    let _lock = home.lock()?;
     Ok(home.is_mounted()?)
 }
 
