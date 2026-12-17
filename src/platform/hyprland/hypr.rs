@@ -12,6 +12,19 @@ use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::hyprland::hyprconfig::lua_string;
 
 pub const SPECIAL_PREFIX: &str = "special:";
+pub const MINIMIZED_WORKSPACE: &str = "special:minimized";
+const MINIMIZED_PREFIX: &str = "special:minimized-";
+
+pub fn format_minimized_workspace(address: &str) -> String {
+    format!("{MINIMIZED_PREFIX}{address}")
+}
+
+pub fn is_minimized_workspace(name: &str) -> bool {
+    name == MINIMIZED_WORKSPACE
+        || name
+            .strip_prefix(MINIMIZED_PREFIX)
+            .is_some_and(|address| !address.is_empty())
+}
 
 pub fn socket_dir() -> Option<PathBuf> {
     let runtime = env::var_os("XDG_RUNTIME_DIR")?;
@@ -85,6 +98,12 @@ pub fn move_to_special_workspace(address: &str, workspace: &str, should_follow: 
         "dispatch hl.dsp.window.move({{ workspace = {}, follow = {should_follow}, window = \"address:{address}\" }})",
         lua_string(workspace)
     )))
+}
+
+pub fn enter_fullscreen(address: &str) {
+    request(&format!(
+        "dispatch hl.dsp.window.fullscreen({{ mode = \"fullscreen\", window = \"address:{address}\" }})"
+    ));
 }
 
 pub fn move_window(address: &str, x: f64, y: f64) {
@@ -214,6 +233,22 @@ mod tests {
                 is_expected,
                 "{reply:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_window_is_minimized_on_the_shared_or_its_own_special_workspace() {
+        assert_eq!(format_minimized_workspace("0x1f"), "special:minimized-0x1f");
+        for (name, is_expected) in [
+            ("special:minimized", true),
+            ("special:minimized-0x1f", true),
+            ("special:minimized-", false),
+            ("special:minimizedx", false),
+            ("special:proscenio-games", false),
+            ("minimized", false),
+            ("", false),
+        ] {
+            assert_eq!(is_minimized_workspace(name), is_expected, "{name}");
         }
     }
 

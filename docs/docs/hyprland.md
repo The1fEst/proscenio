@@ -452,6 +452,11 @@ workspace too: when Hyprland creates `special:proscenio-games` it uses the rule'
 display is connected, and the display of the window that triggered it otherwise. Lines of any other
 shape in the file are left alone.
 
+The rules send every game to the one workspace; the shell keeps a single game on it, as described under
+[several games on the games workspace](workspaces.md#several-games-on-the-games-workspace), because
+Hyprland keeps one fullscreen window per workspace. It does this with `dispatch` calls that move games to
+`special:minimized-<address>` and give fullscreen back, and writes nothing to the Hyprland config.
+
 ### Devices, gestures, shortcuts and environment
 
 | What | Where | Line |

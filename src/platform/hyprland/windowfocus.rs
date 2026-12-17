@@ -1,13 +1,13 @@
 use serde_json::Value;
 
+use crate::platform::hyprland::gameswitch;
 use crate::platform::hyprland::hypr;
-
-pub const MINIMIZED_WORKSPACE: &str = "special:minimized";
 
 #[derive(Debug, PartialEq, Eq)]
 enum FocusAction {
     Focus,
     Restore,
+    ReturnToGames,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -16,50 +16,69 @@ struct RevealPlan {
     special_to_hide: Option<String>,
 }
 
-fn choose_focus_action(client: &Value) -> FocusAction {
-    let workspace_name = client.pointer("/workspace/name").and_then(Value::as_str);
-    if workspace_name == Some(MINIMIZED_WORKSPACE) {
-        FocusAction::Restore
-    } else {
-        FocusAction::Focus
-    }
+fn is_minimized(client: &Value) -> bool {
+    client
+        .pointer("/workspace/name")
+        .and_then(Value::as_str)
+        .is_some_and(hypr::is_minimized_workspace)
 }
 
-fn find_client<'a>(clients: &'a Value, address: &str) -> Option<&'a Value> {
-    clients
-        .as_array()?
-        .iter()
-        .find(|client| client.get("address").and_then(Value::as_str) == Some(address))
+fn choose_focus_action(client: &Value, has_games_workspace: impl FnOnce() -> bool) -> FocusAction {
+    if !is_minimized(client) {
+        FocusAction::Focus
+    } else if gameswitch::is_game(client) && has_games_workspace() {
+        FocusAction::ReturnToGames
+    } else {
+        FocusAction::Restore
+    }
 }
 
 fn is_focused(monitor: &Value) -> bool {
     monitor.get("focused").and_then(Value::as_bool) == Some(true)
 }
 
+fn fetch_clients() -> Vec<Value> {
+    match hypr::json("clients") {
+        Some(Value::Array(clients)) => clients,
+        _ => Vec::new(),
+    }
+}
+
 pub fn focus_window(address: &str) {
-    let restore_workspace_id = hypr::json("clients")
-        .as_ref()
-        .and_then(|clients| find_client(clients, address))
-        .filter(|client| choose_focus_action(client) == FocusAction::Restore)
-        .and_then(|_| hypr::json("monitors"))
-        .and_then(|monitors| {
-            monitors
-                .as_array()?
-                .iter()
-                .find(|monitor| is_focused(monitor))?
-                .pointer("/activeWorkspace/id")?
-                .as_i64()
-        });
-    if let Some(id) = restore_workspace_id {
-        hypr::move_to_workspace(address, id as i32);
+    let clients = fetch_clients();
+    if let Some(client) = gameswitch::find_client(&clients, address) {
+        match choose_focus_action(client, gameswitch::has_games_workspace) {
+            FocusAction::Focus => {}
+            FocusAction::Restore => restore_to_active_workspace(address),
+            FocusAction::ReturnToGames => {
+                gameswitch::switch_to(address);
+            }
+        }
     }
     hypr::focus_window(address);
 }
 
+fn restore_to_active_workspace(address: &str) {
+    let workspace_id = hypr::json("monitors").and_then(|monitors| {
+        monitors
+            .as_array()?
+            .iter()
+            .find(|monitor| is_focused(monitor))?
+            .pointer("/activeWorkspace/id")?
+            .as_i64()
+    });
+    if let Some(id) = workspace_id {
+        hypr::move_to_workspace(address, id as i32);
+    }
+}
+
 pub fn reveal_window(address: &str) {
-    let plan = hypr::json("clients")
-        .as_ref()
-        .and_then(|clients| find_client(clients, address))
+    let mut clients = fetch_clients();
+    let is_game = gameswitch::find_client(&clients, address).is_some_and(gameswitch::is_game);
+    if is_game && gameswitch::has_games_workspace() && gameswitch::switch_to(address) {
+        clients = fetch_clients();
+    }
+    let plan = gameswitch::find_client(&clients, address)
         .zip(hypr::json("monitors").as_ref().and_then(Value::as_array))
         .map(|(client, monitors)| plan_reveal(client, monitors))
         .unwrap_or_default();
@@ -75,7 +94,7 @@ pub fn reveal_window(address: &str) {
 // Hyprland opens a special workspace on the focused monitor, taking it from the monitor it belongs
 // to, and switching to a regular workspace leaves an open special workspace on top.
 fn plan_reveal(client: &Value, monitors: &[Value]) -> RevealPlan {
-    let is_restored = choose_focus_action(client) == FocusAction::Restore;
+    let is_restored = is_minimized(client);
     let monitor = monitors.iter().find(|monitor| {
         if is_restored {
             is_focused(monitor)
@@ -113,13 +132,60 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn only_a_window_on_the_minimized_workspace_is_restored_when_focused() {
-        let choose_action =
-            |workspace: &str| choose_focus_action(&json!({"workspace": {"name": workspace}}));
-        assert_eq!(choose_action("special:minimized"), FocusAction::Restore);
-        assert_eq!(choose_action("special:magic"), FocusAction::Focus);
-        assert_eq!(choose_action("2"), FocusAction::Focus);
-        assert_eq!(choose_focus_action(&json!({})), FocusAction::Focus);
+    fn a_minimized_game_returns_to_the_games_workspace_and_any_other_minimized_window_is_restored()
+    {
+        let build_client = |workspace: &str, tags: Value| json!({"mapped": true, "tags": tags, "workspace": {"name": workspace}});
+        let game_tags = json!(["proscenio-game*"]);
+        for (workspace, tags, has_games_workspace, expected_action) in [
+            (
+                "special:minimized",
+                game_tags.clone(),
+                true,
+                FocusAction::ReturnToGames,
+            ),
+            (
+                "special:minimized-0x1",
+                game_tags.clone(),
+                true,
+                FocusAction::ReturnToGames,
+            ),
+            (
+                "special:minimized-0x1",
+                game_tags.clone(),
+                false,
+                FocusAction::Restore,
+            ),
+            (
+                "special:minimized",
+                game_tags.clone(),
+                false,
+                FocusAction::Restore,
+            ),
+            ("special:minimized", json!([]), true, FocusAction::Restore),
+            (
+                "special:minimized-0x1",
+                json!([]),
+                true,
+                FocusAction::Restore,
+            ),
+            (
+                "special:proscenio-games",
+                game_tags.clone(),
+                true,
+                FocusAction::Focus,
+            ),
+            ("special:magic", json!([]), true, FocusAction::Focus),
+            ("2", game_tags.clone(), true, FocusAction::Focus),
+        ] {
+            assert_eq!(
+                choose_focus_action(&build_client(workspace, tags.clone()), || {
+                    has_games_workspace
+                }),
+                expected_action,
+                "{workspace} {tags} {has_games_workspace}"
+            );
+        }
+        assert_eq!(choose_focus_action(&json!({}), || true), FocusAction::Focus);
     }
 
     #[test]
@@ -154,10 +220,18 @@ mod tests {
                 Some("DP-2"),
                 None,
             ),
-            (1, MINIMIZED_WORKSPACE, ("", ""), None, None),
+            (1, hypr::MINIMIZED_WORKSPACE, ("", ""), None, None),
+            (1, "special:minimized-0x1", ("", ""), None, None),
             (
                 1,
-                MINIMIZED_WORKSPACE,
+                "special:minimized-0x1",
+                (games_workspace, ""),
+                None,
+                Some(games_workspace),
+            ),
+            (
+                1,
+                hypr::MINIMIZED_WORKSPACE,
                 (games_workspace, ""),
                 None,
                 Some(games_workspace),

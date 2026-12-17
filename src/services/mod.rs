@@ -28,6 +28,7 @@ use crate::services::hyprland::closeguard::CloseGuard;
 use crate::services::hyprland::cursorhider::CursorHider;
 use crate::services::hyprland::floatfit;
 use crate::services::hyprland::fullscreen::Fullscreen;
+use crate::services::hyprland::gamearranger;
 use crate::services::hyprland::games::Games;
 use crate::services::hyprland::hyprlockclock::HyprlockClockWriter;
 use crate::services::hyprland::hyprstate::HyprState;
@@ -128,6 +129,7 @@ impl Services {
         let device_usage = DeviceUsage::new(&events, &hypr, audio.clone());
         let games = Games::new(&hypr);
         let steam_game_detector = SteamGameDetector::new(&hypr);
+        gamearranger::start(&hypr);
         let game_inhibitor = GameInhibitor::new(&games);
         let encrypted_store = EncryptedStore::new(
             std::sync::Arc::new(SecretService::new(session.clone())),

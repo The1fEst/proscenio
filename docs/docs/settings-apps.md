@@ -170,7 +170,7 @@ Everything starts off.
 | Row | Effect |
 |---|---|
 | Recognize games | Writes the rules that tag game windows, and the [keys](hyprland.md#shell-keys) Super + G (`gamesToggle`) and Super + Alt + G (`gameMarkToggle`), which exist only while it and [**Shell shortcuts**](settings-input.md#keyboard-shortcuts) are on. Every other row, and both lists, are usable only while it is on. |
-| Send games to their own workspace | Opens game windows on the special workspace `special:proscenio-games`. |
+| Send games to their own workspace | Opens game windows on the special workspace `special:proscenio-games`, one game at a time: the other games [move to minimized workspaces of their own](workspaces.md#several-games-on-the-games-workspace). |
 | Open in the background | Opens the games workspace without showing it; usable while games have their own workspace. |
 | Display | **Automatic**, **Main display**, or one of the connected displays, each by its model and name; usable while games have their own workspace. |
 | Game content and tearing | Marks game windows as game content (`content = "game"`) and lets them draw without waiting for the screen (`immediate = true`). |

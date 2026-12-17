@@ -2,6 +2,7 @@ pub mod closeguard;
 pub mod cursorhider;
 pub mod floatfit;
 pub mod fullscreen;
+pub mod gamearranger;
 pub mod gamemark;
 pub mod games;
 pub mod hyprlockclock;

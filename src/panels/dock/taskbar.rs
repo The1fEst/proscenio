@@ -4,7 +4,6 @@ use serde_json::Value;
 
 use crate::panels::dock::preview::Target;
 use crate::platform::hyprland::hypr;
-use crate::platform::hyprland::windowfocus::MINIMIZED_WORKSPACE;
 use crate::services::hyprland::fullscreen::is_on_shown_workspace;
 
 pub(super) const SEPARATOR: &str = "SEPARATOR";
@@ -79,10 +78,14 @@ pub(super) fn is_monitor_idle(windows: &WindowList, connector: &str) -> bool {
 }
 
 fn is_minimized(client: &Value, shown_special_workspaces: &[String]) -> bool {
-    client.pointer("/workspace/name").and_then(Value::as_str) == Some(MINIMIZED_WORKSPACE)
+    let name = client
+        .pointer("/workspace/name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    hypr::is_minimized_workspace(name)
         && !shown_special_workspaces
             .iter()
-            .any(|name| name == MINIMIZED_WORKSPACE)
+            .any(|shown_name| shown_name == name)
 }
 
 pub(super) fn collect_entries(
@@ -288,6 +291,7 @@ mod tests {
                         client("0x1", "normal", "1"),
                         client("0x2", "special", "special:minimized"),
                         client("0x3", "special", "special:magic"),
+                        client("0x4", "special", "special:minimized-0x4"),
                     ],
                     shown_special_workspaces,
                     monitors: Vec::new(),
@@ -305,7 +309,8 @@ mod tests {
             [
                 ("0x1".to_owned(), false),
                 ("0x2".to_owned(), true),
-                ("0x3".to_owned(), false)
+                ("0x3".to_owned(), false),
+                ("0x4".to_owned(), true)
             ]
         );
         assert_eq!(
@@ -313,7 +318,8 @@ mod tests {
             [
                 ("0x1".to_owned(), false),
                 ("0x2".to_owned(), true),
-                ("0x3".to_owned(), false)
+                ("0x3".to_owned(), false),
+                ("0x4".to_owned(), true)
             ]
         );
         assert_eq!(
@@ -321,7 +327,17 @@ mod tests {
             [
                 ("0x1".to_owned(), false),
                 ("0x2".to_owned(), false),
-                ("0x3".to_owned(), false)
+                ("0x3".to_owned(), false),
+                ("0x4".to_owned(), true)
+            ]
+        );
+        assert_eq!(
+            minimized_states(Some(vec!["special:minimized-0x4".to_owned()])),
+            [
+                ("0x1".to_owned(), false),
+                ("0x2".to_owned(), true),
+                ("0x3".to_owned(), false),
+                ("0x4".to_owned(), false)
             ]
         );
         assert!(

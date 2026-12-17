@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::hyprland::gamerules::{self, Settings};
+use crate::platform::hyprland::gameswitch::is_game;
 use crate::services::hyprland::gamemark::{GameWindow, add_games};
-use crate::services::hyprland::games::is_game;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 
 const PROC: &str = "/proc";

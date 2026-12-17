@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::core::listeners::{Listeners, Subscription};
-use crate::platform::hyprland::gamerules::TAG;
+use crate::platform::hyprland::gameswitch::is_game;
 use crate::services::hyprland::fullscreen::is_on_shown_workspace;
 use crate::services::hyprland::hyprstate::{HyprState, Snapshot};
 
@@ -150,18 +150,6 @@ fn read_game(client: &Value, monitors: &[Value]) -> Game {
     }
 }
 
-pub fn is_game(client: &Value) -> bool {
-    let has_tag = client
-        .get("tags")
-        .and_then(Value::as_array)
-        .is_some_and(|tags| {
-            tags.iter()
-                .filter_map(Value::as_str)
-                .any(|tag| tag.strip_suffix('*').unwrap_or(tag) == TAG)
-        });
-    has_tag && client.get("mapped").and_then(Value::as_bool) == Some(true)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,21 +169,6 @@ mod tests {
 
     fn build_special(name: &str) -> Value {
         json!({"address": name, "type": "special", "name": name})
-    }
-
-    #[test]
-    fn a_mapped_window_is_a_game_while_it_carries_the_tag_set_by_a_rule_or_by_hand() {
-        for (is_mapped, tags, is_expected) in [
-            (true, json!(["proscenio-game*"]), true),
-            (true, json!(["video", "proscenio-game"]), true),
-            (true, json!(["proscenio-games*", "game"]), false),
-            (true, json!([]), false),
-            (true, Value::Null, false),
-            (false, json!(["proscenio-game*"]), false),
-        ] {
-            let client = json!({"mapped": is_mapped, "tags": tags});
-            assert_eq!(is_game(&client), is_expected, "{client}");
-        }
     }
 
     #[test]

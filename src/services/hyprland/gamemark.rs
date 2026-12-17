@@ -1,9 +1,9 @@
 use serde_json::Value;
 
 use crate::platform::hyprland::gamerules::{self, Settings, WORKSPACE};
+use crate::platform::hyprland::gameswitch::{self, is_game};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::windowfocus::reveal_window;
-use crate::services::hyprland::games::is_game;
 use crate::services::hyprland::steamgames::is_steam_pid;
 
 #[derive(Debug, PartialEq)]
@@ -44,10 +44,13 @@ pub fn add_games(windows: &[GameWindow], settings: &Settings, should_follow: boo
         }
     }
     if settings.has_own_workspace {
+        let fullscreen_addresses = gameswitch::fetch_fullscreen_addresses();
         for window in windows {
             if !hypr::move_to_special_workspace(&window.address, WORKSPACE, should_follow) {
                 eprintln!("games: cannot move {} to {WORKSPACE}", window.address);
+                continue;
             }
+            gameswitch::make_current(&window.address, &fullscreen_addresses);
         }
     }
     true

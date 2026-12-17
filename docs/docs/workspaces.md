@@ -161,7 +161,26 @@ and then opens the picker with the last focused game selected.
 
 Showing a game focuses its window wherever it is. A game on a special workspace opens there on the
 monitor that workspace belongs to. A special workspace lying over a game on a regular workspace is
-hidden first, and a minimized game moves to the active workspace of the focused monitor.
+hidden first.
+
+### Several games on the games workspace
+
+While games have a workspace of their own, `special:proscenio-games` holds one game at a time, because
+Hyprland keeps a single fullscreen window per workspace. Showing a game puts every other game on that
+workspace away to `special:minimized-<address>`, one workspace per window, and moves the chosen one,
+and the away windows of its game, to the games workspace. A game that opens on the games workspace
+while another game is there, and a window marked with `gameMarkToggle`, replace the earlier game in
+the same way. A window that was fullscreen is fullscreen afterwards; a game taken out of fullscreen
+by hand stays windowed.
+
+Windows of one game never push each other away: two windows are one game when they share the process
+id or the class, except the class `gamescope`, which only the process id can tell apart. A game that
+is away counts as minimized in the [dock](dock.md#apps). Focusing it from the dock, the
+[game picker](#the-game-picker), the exit prompt or `gamesToggle` returns it to the games workspace,
+together with its minimized windows of the same game, on the display that workspace was on. Showing a
+game focuses that display first, so that putting the other games away does not resize them on another
+display. Without a workspace of their own, a minimized game moves to the active workspace of the
+focused monitor like any other window.
 
 ### The game picker
 

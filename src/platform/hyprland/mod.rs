@@ -1,6 +1,7 @@
 pub mod colorfilter;
 pub mod devicesettings;
 pub mod gamerules;
+pub mod gameswitch;
 pub mod gestures;
 pub mod hypr;
 pub mod hyprconfig;
