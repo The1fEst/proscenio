@@ -1,7 +1,9 @@
+pub mod rulelist;
+
 use gtk4::prelude::*;
 use std::any::Any;
 use std::cell::{Cell, RefCell};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
 use crate::core::i18n::tr;
 use crate::panels::settings::content::{Context, Page, Parent, Style};
@@ -20,7 +22,6 @@ const RULE_END: i32 = 6;
 const RULE_SPACING: i32 = 10;
 const REMOVE_SIZE: i32 = 32;
 const REMOVE_ICON: f64 = 20.0;
-const EMPTY_START: i32 = 8;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -50,7 +51,7 @@ const RULE_KINDS: [(&str, &str, Kind); 12] = [
     ("Opens on workspace", "workspace", Kind::Text),
 ];
 
-fn summary(rule: &Rule) -> String {
+pub(super) fn summary(rule: &Rule) -> String {
     let Some((name, _, kind)) = RULE_KINDS.iter().find(|(_, known, kind)| {
         *known == rule.rule && !matches!(kind, Kind::Fixed(value) if *value != rule.value)
     }) else {
@@ -65,6 +66,19 @@ fn summary(rule: &Rule) -> String {
         ),
         Kind::Text => format!("{}: {}", tr(name), rule.value),
     }
+}
+
+fn summarize(rules: &[Rule]) -> String {
+    let mut classes: Vec<&str> = Vec::new();
+    for rule in rules {
+        if !classes.contains(&rule.class.as_str()) {
+            classes.push(&rule.class);
+        }
+    }
+    if classes.is_empty() {
+        return tr("No rules yet");
+    }
+    classes.join(", ")
 }
 
 fn running_classes() -> Vec<String> {
@@ -200,67 +214,9 @@ pub fn build_class_add_button(
     });
 }
 
-struct Rules {
-    page: Weak<Page>,
-    list: gtk4::Box,
-    empty_box: Centered,
-    remove_tips: RefCell<Vec<Box<dyn Any>>>,
-}
-
-impl Rules {
-    fn reload(self: &Rc<Self>) {
-        let Some(page) = self.page.upgrade() else {
-            return;
-        };
-        let rules = windowrules::read();
-        self.empty_box.set_visible(rules.is_empty());
-        let mut child = self.empty_box.next_sibling();
-        while let Some(widget) = child {
-            child = widget.next_sibling();
-            self.list.remove(&widget);
-        }
-        let mut remove_tips: Vec<Box<dyn Any>> = Vec::new();
-        for rule in rules {
-            let (card, remove_tip) = build_class_card(&page, &rule.class, Some(&summary(&rule)), {
-                let rules = Rc::downgrade(self);
-                let (class, rule_name) = (rule.class.clone(), rule.rule.clone());
-                move || {
-                    let _ = windowrules::remove(&class, &rule_name);
-                    hypr::request("reload");
-                    if let Some(rules) = rules.upgrade() {
-                        rules.reload();
-                    }
-                }
-            });
-            remove_tips.push(remove_tip);
-            self.list.append(&card);
-        }
-        self.remove_tips.replace(remove_tips);
-    }
-}
-
 pub fn build(context: &Context) -> Rc<Page> {
     let page = Page::new(&context.theme, true);
     let windows_section = page.section("", "");
-    let rules_section = page.subsection(
-        &windows_section,
-        &tr("What each application's windows do"),
-        "",
-    );
-    let empty_label = text::styled(&tr("No rules yet"));
-    text::set_color(&empty_label, "colSubtext");
-    let empty_box = Centered::new(&empty_label);
-    empty_box.set_halign(gtk4::Align::Start);
-    empty_box.set_margin_start(EMPTY_START);
-    rules_section.append(&empty_box);
-    let rules = Rc::new(Rules {
-        page: Rc::downgrade(&page),
-        list: rules_section,
-        empty_box,
-        remove_tips: RefCell::new(Vec::new()),
-    });
-    rules.reload();
-
     let add_section = page.subsection(
         &windows_section,
         &tr("Add a rule"),
@@ -307,9 +263,16 @@ pub fn build(context: &Context) -> Rc<Page> {
             show_kind();
         }
     });
+    let rules_summary_label = page.link_row(
+        &windows_section,
+        "rule",
+        &tr("Rules"),
+        &summarize(&windowrules::read()),
+        context.subpage_opener("windowrulelist"),
+    );
     build_class_add_button(&page, &add_section, &class_field, &tr("Add rule"), {
         let value_field = Rc::downgrade(&value_field);
-        let rules = Rc::downgrade(&rules);
+        let rules_summary_label = rules_summary_label.downgrade();
         move |class| {
             let Some(value_field) = value_field.upgrade() else {
                 return;
@@ -333,12 +296,35 @@ pub fn build(context: &Context) -> Rc<Page> {
             let _ = windowrules::add(class, rule, &value);
             hypr::request("reload");
             value_field.set_text("");
-            if let Some(rules) = rules.upgrade() {
-                rules.reload();
+            if let Some(rules_summary_label) = rules_summary_label.upgrade() {
+                rules_summary_label.set_text(&summarize(&windowrules::read()));
             }
         }
     });
     page.keep(value_field);
-    page.keep(rules);
     page
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule(class: &str, name: &str) -> Rule {
+        Rule {
+            class: class.to_owned(),
+            rule: name.to_owned(),
+            value: "true".to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_summary_names_each_class_once_and_says_when_there_are_no_rules() {
+        let rules = [
+            rule("firefox", "float"),
+            rule("kitty", "pin"),
+            rule("firefox", "no_blur"),
+        ];
+        assert_eq!(summarize(&rules), "firefox, kitty");
+        assert_eq!(summarize(&[]), tr("No rules yet"));
+    }
 }

@@ -308,6 +308,16 @@ mod tests {
     }
 
     #[test]
+    fn subpages_titled_rules_are_told_apart_by_their_parents() {
+        let found: Vec<(&str, String)> = search("en_US", "Rules")
+            .iter()
+            .filter(|hit| hit.title == "Rules" && !hit.is_setting)
+            .map(|hit| (hit.page, hit.trail.clone()))
+            .collect();
+        assert_eq!(found, [("windowrulelist", "Window rules".to_owned())]);
+    }
+
+    #[test]
     fn titles_that_start_with_the_query_come_first_then_titles_holding_it_then_trails() {
         let hits = search("en_US", "blur");
         let ranks: Vec<u8> = hits

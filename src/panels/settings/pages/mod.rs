@@ -338,7 +338,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 55] = [
+pub const SUBPAGES: [Subpage; 56] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -358,6 +358,11 @@ pub const SUBPAGES: [Subpage; 55] = [
         id: "windowrules",
         title: "Window rules",
         parent: "apps",
+    },
+    Subpage {
+        id: "windowrulelist",
+        title: "Rules",
+        parent: "windowrules",
     },
     Subpage {
         id: "games",
@@ -725,6 +730,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "autostart" => administration::system::autostart::build(context),
         "filetypes" => software::apps::filetypes::build(context),
         "windowrules" => software::apps::windowrules::build(context),
+        "windowrulelist" => software::apps::windowrules::rulelist::build(context),
         "games" => games::build(context),
         "gamesincluded" => games::classlist::build(context, ClassList::Games),
         "gamesexcluded" => games::classlist::build(context, ClassList::Excluded),
@@ -779,6 +785,7 @@ mod tests {
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
         assert_eq!(ancestors("inputlog"), ["privacy", "mayido"]);
         assert_eq!(ancestors("closekept"), ["apps", "games"]);
+        assert_eq!(ancestors("windowrulelist"), ["apps", "windowrules"]);
         assert!(is_within("inputrules", "mayido"));
         assert!(is_within("ipv4", "connection"));
         assert!(is_within("connection", "connection"));

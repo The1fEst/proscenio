@@ -114,15 +114,17 @@ in place of the two lists. After a change, the list shows the new default.
 
 ![The Window rules subpage with the fields for adding a rule](/img/screenshots/settings-apps-window-rules.webp)
 
-Under **Window rules**, the **Every window rule** link row opens the subpage. Its rules are the ones
+Under **Window rules**, the **Every window rule** link row opens the subpage. It holds **Add a rule**
+and, below it, the **Rules** link row, which opens a subpage with the list. The link row's second
+line names the classes that have rules, each once, or reads "No rules yet", and follows **Add rule**. The rules are the ones
 the settings window owns: one line each in `~/.config/hypr/settings/apps.lua`, in this shape.
 
 ```lua
 hl.window_rule({ match = { class = "^(firefox)$" }, float = true })
 ```
 
-**What each application's windows do** lists them, each with the window class, what the rule does,
-and a remove button; "No rules yet" stands in while there are none. Lines of any other shape in the
+The **Rules** subpage lists them, each with the window class, what the rule does, and a remove
+button; "No rules yet" stands in while there are none. Lines of any other shape in the
 file are left alone and not listed.
 
 **Add a rule** takes:
