@@ -92,6 +92,11 @@ impl Context {
         self.target.get().unwrap_or(Target::Unlock)
     }
 
+    fn can_submit(&self) -> bool {
+        !self.is_in_progress.get()
+            && (self.question.borrow().is_some() || !self.text.borrow().is_empty())
+    }
+
     fn set_text(self: &Rc<Self>, password_text: &str) {
         if *self.text.borrow() == password_text {
             return;
@@ -704,9 +709,10 @@ impl Lock {
     }
 
     fn try_unlock(self: &Rc<Self>, should_also_inhibit: bool) {
-        if self.context.is_in_progress.replace(true) {
+        if !self.context.can_submit() {
             return;
         }
+        self.context.is_in_progress.set(true);
         self.context.should_also_inhibit.set(should_also_inhibit);
         self.context.pam_message.replace(None);
         self.context.changed.notify();
@@ -1030,6 +1036,30 @@ impl Lock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_field_is_submitted_only_as_the_answer_to_a_question() {
+        let cases = [
+            ("", false, false, false),
+            ("", true, false, true),
+            ("password", false, false, true),
+            ("password", false, true, false),
+        ];
+        for (text, has_question, is_in_progress, can_submit) in cases {
+            let context = Context::default();
+            context.replace_text(text.to_owned());
+            context.is_in_progress.set(is_in_progress);
+            context.question.replace(has_question.then(|| Question {
+                text: "Verification code:".to_owned(),
+                is_secret: false,
+            }));
+            assert_eq!(
+                context.can_submit(),
+                can_submit,
+                "{text:?} {has_question} {is_in_progress}"
+            );
+        }
+    }
 
     #[test]
     fn sleep_waits_until_the_lock_is_granted_and_every_surface_has_settled() {

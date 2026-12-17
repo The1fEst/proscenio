@@ -39,7 +39,8 @@ what it takes:
   readable for anything else. The field does not clear itself while a question waits. Escape empties
   the field, and Escape in an empty field gives up the login.
 - Informational messages show above the field in the normal text color and errors in the error color.
-- While PAM works, the field and the confirm button do nothing.
+- While PAM works, the field and the confirm button do nothing. Neither does an empty field, unless it
+  answers a question.
 - When PAM refuses, the field empties and shakes, and reads "Incorrect password" unless PAM sent an
   error message. The next password starts a new login.
 

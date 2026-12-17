@@ -163,7 +163,7 @@ clicking or pressing a key gives the field the keyboard.
 ## Unlocking
 
 Enter or the confirm button checks the password with PAM's `login` service, on a thread of its own so
-the screen stays responsive.
+the screen stays responsive. An empty field is not checked.
 
 - Right: the lock screen turns into the monitor's desktop background over 400 ms, then the lock
   lifts. The zoom, blur and wash go away, the lock screen wallpaper, when set, fades into the

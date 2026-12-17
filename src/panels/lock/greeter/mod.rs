@@ -470,7 +470,7 @@ impl LoginScreen {
     }
 
     fn submit(self: &Rc<Self>) {
-        if self.context.is_in_progress.get() {
+        if !self.context.can_submit() {
             return;
         }
         let text = Secret::new(self.context.text.borrow().clone());
