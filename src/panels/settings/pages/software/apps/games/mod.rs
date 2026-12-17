@@ -1,6 +1,7 @@
+pub mod classlist;
+
 use gtk4::prelude::*;
 use serde_json::Value;
-use std::any::Any;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -8,30 +9,42 @@ use crate::core::config::{self, CLOSE_SHORTCUT_KEPT_CLASSES};
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
 use crate::panels::settings::pages::desktop::appearance::bar::add_privacy_dots_choice;
-use crate::panels::settings::pages::software::apps::windowrules::{
-    build_class_add_button, build_class_card, build_class_field,
-};
 use crate::panels::settings::pages::software::notifications::monitors;
 use crate::platform::hyprland::gamerules::{self, DisplayChoice, Settings};
 use crate::platform::hyprland::hypr;
-use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::controls::{ComboBox, ConfigSwitch};
-use crate::ui::widgets::layout::centered::Centered;
+use crate::ui::widgets::input::ripple::RippleButton;
 
-const EMPTY_START: i32 = 8;
 const DISABLED_OPACITY: f64 = 0.4;
 
 #[derive(Clone, Copy)]
-enum ClassList {
-    Rules(fn(&mut Settings) -> &mut Vec<String>),
-    CloseShortcut,
+pub enum ClassList {
+    Games,
+    Excluded,
+    CloseShortcutKept,
 }
 
 impl ClassList {
     fn read(self) -> Vec<String> {
         match self {
-            ClassList::Rules(select) => select(&mut gamerules::read()).clone(),
-            ClassList::CloseShortcut => config::current().close_shortcut_kept_classes.clone(),
+            ClassList::Games => gamerules::read().game_classes,
+            ClassList::Excluded => gamerules::read().excluded_classes,
+            ClassList::CloseShortcutKept => config::current().close_shortcut_kept_classes.clone(),
+        }
+    }
+
+    fn is_game_rule(self) -> bool {
+        !matches!(self, ClassList::CloseShortcutKept)
+    }
+
+    fn tip(self) -> String {
+        match self {
+            ClassList::Games | ClassList::Excluded => tr(
+                "The application is matched by its window class, which is what hyprctl clients calls class",
+            ),
+            ClassList::CloseShortcutKept => tr(
+                "Only the close shortcut skips these. The dock, the overview and the title bar still close them",
+            ),
         }
     }
 }
@@ -55,8 +68,9 @@ impl Editor {
 
     fn change_classes(&self, list: ClassList, edit: impl FnOnce(&mut Vec<String>)) {
         match list {
-            ClassList::Rules(select) => self.change(|settings| edit(select(settings))),
-            ClassList::CloseShortcut => {
+            ClassList::Games => self.change(|settings| edit(&mut settings.game_classes)),
+            ClassList::Excluded => self.change(|settings| edit(&mut settings.excluded_classes)),
+            ClassList::CloseShortcutKept => {
                 let mut classes = list.read();
                 edit(&mut classes);
                 config::store_value(CLOSE_SHORTCUT_KEPT_CLASSES, Value::from(classes));
@@ -88,7 +102,7 @@ struct Rows {
     hide_notifications_switch: Rc<ConfigSwitch>,
     keep_screen_on_switch: Rc<ConfigSwitch>,
     privacy_dots_section: gtk4::Box,
-    lists: [gtk4::Box; 2],
+    class_links: [(ClassList, RippleButton, gtk4::Label); 3],
 }
 
 impl Rows {
@@ -122,10 +136,20 @@ impl Rows {
         self.hide_osd_switch.set_enabled(is_enabled);
         self.hide_notifications_switch.set_enabled(is_enabled);
         self.keep_screen_on_switch.set_enabled(is_enabled);
-        for list in std::iter::once(&self.privacy_dots_section).chain(&self.lists) {
-            let root = Page::subsection_root(list);
-            root.set_sensitive(is_enabled);
-            root.set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
+        let root = Page::subsection_root(&self.privacy_dots_section);
+        root.set_sensitive(is_enabled);
+        root.set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
+        for (list, button, summary_label) in &self.class_links {
+            let classes = list.read();
+            summary_label.set_text(&if classes.is_empty() {
+                tr("None")
+            } else {
+                classes.join(", ")
+            });
+            if list.is_game_rule() {
+                button.set_sensitive(is_enabled);
+                button.set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
+            }
         }
         self.set_monitor_row_enabled(has_workspace);
         let mut labels = vec![tr("Automatic"), tr("Main display")];
@@ -147,73 +171,6 @@ impl Rows {
         self.monitor_combo.set_items(&labels, index as i32);
         self.display_choices.replace(choices);
     }
-}
-
-fn add_list(
-    page: &Rc<Page>,
-    context: &Context,
-    editor: &Rc<Editor>,
-    section: gtk4::Box,
-    list_kind: ClassList,
-) -> gtk4::Box {
-    let list = gtk4::Box::new(gtk4::Orientation::Vertical, section.spacing());
-    section.append(&list);
-    let remove_tips: Rc<RefCell<Vec<Box<dyn Any>>>> = Rc::default();
-    let show = {
-        let page = Rc::downgrade(page);
-        let editor = Rc::downgrade(editor);
-        let list = list.clone();
-        move || {
-            let (Some(page), Some(editor)) = (page.upgrade(), editor.upgrade()) else {
-                return;
-            };
-            while let Some(child) = list.first_child() {
-                list.remove(&child);
-            }
-            let classes = list_kind.read();
-            if classes.is_empty() {
-                let empty_label = text::styled(&tr("None"));
-                text::set_color(&empty_label, "colSubtext");
-                let empty_box = Centered::new(&empty_label);
-                empty_box.set_halign(gtk4::Align::Start);
-                empty_box.set_margin_start(EMPTY_START);
-                list.append(&empty_box);
-            }
-            let mut tips: Vec<Box<dyn Any>> = Vec::new();
-            for class in classes {
-                let (card, tip) = build_class_card(&page, &class, None, {
-                    let editor = Rc::downgrade(&editor);
-                    let class = class.clone();
-                    move || {
-                        if let Some(editor) = editor.upgrade() {
-                            editor.change_classes(list_kind, |classes| {
-                                classes.retain(|entry| *entry != class);
-                            });
-                        }
-                    }
-                });
-                list.append(&card);
-                tips.push(tip);
-            }
-            remove_tips.replace(tips);
-        }
-    };
-    show();
-    editor.connect_changed(show);
-    let field = build_class_field(page, context, &section);
-    build_class_add_button(page, &section, &field, &tr("Add"), {
-        let editor = Rc::downgrade(editor);
-        move |class| {
-            if let Some(editor) = editor.upgrade() {
-                editor.change_classes(list_kind, |classes| {
-                    if !classes.iter().any(|entry| entry == class) {
-                        classes.push(class.to_owned());
-                    }
-                });
-            }
-        }
-    });
-    section
 }
 
 pub fn build(context: &Context) -> Rc<Page> {
@@ -290,12 +247,37 @@ pub fn build(context: &Context) -> Rc<Page> {
         &tr("The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay"),
     );
     add_privacy_dots_choice(&page, &privacy_dots_section);
-    let class_tip = tr(
-        "The application is matched by its window class, which is what hyprctl clients calls class",
-    );
-    let game_section = page.subsection(&games_section, &tr("Treat as a game"), &class_tip);
-    let excluded_section =
-        page.subsection(&games_section, &tr("Do not treat as a game"), &class_tip);
+    let links_section = page.section("", "");
+    let add_class_link = |icon: &str, title: &str, id: &'static str, list: ClassList| {
+        let (button, summary_label) = page.link_row_with_button(
+            &links_section,
+            icon,
+            title,
+            &tr("None"),
+            context.subpage_opener(id),
+        );
+        (list, button, summary_label)
+    };
+    let class_links = [
+        add_class_link(
+            "videogame_asset",
+            &tr("Treat as a game"),
+            "gamesincluded",
+            ClassList::Games,
+        ),
+        add_class_link(
+            "block",
+            &tr("Do not treat as a game"),
+            "gamesexcluded",
+            ClassList::Excluded,
+        ),
+        add_class_link(
+            "close",
+            &tr("Apps the close shortcut leaves open"),
+            "closekept",
+            ClassList::CloseShortcutKept,
+        ),
+    ];
     let rows = Rc::new(Rows {
         enabled_switch,
         workspace_switch,
@@ -308,36 +290,8 @@ pub fn build(context: &Context) -> Rc<Page> {
         hide_notifications_switch,
         keep_screen_on_switch,
         privacy_dots_section,
-        lists: [
-            add_list(
-                &page,
-                context,
-                &editor,
-                game_section,
-                ClassList::Rules(|settings| &mut settings.game_classes),
-            ),
-            add_list(
-                &page,
-                context,
-                &editor,
-                excluded_section,
-                ClassList::Rules(|settings| &mut settings.excluded_classes),
-            ),
-        ],
+        class_links,
     });
-    let close_section = page.section("", "");
-    let kept_section = page.subsection(
-        &close_section,
-        &tr("Apps the close shortcut leaves open"),
-        &tr("Only the close shortcut skips these. The dock, the overview and the title bar still close them"),
-    );
-    add_list(
-        &page,
-        context,
-        &editor,
-        kept_section,
-        ClassList::CloseShortcut,
-    );
     monitor_combo.connect_activated({
         let rows = Rc::downgrade(&rows);
         let editor = Rc::downgrade(&editor);

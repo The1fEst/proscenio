@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use crate::core::i18n::{tr, trf};
 use crate::panels::settings::content::{Context, Page};
+use crate::panels::settings::pages::software::apps::games::{self, ClassList};
 use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::settingsmigration;
 use crate::services::updates::Job;
@@ -337,7 +338,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 52] = [
+pub const SUBPAGES: [Subpage; 55] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -362,6 +363,21 @@ pub const SUBPAGES: [Subpage; 52] = [
         id: "games",
         title: "Games",
         parent: "apps",
+    },
+    Subpage {
+        id: "gamesincluded",
+        title: "Treat as a game",
+        parent: "games",
+    },
+    Subpage {
+        id: "gamesexcluded",
+        title: "Do not treat as a game",
+        parent: "games",
+    },
+    Subpage {
+        id: "closekept",
+        title: "Apps the close shortcut leaves open",
+        parent: "games",
     },
     Subpage {
         id: "notificationapps",
@@ -709,7 +725,10 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "autostart" => administration::system::autostart::build(context),
         "filetypes" => software::apps::filetypes::build(context),
         "windowrules" => software::apps::windowrules::build(context),
-        "games" => software::apps::games::build(context),
+        "games" => games::build(context),
+        "gamesincluded" => games::classlist::build(context, ClassList::Games),
+        "gamesexcluded" => games::classlist::build(context, ClassList::Excluded),
+        "closekept" => games::classlist::build(context, ClassList::CloseShortcutKept),
         "shortcuts" => input::keyboard::shortcuts::build(context),
         "updates" => administration::system::updates::build(context),
         "features" => administration::system::features::build(context),
@@ -759,6 +778,7 @@ mod tests {
         assert_eq!(ancestors("notificationapps"), ["notifications"]);
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
         assert_eq!(ancestors("inputlog"), ["privacy", "mayido"]);
+        assert_eq!(ancestors("closekept"), ["apps", "games"]);
         assert!(is_within("inputrules", "mayido"));
         assert!(is_within("ipv4", "connection"));
         assert!(is_within("connection", "connection"));

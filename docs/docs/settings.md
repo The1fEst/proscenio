@@ -105,7 +105,7 @@ back.
 | [Power](settings-power.md) | `power` | — |
 | [Multitasking](settings-multitasking.md) | `multitasking` | Overview (`overview`), Swiping between workspaces (`swiping`) |
 | [Appearance](settings-appearance.md) | `appearance` | Background (`background`), Colors (`colors`), Fonts (`fonts`), Windows (`windows`), Bar (`bar`) with Utility buttons (`utilitybuttons`) and Workspaces (`barworkspaces`), Panels (`panels`) with Dock (`dock`), Sidebars (`sidebars`) and Cheat sheet (`cheatsheet`) |
-| [Apps](settings-apps.md) | `apps` | File types (`filetypes`), Window rules (`windowrules`), Games (`games`) |
+| [Apps](settings-apps.md) | `apps` | File types (`filetypes`), Window rules (`windowrules`), Games (`games`), which has Treat as a game (`gamesincluded`), Do not treat as a game (`gamesexcluded`) and Apps the close shortcut leaves open (`closekept`) |
 | [Notifications](settings-system.md) | `notifications` | — |
 | Search | `search` | — |
 | [Mouse & Touchpad](settings-input.md) | `mouse` | This mouse only (`mousedevice`), Touchpad (`touchpad`) |

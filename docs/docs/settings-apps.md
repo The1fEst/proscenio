@@ -191,10 +191,13 @@ is stored but not connected is listed as its name followed by "(not connected)";
 missing, the workspace stays where it is, and a new one is created on the display that has the
 focus. A game that asks for a display of its own is ignored while games have their own workspace.
 
-**Treat as a game** and **Do not treat as a game** each list window classes with a remove button
-("None" stands in while a list is empty), and take a class the way **Add a rule** on the Window rules
-subpage does: a field with a box under it that lists the classes of the windows open now, and **Add**.
-A class matches only itself, and a class in both lists is not treated as a game.
+Below the rows, three link rows open a subpage each: **Treat as a game**, **Do not treat as a
+game** and **Apps the close shortcut leaves open**. A link row shows the classes of its list, or
+"None". The first two are usable only while **Recognize games** is on. A subpage shows what its list
+means, then a field for a class with a box under it that lists the classes of the windows open now,
+and **Add**, as **Add a rule** on the Window rules subpage does, and below them the list, each class
+with a remove button ("None" stands in while a list is empty). A class matches only itself, and a
+class in both of the first two lists is not treated as a game.
 
 The `gameMarkToggle` [shortcut](shortcuts.md#games) edits the lists for the focused window. On a
 window that is not a game it adds the window's class to **Treat as a game**, removes it from **Do not
@@ -215,7 +218,7 @@ Switching **Recognize games** off keeps both lists and every other row's setting
 its lines, each with `enabled = false`, and switching it on again restores them. Every change to the
 window rules reloads Hyprland.
 
-**Apps the close shortcut leaves open** lists window classes the same way and does not depend on
+**Apps the close shortcut leaves open** is edited the same way and does not depend on
 **Recognize games**. While the active window's class is in the list, the key that closes the active
 window does nothing. The dock, the overview, the title bar buttons and every other way to close the
 window still close it. The list is stored as `apps.closeShortcutKeptClasses` in `config.toml`, empty

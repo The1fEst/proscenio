@@ -291,7 +291,13 @@ mod tests {
 
     #[test]
     fn a_section_titled_like_its_own_subpage_is_found_once() {
-        for (title, page) in [("App rules", "inputrules"), ("Event log", "inputlog")] {
+        for (title, page) in [
+            ("App rules", "inputrules"),
+            ("Event log", "inputlog"),
+            ("Treat as a game", "gamesincluded"),
+            ("Do not treat as a game", "gamesexcluded"),
+            ("Apps the close shortcut leaves open", "closekept"),
+        ] {
             let found: Vec<(&str, bool)> = search("en_US", title)
                 .iter()
                 .filter(|hit| hit.title == title)
