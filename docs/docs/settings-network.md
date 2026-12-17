@@ -360,10 +360,14 @@ in `/etc/ufw/user.rules` and `user6.rules`.
 | Firewall | turns `ufw` on (`ufw --force enable`, and `systemctl enable ufw.service` so it starts with the system) or off |
 | Incoming connections no rule allows | Block drops them silently, Refuse tells the other side they were turned away, Allow lets them in (`ufw default <policy> incoming` with `deny`, `reject` or `allow`) |
 
-**Rules** lists the incoming rules that apply to any local address, the IPv4 and IPv6 copies of a
-rule once, as "Allow 22/tcp" over "from anywhere" or "from 10.0.0.0/8" and the rule's comment, each
-with a remove button; "No rules yet" stands in for none. An application profile, or "every port",
-stands in for the port where that is what the rule names.
+The **Rules** link row, below **Add a rule**, opens the Rules subpage. Its second line gives the
+titles of the rules, such as "Allow 22/tcp", or reads "No rules yet", and follows every change. The
+subpage lists the incoming rules that apply to any local address, the IPv4 and IPv6 copies of a rule
+once, as "Allow 22/tcp" over "from anywhere" or "from 10.0.0.0/8" and the rule's comment, each with
+a remove button; "No rules yet" stands in for none. An application profile, or "every port", stands
+in for the port where that is what the rule names. The subpage reads the files when it opens, and
+shows the error of a refused removal above the list. The page and the subpage share one state, so a
+change made on one shows on the other.
 
 **Add a rule**:
 
@@ -381,5 +385,5 @@ accepted one clears the fields.
 Every change runs `pkexec proscenio firewall …` with `enable`, `disable`, `default POLICY`, or `add`
 or `delete` and the rule. That command checks its arguments again and runs `ufw` with them directly,
 never through a shell ([polkit](polkit.md)). The page reads the files again afterwards, and `ufw`'s
-error, if any, appears under the switch and under the form. The code is in
-`src/platform/network/firewall.rs`.
+error, if any, appears under the switch and under the form, and above the list on the Rules
+subpage. The code is in `src/platform/network/firewall.rs`.

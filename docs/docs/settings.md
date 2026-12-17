@@ -98,7 +98,7 @@ back.
 |---|---|---|
 | Quick | `quick` | — |
 | [Wi-Fi](settings-network.md) | `wifi` | Saved Networks (`savednetworks`), Connect to Hidden Network… (`hiddennetwork`), Hotspot (`hotspot`) |
-| [Network](settings-network.md) | `network` | Connection (`connection`), which has IPv4 (`ipv4`), IPv6 (`ipv6`) and Authentication (`eap`); Proxy (`proxy`); Firewall (`firewall`) |
+| [Network](settings-network.md) | `network` | Connection (`connection`), which has IPv4 (`ipv4`), IPv6 (`ipv6`) and Authentication (`eap`); Proxy (`proxy`); Firewall (`firewall`), which has Rules (`firewallrules`) |
 | [Bluetooth](settings-devices.md) | `bluetooth` | — |
 | [Displays](settings-displays.md) | `displays` | Color (`displaycolor`), Night light (`nightlight`) |
 | [Sound](settings-sound.md) | `sound` | Volume Levels (`volumelevels`), Sound cards (`soundcards`) |

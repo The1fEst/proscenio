@@ -314,7 +314,13 @@ mod tests {
             .filter(|hit| hit.title == "Rules" && !hit.is_setting)
             .map(|hit| (hit.page, hit.trail.clone()))
             .collect();
-        assert_eq!(found, [("windowrulelist", "Window rules".to_owned())]);
+        assert_eq!(
+            found,
+            [
+                ("windowrulelist", "Window rules".to_owned()),
+                ("firewallrules", "Firewall".to_owned()),
+            ]
+        );
     }
 
     #[test]

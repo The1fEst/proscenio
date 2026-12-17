@@ -1,48 +1,62 @@
+pub mod rulelist;
+
 use gtk4::glib;
 use gtk4::prelude::*;
 use serde_json::Value;
-use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use crate::core::i18n::{tr, trf};
+use crate::core::i18n::tr;
 use crate::core::tools;
 use crate::panels::settings::content::{Choice, Context, Page, Style};
 use crate::platform::network::firewall::{self, Rule, State};
-use crate::ui::theme::pixel_size;
 use crate::ui::widgets::display::text;
-use crate::ui::widgets::input::ripple::RippleButton;
 use crate::ui::widgets::input::selection::Selection;
 use crate::ui::widgets::input::textfield::TextField;
-use crate::ui::widgets::layout::centered::Centered;
-use crate::ui::widgets::layout::row::Row;
 
+const OWNER: &str = "firewall";
 const NOTE_START: i32 = 8;
-const RULE_HEIGHT: i32 = 48;
-const RULE_START: i32 = 12;
-const RULE_END: i32 = 6;
-const RULE_SPACING: i32 = 10;
-const REMOVE_SIZE: i32 = 32;
-const REMOVE_ICON: f64 = 20.0;
 const BUTTON_TOP: i32 = 4;
 const ACTION_NAMES: [&str; 4] = ["Allow", "Deny", "Reject", "Limit"];
 const PROTOCOL_NAMES: [&str; 3] = ["TCP and UDP", "TCP", "UDP"];
 const POLICY_NAMES: [&str; 3] = ["Block", "Refuse", "Allow"];
 
 struct Firewall {
-    page: Weak<Page>,
     state: RefCell<State>,
     is_busy: Cell<bool>,
     problem: RefCell<Option<String>>,
-    list: gtk4::Box,
-    remove_tips: RefCell<Vec<Box<dyn Any>>>,
-    last_rules: RefCell<Option<Vec<Rule>>>,
     on_changed: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Firewall {
-    fn announce(self: &Rc<Self>) {
-        self.fill();
+    fn find_or_create(context: &Context) -> Rc<Firewall> {
+        let existing_firewall = context
+            .shared
+            .borrow()
+            .as_ref()
+            .and_then(|(_, shared)| shared.clone().downcast::<Firewall>().ok());
+        if let Some(firewall) = existing_firewall {
+            if !firewall.is_busy.get() {
+                firewall.state.replace(firewall::read());
+                firewall.problem.replace(None);
+            }
+            return firewall;
+        }
+        let firewall = Rc::new(Firewall {
+            state: RefCell::new(firewall::read()),
+            is_busy: Cell::new(false),
+            problem: RefCell::new(None),
+            on_changed: RefCell::new(None),
+        });
+        context.shared.replace(Some((OWNER, firewall.clone())));
+        firewall
+    }
+
+    fn listen(&self, listener: impl Fn() + 'static) {
+        self.on_changed.replace(Some(Rc::new(listener)));
+    }
+
+    fn announce(&self) {
         let on_changed = self.on_changed.borrow().clone();
         if let Some(on_changed) = on_changed {
             on_changed();
@@ -66,104 +80,6 @@ impl Firewall {
             }
         });
     }
-
-    fn fill(self: &Rc<Self>) {
-        let Some(page) = self.page.upgrade() else {
-            return;
-        };
-        let rules = self.state.borrow().rules.clone();
-        if self.last_rules.borrow().as_ref() == Some(&rules) {
-            return;
-        }
-        while let Some(child) = self.list.first_child() {
-            self.list.remove(&child);
-        }
-        let mut remove_tips: Vec<Box<dyn Any>> = Vec::new();
-        if rules.is_empty() {
-            let empty_label = text::styled(&tr("No rules yet"));
-            text::set_color(&empty_label, "colSubtext");
-            empty_label.set_xalign(0.0);
-            empty_label.set_margin_start(NOTE_START);
-            self.list.append(&empty_label);
-        }
-        for rule in &rules {
-            let card = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-            card.add_css_class("settings-row-card");
-            card.set_size_request(-1, RULE_HEIGHT);
-            let content = Row::new(RULE_SPACING);
-            content.set_margin_start(RULE_START);
-            content.set_margin_end(RULE_END);
-            content.set_hexpand(true);
-            let lines = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-            lines.set_hexpand(true);
-            lines.set_valign(gtk4::Align::Center);
-            let title = text::styled(&format_title(rule));
-            text::set_color(&title, "colOnLayer2");
-            title.set_xalign(0.0);
-            title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-            lines.append(&Centered::filling_width(&title));
-            let detail = text::styled_sized(&format_detail(rule), pixel_size::SMALLER);
-            text::set_color(&detail, "colSubtext");
-            detail.set_xalign(0.0);
-            detail.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-            lines.append(&Centered::filling_width(&detail));
-            content.append(&lines);
-            let remove_button = RippleButton::new(&page.theme);
-            remove_button.set_radius(REMOVE_SIZE as f64 / 2.0);
-            remove_button.set_size_request(REMOVE_SIZE, REMOVE_SIZE);
-            remove_button.set_valign(gtk4::Align::Center);
-            let symbol = text::symbol("remove", REMOVE_ICON);
-            text::set_color(&symbol, "colOnLayer2");
-            remove_button.set_content(&Centered::integral(&symbol), 0, 0);
-            remove_button.connect_clicked({
-                let firewall = Rc::downgrade(self);
-                let rule = rule.clone();
-                move |_| {
-                    if let Some(firewall) = firewall.upgrade() {
-                        let rule = rule.clone();
-                        firewall.run(async move { firewall::delete(&rule).await });
-                    }
-                }
-            });
-            content.append(&remove_button);
-            remove_tips.push(Box::new(page.unkept_tip(&remove_button, &tr("Remove"))));
-            card.append(&content);
-            self.list.append(&card);
-        }
-        self.remove_tips.replace(remove_tips);
-        self.last_rules.replace(Some(rules));
-    }
-}
-
-fn format_title(rule: &Rule) -> String {
-    let action = firewall::ACTIONS
-        .iter()
-        .position(|action| *action == rule.action)
-        .map(|index| tr(ACTION_NAMES[index]))
-        .unwrap_or_else(|| rule.action.clone());
-    let target = if !rule.application.is_empty() {
-        rule.application.clone()
-    } else if rule.port.is_empty() {
-        tr("every port")
-    } else if rule.protocol == "any" {
-        rule.port.replace(':', "–")
-    } else {
-        format!("{}/{}", rule.port.replace(':', "–"), rule.protocol)
-    };
-    format!("{action} {target}")
-}
-
-fn format_detail(rule: &Rule) -> String {
-    let source = if rule.from.is_empty() {
-        tr("from anywhere")
-    } else {
-        trf("from %1", &[&rule.from])
-    };
-    if rule.comment.is_empty() {
-        source
-    } else {
-        format!("{source} · {}", rule.comment)
-    }
 }
 
 fn choices(names: &[&str], values: &[&str]) -> Vec<Choice> {
@@ -178,6 +94,14 @@ fn choices(names: &[&str], values: &[&str]) -> Vec<Choice> {
         .collect()
 }
 
+fn summarize(rules: &[Rule]) -> String {
+    if rules.is_empty() {
+        return tr("No rules yet");
+    }
+    let titles: Vec<String> = rules.iter().map(rulelist::format_title).collect();
+    titles.join(", ")
+}
+
 pub fn build(context: &Context) -> Rc<Page> {
     let page = Page::new(&context.theme, true);
     let section = page.section("", "");
@@ -188,18 +112,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     ) {
         return page;
     }
-    let list = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
-    let firewall = Rc::new(Firewall {
-        page: Rc::downgrade(&page),
-        state: RefCell::new(firewall::read()),
-        is_busy: Cell::new(false),
-        problem: RefCell::new(None),
-        list: list.clone(),
-        remove_tips: RefCell::new(Vec::new()),
-        last_rules: RefCell::new(None),
-        on_changed: RefCell::new(None),
-    });
-
+    let firewall = Firewall::find_or_create(context);
     let firewall_switch = page.switch(&section, "shield", &tr("Firewall"), {
         let firewall = Rc::downgrade(&firewall);
         move |is_on| {
@@ -256,9 +169,6 @@ pub fn build(context: &Context) -> Rc<Page> {
     problem_label.set_margin_start(NOTE_START);
     problem_label.set_visible(false);
     section.append(&problem_label);
-
-    let rules_section = page.section("rule", &tr("Rules"));
-    rules_section.append(&list);
 
     let add_section = page.section("add_moderator", &tr("Add a rule"));
     let selected_action = Rc::new(RefCell::new("allow".to_owned()));
@@ -350,15 +260,39 @@ pub fn build(context: &Context) -> Rc<Page> {
     add_problem_label.set_visible(false);
     add_section.append(&add_problem_label);
 
-    firewall.on_changed.replace(Some(Rc::new({
+    let links_section = page.section("", "");
+    let rules_summary_label = page.link_row(
+        &links_section,
+        "rule",
+        &tr("Rules"),
+        &tr("No rules yet"),
+        context.subpage_opener("firewallrules"),
+    );
+
+    firewall.listen({
         let firewall = Rc::downgrade(&firewall);
         let policy_selection = Rc::downgrade(&policy_selection);
+        let firewall_switch = Rc::downgrade(&firewall_switch);
+        let add_button = add_button.downgrade();
+        let rules_summary_label = rules_summary_label.downgrade();
         move || {
-            let (Some(firewall), Some(policy_selection)) =
-                (firewall.upgrade(), policy_selection.upgrade())
+            let (
+                Some(firewall),
+                Some(policy_selection),
+                Some(firewall_switch),
+                Some(add_button),
+                Some(rules_summary_label),
+            ) = (
+                firewall.upgrade(),
+                policy_selection.upgrade(),
+                firewall_switch.upgrade(),
+                add_button.upgrade(),
+                rules_summary_label.upgrade(),
+            )
             else {
                 return;
             };
+            rules_summary_label.set_text(&summarize(&firewall.state.borrow().rules));
             let is_busy = firewall.is_busy.get();
             firewall_switch.refresh();
             firewall_switch.set_enabled(!is_busy);
@@ -370,7 +304,7 @@ pub fn build(context: &Context) -> Rc<Page> {
                 label.set_text(message.as_deref().unwrap_or_default());
             }
         }
-    })));
+    });
     firewall.announce();
     page.keep(action_selection);
     page.keep(protocol_selection);
@@ -426,5 +360,25 @@ mod tests {
             ..Rule::default()
         };
         assert!(firewall::check(&rule).is_err());
+    }
+
+    #[test]
+    fn the_summary_lists_the_rule_titles_or_says_there_are_none() {
+        let rules = [
+            Rule {
+                action: "allow".to_owned(),
+                protocol: "tcp".to_owned(),
+                port: "22".to_owned(),
+                ..Rule::default()
+            },
+            Rule {
+                action: "deny".to_owned(),
+                protocol: "any".to_owned(),
+                port: "80:90".to_owned(),
+                ..Rule::default()
+            },
+        ];
+        assert_eq!(summarize(&rules), "Allow 22/tcp, Deny 80–90");
+        assert_eq!(summarize(&[]), tr("No rules yet"));
     }
 }

@@ -338,7 +338,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 56] = [
+pub const SUBPAGES: [Subpage; 57] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -463,6 +463,11 @@ pub const SUBPAGES: [Subpage; 56] = [
         id: "firewall",
         title: "Firewall",
         parent: "network",
+    },
+    Subpage {
+        id: "firewallrules",
+        title: "Rules",
+        parent: "firewall",
     },
     Subpage {
         id: "hiddennetwork",
@@ -679,6 +684,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "eap" => connectivity::network::connection::eap::build(context),
         "proxy" => connectivity::network::proxy::build(context),
         "firewall" => connectivity::network::firewall::build(context),
+        "firewallrules" => connectivity::network::firewall::rulelist::build(context),
         "bluetooth" => connectivity::bluetooth::build(context),
         "displays" => desktop::displays::builder::build(context),
         "displaycolor" => desktop::displays::displaycolor::build(context),
@@ -783,6 +789,7 @@ mod tests {
         assert_eq!(ancestors("capture"), ["privacy"]);
         assert_eq!(ancestors("notificationapps"), ["notifications"]);
         assert_eq!(ancestors("ipv4"), ["network", "connection"]);
+        assert_eq!(ancestors("firewallrules"), ["network", "firewall"]);
         assert_eq!(ancestors("inputlog"), ["privacy", "mayido"]);
         assert_eq!(ancestors("closekept"), ["apps", "games"]);
         assert_eq!(ancestors("windowrulelist"), ["apps", "windowrules"]);
