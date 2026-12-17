@@ -128,7 +128,7 @@ The package installs these files in `/usr/share/proscenio/greeter` and enables n
 | `hyprland.lua` | stays there | The config of the Hyprland that shows the screen: no binds, no animations, and it exits when the screen does |
 | `greetd.toml` | `/etc/greetd/config.toml` | Starts that Hyprland as the user `greeter` on the first virtual terminal, with its output in the journal, `/var/lib/proscenio/greeter-state` as its home and GSettings kept in memory |
 | `tmpfiles.conf` | `/etc/tmpfiles.d/proscenio-greeter.conf` | Creates the folders under `/var/lib/proscenio` |
-| `greetd-service.conf` | `/etc/systemd/system/greetd.service.d/proscenio.conf` | Opens a text login on the first virtual terminal when the screen keeps failing |
+| `greetd-service.conf` | `/etc/systemd/system/greetd.service.d/proscenio.conf` | Makes greetd wait up to 10 seconds for a render node, so that it does not start before the GPU module has loaded, and opens a text login on the first virtual terminal when the screen keeps failing |
 
 As root, with `greetd` installed:
 
@@ -154,7 +154,7 @@ Keep `lock.launchOnStartup` off, its default, or the session asks for the passwo
 The screen exits when it has no Wayland display, no layer shell or no connection to greetd, and when
 no surface has drawn a frame within 10 seconds. Without a monitor it waits for one. Hyprland exits with it, greetd ends, and systemd starts
 greetd again. After five starts within two minutes systemd gives up and opens a text login on the first
-virtual terminal.
+virtual terminal. A computer where no render node appears within 10 seconds starts greetd anyway.
 
 At any time, Ctrl+Alt+F2 opens a text login on another virtual terminal.
 
