@@ -34,18 +34,49 @@ impl CommandRunner for LiveRunner {
     }
 
     fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool {
-        Command::new(program)
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+        run_discarding_output(program, args)
     }
 
     fn report(&mut self, line: &str) {
         emit(&Event::Line(line.to_owned()));
     }
+}
+
+pub struct TextRunner;
+
+impl CommandRunner for TextRunner {
+    fn run(&mut self, program: &str, args: &[&str]) -> bool {
+        println!("{program} {}", args.join(" "));
+        match Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .status()
+        {
+            Ok(status) => status.success(),
+            Err(error) => {
+                println!("could not run {program}: {error}");
+                false
+            }
+        }
+    }
+
+    fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool {
+        run_discarding_output(program, args)
+    }
+
+    fn report(&mut self, line: &str) {
+        println!("{line}");
+    }
+}
+
+fn run_discarding_output(program: &str, args: &[&str]) -> bool {
+    Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
 }
 
 pub struct Host<R: CommandRunner> {
@@ -54,20 +85,18 @@ pub struct Host<R: CommandRunner> {
     runner: R,
 }
 
-impl Host<LiveRunner> {
-    pub fn live() -> Self {
+impl<R: CommandRunner> Host<R> {
+    pub fn live(runner: R) -> Self {
         let seconds = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| duration.as_secs());
         Host::new(
             PathBuf::from("/"),
             Path::new(BACKUP_DIR).join(seconds.to_string()),
-            LiveRunner,
+            runner,
         )
     }
-}
 
-impl<R: CommandRunner> Host<R> {
     pub fn new(root: PathBuf, backup_dir: PathBuf, runner: R) -> Self {
         Host {
             root,
@@ -231,6 +260,22 @@ pub mod tests {
     impl Drop for Scratch {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn the_text_runner_succeeds_only_when_the_program_exits_with_zero() {
+        let cases = [
+            ("/bin/sh", vec!["-c", "exit 0"], true),
+            ("/bin/sh", vec!["-c", "exit 3"], false),
+            ("/nonexistent/program", vec![], false),
+        ];
+        for (program, args, expected) in cases {
+            assert_eq!(
+                TextRunner.run(program, &args),
+                expected,
+                "{program} {args:?}"
+            );
         }
     }
 

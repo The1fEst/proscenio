@@ -29,7 +29,7 @@ use output::finish;
 use plan::plan;
 use proscenio_protocol::{ERROR_PREFIX, OUTDATED_SYSTEM_STATUS};
 use session::run_session;
-use setup::set_up;
+use setup::{set_up, set_up_for_user};
 use transaction::{InstallError, install_from_repositories, parse_install_names};
 
 fn main() {
@@ -55,10 +55,11 @@ fn main() {
                     set_up(&names).map_err(InstallError::Other)
                 }),
         ),
+        Some("set-up") if args.len() > 2 => report(set_up_for_user(&args[1], &args[2..])),
         Some(program) if is_pacman(program) => forward(&args[1..]),
         _ => {
             eprintln!(
-                "usage: proscenio-packages check DBPATH | plan DBPATH | session | install-session | hyprpm | export PATH | install PACKAGE… | pacman ARGUMENT…"
+                "usage: proscenio-packages check DBPATH | plan DBPATH | session | install-session | hyprpm | export PATH | install PACKAGE… | set-up USER PACKAGE… | pacman ARGUMENT…"
             );
             2
         }

@@ -6,7 +6,7 @@ use std::fs;
 
 use crate::errors::describe_path_error;
 use crate::files::is_name;
-use crate::host::{CommandRunner, Host};
+use crate::host::{CommandRunner, Host, LiveRunner};
 use crate::pam::add_oo7_to_greetd;
 
 const GREETER_TARGETS: [(&str, &str); 2] = [
@@ -20,7 +20,7 @@ const SYSTEMCTL: &str = "/usr/bin/systemctl";
 const SYSTEMD_TMPFILES: &str = "/usr/bin/systemd-tmpfiles";
 
 pub fn refresh_greeter_files() {
-    let mut host = Host::live();
+    let mut host = Host::live(LiveRunner);
     if let Err(message) = update_greeter_files(&mut host) {
         host.report(&format!(
             "could not update the login screen files: {message}"
