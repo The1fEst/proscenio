@@ -2,7 +2,7 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
 
-use crate::platform::hyprland::gamerules::{self, TAG, WORKSPACE};
+use crate::platform::hyprland::gamerules::{self, DisplayChoice, TAG, WORKSPACE};
 use crate::platform::hyprland::hypr;
 
 const FULLSCREEN_MODE: i64 = 2;
@@ -118,13 +118,29 @@ fn plan_arrangement(clients: &[Value], address: &str) -> Arrangement {
     }
 }
 
-fn find_monitor_to_focus(
+#[derive(Debug, Default, PartialEq, Eq)]
+struct MonitorPlan {
+    monitor_to_focus: Option<String>,
+    workspace_monitor: Option<String>,
+}
+
+fn plan_monitors(
+    display: &DisplayChoice,
     games_monitor: Option<&str>,
     focused_monitor: Option<&str>,
-) -> Option<String> {
-    games_monitor
-        .filter(|monitor| focused_monitor != Some(monitor))
-        .map(str::to_owned)
+) -> MonitorPlan {
+    if *display == DisplayChoice::Automatic {
+        return MonitorPlan {
+            monitor_to_focus: None,
+            workspace_monitor: focused_monitor.or(games_monitor).map(str::to_owned),
+        };
+    }
+    MonitorPlan {
+        monitor_to_focus: games_monitor
+            .filter(|monitor| focused_monitor != Some(monitor))
+            .map(str::to_owned),
+        workspace_monitor: games_monitor.map(str::to_owned),
+    }
 }
 
 fn find_games_monitor(workspaces: &[Value]) -> Option<String> {
@@ -175,7 +191,7 @@ pub fn make_current(address: &str, fullscreen_addresses: &HashSet<String>) {
 fn arrange(
     address: &str,
     fullscreen_addresses: Option<&HashSet<String>>,
-    should_focus_games_monitor: bool,
+    should_follow_focus: bool,
 ) -> bool {
     let _guard = ARRANGE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(clients) = fetch_list("clients") else {
@@ -184,18 +200,39 @@ fn arrange(
     let fullscreen_addresses = fullscreen_addresses
         .cloned()
         .unwrap_or_else(|| read_fullscreen_addresses(&clients));
-    let arrangement = plan_arrangement(&clients, address);
-    if arrangement.is_empty() {
+    let Some(target) = find_client(&clients, address) else {
+        return false;
+    };
+    if !is_on_games_workspace(target)
+        && !hypr::is_minimized_workspace(read_text(target, "/workspace/name"))
+    {
         return false;
     }
-    let monitor = fetch_list("workspaces")
+    let arrangement = plan_arrangement(&clients, address);
+    let games_monitor = fetch_list("workspaces")
         .as_deref()
         .and_then(find_games_monitor);
-    if should_focus_games_monitor
-        && let Some(name) =
-            find_monitor_to_focus(monitor.as_deref(), hypr::focused_monitor().as_deref())
-    {
-        hypr::focus_monitor(&name);
+    let monitor_plan = if should_follow_focus {
+        plan_monitors(
+            &gamerules::read().display,
+            games_monitor.as_deref(),
+            hypr::focused_monitor().as_deref(),
+        )
+    } else {
+        MonitorPlan {
+            monitor_to_focus: None,
+            workspace_monitor: games_monitor.clone(),
+        }
+    };
+    let is_moving = games_monitor.is_some() && games_monitor != monitor_plan.workspace_monitor;
+    if arrangement.is_empty() && !is_moving {
+        return false;
+    }
+    if let Some(name) = &monitor_plan.monitor_to_focus {
+        hypr::focus_monitor(name);
+    }
+    if is_moving && let Some(name) = &monitor_plan.workspace_monitor {
+        hypr::move_workspace_to_monitor(WORKSPACE, name);
     }
     for hidden_address in &arrangement.addresses_to_hide {
         let workspace = hypr::format_minimized_workspace(hidden_address);
@@ -213,7 +250,8 @@ fn arrange(
             eprintln!("games: cannot move {incoming_address} to {WORKSPACE}");
         }
     }
-    if let Some(monitor) = monitor
+    if !is_moving
+        && let Some(monitor) = monitor_plan.workspace_monitor
         && fetch_list("workspaces")
             .as_deref()
             .and_then(find_games_monitor)
@@ -340,17 +378,62 @@ mod tests {
     }
 
     #[test]
-    fn the_games_monitor_is_focused_only_when_it_exists_and_is_not_focused() {
-        for (games_monitor, focused_monitor, expected_monitor) in [
-            (Some("DP-2"), Some("DP-1"), Some("DP-2")),
-            (Some("DP-2"), None, Some("DP-2")),
-            (Some("DP-2"), Some("DP-2"), None),
-            (None, Some("DP-1"), None),
+    fn a_game_is_shown_on_the_focused_monitor_with_automatic_and_on_its_own_monitor_otherwise() {
+        let build_plan =
+            |monitor_to_focus: Option<&str>, workspace_monitor: Option<&str>| MonitorPlan {
+                monitor_to_focus: monitor_to_focus.map(str::to_owned),
+                workspace_monitor: workspace_monitor.map(str::to_owned),
+            };
+        let named = DisplayChoice::Named("DP-2".to_owned());
+        for (display, games_monitor, focused_monitor, expected_plan) in [
+            (
+                DisplayChoice::Automatic,
+                Some("DP-2"),
+                Some("DP-1"),
+                build_plan(None, Some("DP-1")),
+            ),
+            (
+                DisplayChoice::Automatic,
+                Some("DP-2"),
+                Some("DP-2"),
+                build_plan(None, Some("DP-2")),
+            ),
+            (
+                DisplayChoice::Automatic,
+                None,
+                Some("DP-1"),
+                build_plan(None, Some("DP-1")),
+            ),
+            (
+                DisplayChoice::Automatic,
+                Some("DP-2"),
+                None,
+                build_plan(None, Some("DP-2")),
+            ),
+            (
+                DisplayChoice::Main,
+                Some("DP-2"),
+                Some("DP-1"),
+                build_plan(Some("DP-2"), Some("DP-2")),
+            ),
+            (
+                named.clone(),
+                Some("DP-2"),
+                None,
+                build_plan(Some("DP-2"), Some("DP-2")),
+            ),
+            (
+                named.clone(),
+                Some("DP-2"),
+                Some("DP-2"),
+                build_plan(None, Some("DP-2")),
+            ),
+            (named, None, Some("DP-1"), build_plan(None, None)),
         ] {
             assert_eq!(
-                find_monitor_to_focus(games_monitor, focused_monitor).as_deref(),
-                expected_monitor,
-                "{games_monitor:?} {focused_monitor:?}"
+                plan_monitors(&display, games_monitor, focused_monitor),
+                expected_plan,
+                "{display:?} {games_monitor:?} {focused_monitor:?}"
             );
         }
     }

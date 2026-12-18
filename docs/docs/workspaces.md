@@ -159,9 +159,11 @@ games cell.
 From inside one of several games on a special workspace, using the shortcut twice hides the games
 and then opens the picker with the last focused game selected.
 
-Showing a game focuses its window wherever it is. A game on a special workspace opens there on the
-monitor that workspace belongs to. A special workspace lying over a game on a regular workspace is
-hidden first.
+Showing a game focuses its window wherever it is. A game on the games workspace opens there on the
+display the [Display](settings-apps.md#games) choice names; with **Automatic**, the games workspace
+moves to the monitor that has the focus and opens there. A game on another special workspace opens
+on the monitor that workspace belongs to. A special workspace lying over a game on a regular
+workspace is hidden first.
 
 ### Several games on the games workspace
 
@@ -175,12 +177,13 @@ by hand stays windowed.
 
 Windows of one game never push each other away: two windows are one game when they share the process
 id or the class, except the class `gamescope`, which only the process id can tell apart. A game that
-is away counts as minimized in the [dock](dock.md#apps). Focusing it from the dock, the
-[game picker](#the-game-picker), the exit prompt or `gamesToggle` returns it to the games workspace,
-together with its minimized windows of the same game, on the display that workspace was on. Showing a
-game focuses that display first, so that putting the other games away does not resize them on another
-display. Without a workspace of their own, a minimized game moves to the active workspace of the
-focused monitor like any other window.
+is away counts as minimized in the [dock](dock.md#apps). Focusing it from the dock, the [game
+picker](#the-game-picker), the exit prompt or `gamesToggle` returns it to the games workspace,
+together with its minimized windows of the same game, on the display that workspace is on, which
+with **Automatic** is the focused one. Showing a game with a display chosen focuses that display
+first, so that putting the other games away does not resize them on another display. Without a
+workspace of their own, a minimized game moves to the active workspace of the focused monitor like
+any other window.
 
 ### The game picker
 
