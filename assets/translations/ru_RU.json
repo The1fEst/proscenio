@@ -1758,6 +1758,7 @@
   "Blanking, locking and suspending when idle": "Отключение экрана, блокировка и сон при бездействии",
   "Locking with hyprlock": "Блокировка через hyprlock",
   "Unlocking the keyring with the session": "Разблокировка связки ключей вместе с сеансом",
+  "The proscenio login screen": "Экран входа proscenio",
   "Another keyring is installed": "Установлена другая связка ключей",
   "Colors from JPEG wallpapers": "Цвета из обоев в формате JPEG",
   "Video wallpapers": "Видеообои",

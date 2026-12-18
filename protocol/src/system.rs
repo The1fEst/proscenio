@@ -8,6 +8,10 @@ pub const I2C_MODULE_CONFIG: &str = "/etc/modules-load.d/i2c-dev.conf";
 pub const GREETER_FILES: &str = "/usr/share/proscenio/greeter";
 pub const GREETD_CONFIG: &str = "/etc/greetd/config.toml";
 pub const GREETER_TMPFILES: &str = "/etc/tmpfiles.d/proscenio-greeter.conf";
+pub const GREETD_PAM: &str = "/etc/pam.d/greetd";
+pub const GREETD_SERVICE: &str = "greetd.service";
+pub const DISPLAY_MANAGER: &str = "/etc/systemd/system/display-manager.service";
+pub const OO7_PAM_MODULE: &str = "/usr/lib/security/pam_oo7.so";
 
 pub fn locate(root: &Path, path: &str) -> PathBuf {
     root.join(path.trim_start_matches('/'))
@@ -43,6 +47,18 @@ pub fn is_greeter_config(config: &str) -> bool {
                 rest.trim_start().starts_with('=') && rest.contains(&format!("{GREETER_FILES}/"))
             })
     })
+}
+
+pub fn loads_keyring_module(pam: &str) -> bool {
+    pam.lines().any(|line| {
+        let code = line.split('#').next().unwrap_or_default();
+        code.contains("pam_oo7.so") || code.contains("pam_gnome_keyring.so")
+    })
+}
+
+pub fn read_display_manager(root: &Path) -> Option<String> {
+    let target = std::fs::read_link(locate(root, DISPLAY_MANAGER)).ok()?;
+    Some(target.file_name()?.to_str()?.to_owned())
 }
 
 #[cfg(test)]
@@ -100,5 +116,30 @@ mod tests {
             "commander = \"x /usr/share/proscenio/greeter/hyprland.lua\"\n"
         ));
         assert!(!is_greeter_config(""));
+    }
+
+    #[test]
+    fn a_pam_file_loads_a_keyring_module_on_a_line_that_is_not_a_comment() {
+        assert!(loads_keyring_module(
+            "-session optional pam_oo7.so auto_start\n"
+        ));
+        assert!(loads_keyring_module(
+            "auth include login\nauth optional /usr/lib/security/pam_gnome_keyring.so\n"
+        ));
+        assert!(!loads_keyring_module("# -auth optional pam_oo7.so\n"));
+        assert!(!loads_keyring_module("auth include login\n"));
+    }
+
+    #[test]
+    fn the_display_manager_is_the_unit_its_alias_links_to() {
+        let root =
+            std::env::temp_dir().join(format!("proscenio-display-manager-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let link = locate(&root, DISPLAY_MANAGER);
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        assert_eq!(read_display_manager(&root), None);
+        std::os::unix::fs::symlink("/usr/lib/systemd/system/sddm.service", &link).unwrap();
+        assert_eq!(read_display_manager(&root).as_deref(), Some("sddm.service"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

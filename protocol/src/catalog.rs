@@ -6,6 +6,7 @@ pub struct Group {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SystemSetup {
     I2cAccess,
+    LoginScreen,
 }
 
 pub struct Feature {
@@ -89,6 +90,11 @@ pub const GROUPS: &[Group] = &[
             Feature::new("Blanking, locking and suspending when idle", &["hypridle"]),
             Feature::new("Locking with hyprlock", &["hyprlock"]),
             Feature::new("Unlocking the keyring with the session", &["oo7"]),
+            Feature::with_setup(
+                "The proscenio login screen",
+                &["greetd"],
+                SystemSetup::LoginScreen,
+            ),
             Feature::new("Colors from JPEG wallpapers", &["libjpeg-turbo"]),
             Feature::new("Video wallpapers", &["mpvpaper", "ffmpeg"]),
             Feature::new(
@@ -167,6 +173,10 @@ mod tests {
         assert_eq!(
             find_setups(&["cava", "ddcutil", "ufw"]),
             [SystemSetup::I2cAccess]
+        );
+        assert_eq!(
+            find_setups(&["greetd", "ddcutil"]),
+            [SystemSetup::I2cAccess, SystemSetup::LoginScreen]
         );
         assert_eq!(find_setups(&["cava", "ufw"]), []);
         assert_eq!(find_setups(&[]), []);

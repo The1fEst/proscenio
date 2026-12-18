@@ -1758,6 +1758,7 @@
   "Blanking, locking and suspending when idle": "空闲时关闭屏幕、锁定和挂起",
   "Locking with hyprlock": "使用 hyprlock 锁定",
   "Unlocking the keyring with the session": "随会话一起解锁密钥环",
+  "The proscenio login screen": "proscenio 登录界面",
   "Another keyring is installed": "已安装其他密钥环",
   "Colors from JPEG wallpapers": "来自 JPEG 壁纸的颜色",
   "Video wallpapers": "视频壁纸",

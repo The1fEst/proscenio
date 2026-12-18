@@ -1,7 +1,8 @@
 use proscenio_protocol::catalog::{self, SystemSetup};
 use proscenio_protocol::system::{
-    GROUP_FILE, I2C_GROUP, I2C_MODULE, I2C_MODULE_CONFIG, VIDEO_GROUP, is_group_member,
-    lists_module, locate,
+    GREETD_CONFIG, GREETD_PAM, GREETD_SERVICE, GREETER_TMPFILES, GROUP_FILE, I2C_GROUP, I2C_MODULE,
+    I2C_MODULE_CONFIG, OO7_PAM_MODULE, VIDEO_GROUP, is_greeter_config, is_group_member,
+    lists_module, loads_keyring_module, locate, read_display_manager,
 };
 use std::collections::HashSet;
 use std::path::Path;
@@ -22,12 +23,20 @@ fn is_complete(setup: SystemSetup, root: &Path, user: &str) -> bool {
                 && is_group_member(&groups, VIDEO_GROUP, user)
                 && lists_module(&read(I2C_MODULE_CONFIG), I2C_MODULE)
         }
+        SystemSetup::LoginScreen => {
+            read_display_manager(root).as_deref() == Some(GREETD_SERVICE)
+                && is_greeter_config(&read(GREETD_CONFIG))
+                && locate(root, GREETER_TMPFILES).exists()
+                && (!locate(root, OO7_PAM_MODULE).exists()
+                    || loads_keyring_module(&read(GREETD_PAM)))
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proscenio_protocol::system::DISPLAY_MANAGER;
     use std::path::PathBuf;
 
     struct Scratch(PathBuf);
@@ -79,6 +88,60 @@ mod tests {
             }
             assert_eq!(
                 find_incomplete_setups(&scratch.0, "fest").contains(&SystemSetup::I2cAccess),
+                !expected,
+                "case {index}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_login_screen_is_complete_once_greetd_shows_it_at_boot() {
+        let greeter_config =
+            "command = \"Hyprland --config /usr/share/proscenio/greeter/hyprland.lua\"\n";
+        let cases = [
+            (
+                "greetd.service",
+                greeter_config,
+                true,
+                "-session optional pam_oo7.so\n",
+                true,
+            ),
+            (
+                "sddm.service",
+                greeter_config,
+                true,
+                "-session optional pam_oo7.so\n",
+                false,
+            ),
+            ("greetd.service", "command = \"agreety\"\n", true, "", false),
+            (
+                "greetd.service",
+                greeter_config,
+                false,
+                "-session optional pam_oo7.so\n",
+                false,
+            ),
+            (
+                "greetd.service",
+                greeter_config,
+                true,
+                "auth include login\n",
+                false,
+            ),
+        ];
+        for (index, (unit, config, has_tmpfiles, pam, expected)) in cases.into_iter().enumerate() {
+            let scratch = Scratch::new(&format!("login-{index}"));
+            scratch.write(GREETD_CONFIG, config);
+            scratch.write(GREETD_PAM, pam);
+            scratch.write(OO7_PAM_MODULE, "");
+            if has_tmpfiles {
+                scratch.write(GREETER_TMPFILES, "");
+            }
+            let link = locate(&scratch.0, DISPLAY_MANAGER);
+            std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(unit, link).unwrap();
+            assert_eq!(
+                find_incomplete_setups(&scratch.0, "fest").contains(&SystemSetup::LoginScreen),
                 !expected,
                 "case {index}"
             );

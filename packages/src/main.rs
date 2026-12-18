@@ -12,6 +12,7 @@ mod hyprpm;
 mod output;
 mod package_cache;
 mod pacman;
+mod pam;
 mod plan;
 mod private_database;
 mod session;

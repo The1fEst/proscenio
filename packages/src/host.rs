@@ -64,6 +64,10 @@ impl<R: CommandRunner> Host<R> {
         }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn locate(&self, path: &str) -> PathBuf {
         locate(&self.root, path)
     }

@@ -1758,6 +1758,7 @@
   "Blanking, locking and suspending when idle": "Tắt màn hình, khóa và tạm ngưng khi không dùng",
   "Locking with hyprlock": "Khóa bằng hyprlock",
   "Unlocking the keyring with the session": "Mở khóa chuỗi khóa cùng phiên",
+  "The proscenio login screen": "Màn hình đăng nhập proscenio",
   "Another keyring is installed": "Đã cài một chùm khóa khác",
   "Colors from JPEG wallpapers": "Màu từ hình nền JPEG",
   "Video wallpapers": "Hình nền video",

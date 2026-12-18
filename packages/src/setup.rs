@@ -4,6 +4,7 @@ use proscenio_protocol::system::{
     lists_module,
 };
 
+use crate::greeter::set_up_login_screen;
 use crate::host::{CommandRunner, Host};
 use crate::private_database::find_user_name;
 use crate::session::read_session_uid;
@@ -19,11 +20,13 @@ pub fn set_up(names: &[&str]) -> Result<(), String> {
     if setups.is_empty() {
         return Ok(());
     }
-    let user = find_user_name(read_session_uid()?)?;
     let mut host = Host::live();
     for setup in setups {
         match setup {
-            SystemSetup::I2cAccess => set_up_i2c_access(&mut host, &user)?,
+            SystemSetup::I2cAccess => {
+                set_up_i2c_access(&mut host, &find_user_name(read_session_uid()?)?)?;
+            }
+            SystemSetup::LoginScreen => set_up_login_screen(&mut host)?,
         }
     }
     Ok(())

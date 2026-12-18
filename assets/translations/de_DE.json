@@ -1758,6 +1758,7 @@
   "Blanking, locking and suspending when idle": "Abschalten, Sperren und Ruhezustand bei Inaktivität",
   "Locking with hyprlock": "Sperren mit hyprlock",
   "Unlocking the keyring with the session": "Entsperren des Schlüsselbunds mit der Sitzung",
+  "The proscenio login screen": "Der Anmeldebildschirm von proscenio",
   "Another keyring is installed": "Ein anderer Schlüsselbund ist installiert",
   "Colors from JPEG wallpapers": "Farben aus JPEG-Hintergrundbildern",
   "Video wallpapers": "Video-Hintergrundbilder",

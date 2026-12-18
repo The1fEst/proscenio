@@ -550,6 +550,7 @@ it and renamed over it.
 | Row | Setup | Complete when |
 |---|---|---|
 | Brightness of external monitors | Creates the system group `i2c` if it is missing, adds the user to `video` and `i2c`, which applies from the next login, adds `i2c-dev` to `/etc/modules-load.d/i2c-dev.conf` and loads the module | the user is a member of both groups in `/etc/group` and that file lists `i2c-dev` |
+| The proscenio login screen | Copies `greetd.toml` and `tmpfiles.conf` of the [login screen](login-screen.md#setting-it-up) into `/etc`, removes an older `/etc/systemd/system/greetd.service.d/proscenio.conf`, creates the folders of the tmpfiles file, adds `pam_oo7.so` to `/etc/pam.d/greetd` as that page describes, disables the display manager `display-manager.service` names and enables `greetd.service`. When greetd cannot be enabled, the previous display manager is enabled again. After it, the shell turns off `lock.launchOnStartup` | `display-manager.service` names `greetd.service`, `/etc/greetd/config.toml` runs a command from `/usr/share/proscenio/greeter/`, `/etc/tmpfiles.d/proscenio-greeter.conf` exists, and, with oo7's PAM module installed, `/etc/pam.d/greetd` loads `pam_oo7.so` or `pam_gnome_keyring.so` |
 
 While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,
 with the progress bar, the step and the **Log** of [Updates](#updates); the Updates page shows them

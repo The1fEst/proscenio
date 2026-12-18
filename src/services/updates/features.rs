@@ -14,11 +14,12 @@ use super::runner::{FAILED_STATUS, LoggedCommand};
 use super::setup::find_incomplete_setups;
 use super::updateprogress::UpdateProgress;
 use super::{HELPER, Job, Review, Updates};
-use crate::core::process;
+use crate::core::{config, process};
 use crate::platform::security::keysource::KeySource;
 use crate::platform::security::secretservice::SecretService;
 
 const MISSING_STATUS: i32 = 127;
+const LOCK_ON_STARTUP: &str = "/lock/launchOnStartup";
 pub const KEYRING_PACKAGE: &str = "oo7";
 const KEYRING_SERVICE_COMMAND: [&str; 5] = [
     "systemctl",
@@ -246,6 +247,9 @@ impl Updates {
         };
         let updates = self.clone();
         let service_command = find_service_command(packages);
+        let names: Vec<&str> = packages.iter().map(String::as_str).collect();
+        let has_login_screen_setup =
+            catalog::find_setups(&names).contains(&SystemSetup::LoginScreen);
         watch_output(
             stdout,
             glib::Pid(child.id() as i32),
@@ -258,6 +262,9 @@ impl Updates {
                     updates.end(status);
                     return;
                 }
+                if has_login_screen_setup {
+                    updates.turn_off_lock_on_startup();
+                }
                 match service_command {
                     Some(command) => updates.enable_service(&command, review),
                     None => updates.install_from_aur(review),
@@ -265,6 +272,15 @@ impl Updates {
             },
         );
         true
+    }
+
+    fn turn_off_lock_on_startup(&self) {
+        if config::value_bool(LOCK_ON_STARTUP, false) {
+            config::store_value(LOCK_ON_STARTUP, false.into());
+            self.push_log(
+                "Turned off lock.launchOnStartup: the login screen already asks for the password",
+            );
+        }
     }
 
     fn enable_service(&self, command: &[&str], review: Review) {

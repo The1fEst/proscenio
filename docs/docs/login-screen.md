@@ -137,7 +137,22 @@ virtual terminal when the screen keeps failing. A file of the same name in
 [Updates](settings-system.md#updates) removes such an older copy and copies newer `greetd.toml` and
 `tmpfiles.conf` into `/etc`.
 
-As root, with `greetd` installed:
+[System › Optional features](settings-system.md#optional-features) sets it up with the row **The
+proscenio login screen**, which installs `greetd` and does the steps below in the same call, and
+also:
+
+- removes an older `/etc/systemd/system/greetd.service.d/proscenio.conf`, after a backup;
+- adds `pam_oo7.so` to `/etc/pam.d/greetd` when oo7's PAM module is installed and the file loads
+  neither `pam_oo7.so` nor `pam_gnome_keyring.so`: an `-auth` line, and a `-session` line with
+  `auto_start`, at its end. A file that is a symbolic link, or has a control such as
+  `[success=1 default=ignore]` or a line ending in a backslash, is left alone, and the log says to
+  add the lines by hand;
+- disables the display manager that `/etc/systemd/system/display-manager.service` names. When
+  `greetd.service` cannot be enabled, it enables that display manager again and the installation
+  fails, so the computer keeps a login;
+- turns off `lock.launchOnStartup`, or the session would ask for the password a second time.
+
+By hand, as root, with `greetd` installed:
 
 ```bash
 cd /usr/share/proscenio/greeter
@@ -153,7 +168,8 @@ Name the display manager in use instead of `sddm.service`, if it is another one.
 
 The session shell exports its appearance the next time it starts.
 
-Keep `lock.launchOnStartup` off, its default, or the session asks for the password a second time.
+Set up by hand, keep `lock.launchOnStartup` off, its default, or the session asks for the password a
+second time.
 
 ## When it does not come up
 

@@ -1758,6 +1758,7 @@
   "Blanking, locking and suspending when idle": "アイドル時の画面オフ、ロック、サスペンド",
   "Locking with hyprlock": "hyprlock によるロック",
   "Unlocking the keyring with the session": "セッションと一緒にキーリングを解除",
+  "The proscenio login screen": "proscenio のログイン画面",
   "Another keyring is installed": "別のキーリングがインストールされています",
   "Colors from JPEG wallpapers": "JPEG 壁紙からの色",
   "Video wallpapers": "動画の壁紙",
