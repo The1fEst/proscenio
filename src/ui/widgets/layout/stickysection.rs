@@ -62,6 +62,10 @@ mod imp {
             self.parent_unrealize();
         }
 
+        fn request_mode(&self) -> gtk4::SizeRequestMode {
+            gtk4::SizeRequestMode::HeightForWidth
+        }
+
         fn measure(&self, orientation: gtk4::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
             let header = self.visible_header();
             let content = self.content.borrow().clone();
