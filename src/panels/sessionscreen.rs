@@ -182,19 +182,25 @@ pub fn build(
 
     let column = gtk4::Box::new(gtk4::Orientation::Vertical, SPACING);
     column.set_halign(gtk4::Align::Center);
-    column.set_valign(gtk4::Align::Center);
-    column.set_vexpand(true);
     column.append(&head);
     column.append(&grid);
     column.append(&list);
     column.append(&caption);
 
+    let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    spacer.set_vexpand(true);
+    notes.set_vexpand(true);
+    notes.set_valign(gtk4::Align::Start);
+    let notes_size_group = gtk4::SizeGroup::new(gtk4::SizeGroupMode::Vertical);
+    notes_size_group.add_widget(&spacer);
+    notes_size_group.add_widget(&notes);
+
     let stack = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     stack.add_css_class("session-screen");
     stack.set_vexpand(true);
+    stack.append(&spacer);
     stack.append(&column);
     stack.append(&notes);
-    notes.set_valign(gtk4::Align::Start);
 
     window.set_child(Some(&stack));
     window.init_layer_shell();
