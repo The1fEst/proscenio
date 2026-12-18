@@ -376,6 +376,16 @@ wrong architecture, the log names the error and, below it, each cause in `pacman
 <package>`, at most 100 of them followed by `and N more`. Every failure the helper reports releases
 the transaction and with it the database lock.
 
+After each upgrade and each call passed on to it that succeeds, the session refreshes the
+[login screen](login-screen.md#setting-it-up) files, but only while `/etc/greetd/config.toml` runs a
+command from `/usr/share/proscenio/greeter/`: `greetd.toml` and `tmpfiles.conf` there replace
+`/etc/greetd/config.toml` and `/etc/tmpfiles.d/proscenio-greeter.conf` when they differ, each copied
+into `/var/lib/proscenio/backup/<seconds since 1970>/` first, and a new `tmpfiles.conf` creates
+its folders at once. The log says which file changed; the login screen uses it from the next boot.
+Then, when the package's `/usr/lib/systemd/system/greetd.service.d/proscenio.conf` exists, an older
+`/etc/systemd/system/greetd.service.d/proscenio.conf` is backed up and removed, and systemd reloads
+its units.
+
 The Flatpak commands run once the session has ended, only when the packages succeeded, as the user:
 `--user` needs no authorization, and `--system` asks polkit through Flatpak's own system helper,
 which the shell's [polkit agent](polkit.md) answers. Their output follows the packages' in the log,

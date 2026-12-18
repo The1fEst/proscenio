@@ -72,8 +72,12 @@ impl<R: CommandRunner> Host<R> {
         fs::read_to_string(self.locate(path)).ok()
     }
 
+    pub fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
+        fs::read(self.locate(path)).ok()
+    }
+
     pub fn exists(&self, path: &str) -> bool {
-        fs::symlink_metadata(self.locate(path)).is_ok()
+        self.locate(path).exists()
     }
 
     pub fn run(&mut self, program: &str, args: &[&str]) -> bool {

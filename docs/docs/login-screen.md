@@ -133,7 +133,9 @@ The package also installs `/usr/lib/systemd/system/greetd.service.d/proscenio.co
 `greetd.service` whenever proscenio is installed. It makes greetd wait up to 10 seconds for a render
 node, so that it does not start before the GPU module has loaded, and opens a text login on the first
 virtual terminal when the screen keeps failing. A file of the same name in
-`/etc/systemd/system/greetd.service.d/` overrides it, so remove an older copy there.
+`/etc/systemd/system/greetd.service.d/` would override it. While greetd shows this screen, an update through
+[Updates](settings-system.md#updates) removes such an older copy and copies newer `greetd.toml` and
+`tmpfiles.conf` into `/etc`.
 
 As root, with `greetd` installed:
 

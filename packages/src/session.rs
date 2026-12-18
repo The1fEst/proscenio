@@ -12,6 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::Duration;
 
 use crate::errors::format_error;
+use crate::greeter::refresh_greeter_files;
 use crate::output::{emit, finish};
 use crate::pacman::run;
 use crate::stage::discard_stage;
@@ -85,16 +86,28 @@ pub fn run_session() -> Result<(), String> {
                 changes,
                 private_path,
             }) => {
-                finish(upgrade(&changes, Path::new(&private_path), session.uid));
+                let result = upgrade(&changes, Path::new(&private_path), session.uid);
+                if result.is_ok() {
+                    refresh_greeter_files();
+                }
+                finish(result);
                 discard_stage();
             }
             Work::Request(Request::Quit) | Work::Closed => break,
             Work::Request(Request::Allow(_)) => {}
-            Work::Forward(forward, stream) => session.answer(forward, stream, run),
+            Work::Forward(forward, stream) => session.answer(forward, stream, run_and_refresh),
         }
     }
     discard_stage();
     Ok(())
+}
+
+fn run_and_refresh(args: &[String]) -> i32 {
+    let exit_code = run(args);
+    if exit_code == 0 {
+        refresh_greeter_files();
+    }
+    exit_code
 }
 
 pub fn read_session_uid() -> Result<u32, String> {
