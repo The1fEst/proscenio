@@ -87,6 +87,10 @@ package() {
     "$pkgdir/usr/lib/systemd/system/user-runtime-dir@.service.d/proscenio-encrypted-home.conf"
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
     packaging/proscenio-encrypted-home-logout@.service
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/user" packaging/proscenio.service
+  install -dm755 "$pkgdir/usr/lib/systemd/user/hyprland-session.target.wants"
+  ln -s ../proscenio.service \
+    "$pkgdir/usr/lib/systemd/user/hyprland-session.target.wants/proscenio.service"
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
   install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" \

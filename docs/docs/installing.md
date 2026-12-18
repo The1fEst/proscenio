@@ -98,13 +98,18 @@ program holding one of them has to go:
 | Polkit authentication agent | registered with `org.freedesktop.PolicyKit1` for the session |
 | Keyring prompter | `org.gnome.keyring.SystemPrompter` |
 
-A systemd user unit restarts it if it ever exits:
+The package installs the user unit `proscenio.service`, which Hyprland's `hyprland-session.target`
+starts in every session of a non-system user; the login screen's own Hyprland runs as the system
+user `greeter` and does not start it. The unit restarts the shell if it ever exits:
 
 ```ini
 [Unit]
 Description=proscenio
 PartOf=graphical-session.target
 After=graphical-session.target
+ConditionUser=!@system
+StartLimitIntervalSec=300
+StartLimitBurst=20
 
 [Service]
 Type=notify
@@ -112,10 +117,15 @@ ExecStart=/usr/bin/proscenio
 Restart=on-failure
 RestartSec=2
 Slice=session.slice
+KillMode=process
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=hyprland-session.target
 ```
+
+The package links the unit into `hyprland-session.target.wants`, so `systemctl --user disable
+proscenio.service` does not stop it from starting. `systemctl --user mask proscenio.service` does;
+`systemctl --user unmask proscenio.service` undoes it.
 
 With `Type=notify`, systemd treats the unit as started when proscenio sends `READY=1` to the socket
 in `NOTIFY_SOCKET`. It does so once the session bus shows the notification server name, the
@@ -123,16 +133,8 @@ in `NOTIFY_SOCKET`. It does so once the session bus shows the notification serve
 owned by proscenio, so units ordered `After=` it can rely on the tray and the notification server.
 If a name is still not owned by proscenio after 10 seconds, for example because another notification
 daemon holds it, proscenio writes a line naming the process that holds it to its log and sends
-`READY=1` anyway. Without `NOTIFY_SOCKET`, as under `Type=simple` or when started from Hyprland's
-config, nothing is sent.
-
-Or start it from Hyprland's own config:
-
-```lua
-hl.on("hyprland.start", function()
-    hl.exec_cmd("proscenio")
-end)
-```
+`READY=1` anyway. Without `NOTIFY_SOCKET`, as under `Type=simple` or when started by hand, nothing
+is sent.
 
 ## Hyprland's config
 
