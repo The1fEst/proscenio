@@ -1,11 +1,13 @@
 use proscenio_protocol::catalog::{self, SystemSetup};
 use proscenio_protocol::system::{
-    GROUP_FILE, I2C_GROUP, I2C_MODULE, I2C_MODULE_CONFIG, VIDEO_GROUP, has_group, is_group_member,
-    lists_module,
+    GNOME_KEYRING_PACKAGE, GROUP_FILE, I2C_GROUP, I2C_MODULE, I2C_MODULE_CONFIG,
+    KEYRING_SERVICE_FILE, VIDEO_GROUP, has_group, is_group_member, lists_module,
 };
 
 use crate::greeter::set_up_login_screen;
 use crate::host::{CommandRunner, Host};
+use crate::pacman::PACMAN;
+use crate::pam::{add_oo7_to_pam, has_file_without_oo7, requires_gnome_keyring};
 use crate::private_database::find_user_name;
 use crate::session::read_session_uid;
 
@@ -25,6 +27,10 @@ pub fn set_up(names: &[&str]) -> Result<(), String> {
         match setup {
             SystemSetup::I2cAccess => {
                 set_up_i2c_access(&mut host, &find_user_name(read_session_uid()?)?)?;
+            }
+            SystemSetup::Keyring => {
+                add_oo7_to_pam(&mut host)?;
+                remove_gnome_keyring(&mut host);
             }
             SystemSetup::LoginScreen => set_up_login_screen(&mut host)?,
         }
@@ -78,6 +84,27 @@ fn set_up_i2c_access<R: CommandRunner>(host: &mut Host<R>, user: &str) -> Result
         ));
     }
     Ok(())
+}
+
+fn remove_gnome_keyring<R: CommandRunner>(host: &mut Host<R>) {
+    if !host.run_quietly(PACMAN, &["-Q", GNOME_KEYRING_PACKAGE]) {
+        return;
+    }
+    let reason = if !host.run_quietly(PACMAN, &["-Rp", GNOME_KEYRING_PACKAGE]) {
+        "another package requires it"
+    } else if requires_gnome_keyring(host) {
+        "a PAM rule that is not optional uses it"
+    } else if has_file_without_oo7(host) {
+        "a file in /etc/pam.d uses it without pam_oo7.so"
+    } else if !host.exists(KEYRING_SERVICE_FILE) {
+        "oo7-daemon.service is not installed"
+    } else if host.run(PACMAN, &["-R", "--noconfirm", GNOME_KEYRING_PACKAGE]) {
+        host.report("removed gnome-keyring, oo7 serves the keyring from the next login");
+        return;
+    } else {
+        "it could not be removed"
+    };
+    host.report(&format!("gnome-keyring stays installed, {reason}"));
 }
 
 #[cfg(test)]
@@ -136,5 +163,75 @@ mod tests {
         let scratch = Scratch::new("i2c-no-groups");
         assert!(set_up_i2c_access(&mut scratch.host(), "fest").is_err());
         assert_eq!(scratch.runner.calls(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn gnome_keyring_goes_only_when_nothing_needs_it_and_oo7_can_serve() {
+        let removal = "/usr/bin/pacman -R --noconfirm gnome-keyring";
+        let prefix = "gnome-keyring stays installed, ";
+        let cases = [
+            (
+                None,
+                "",
+                true,
+                Some(
+                    "removed gnome-keyring, oo7 serves the keyring from the next login".to_owned(),
+                ),
+            ),
+            (Some("/usr/bin/pacman -Q gnome-keyring"), "", true, None),
+            (
+                Some("/usr/bin/pacman -Rp gnome-keyring"),
+                "",
+                true,
+                Some(format!("{prefix}another package requires it")),
+            ),
+            (
+                None,
+                "auth required pam_gnome_keyring.so\n",
+                true,
+                Some(format!("{prefix}a PAM rule that is not optional uses it")),
+            ),
+            (
+                None,
+                "-auth optional pam_gnome_keyring.so\n",
+                true,
+                Some(format!(
+                    "{prefix}a file in /etc/pam.d uses it without pam_oo7.so"
+                )),
+            ),
+            (
+                None,
+                "",
+                false,
+                Some(format!("{prefix}oo7-daemon.service is not installed")),
+            ),
+            (
+                Some(removal),
+                "",
+                true,
+                Some(format!("{prefix}it could not be removed")),
+            ),
+        ];
+        for (index, (failing_call, pam, has_service, report)) in cases.into_iter().enumerate() {
+            let scratch = Scratch::new(&format!("gnome-keyring-{index}"));
+            scratch.write("/etc/pam.d/login", pam);
+            if has_service {
+                scratch.write(KEYRING_SERVICE_FILE, "");
+            }
+            if let Some(call) = failing_call {
+                scratch.runner.fail(call);
+            }
+            remove_gnome_keyring(&mut scratch.host());
+            assert_eq!(
+                scratch.runner.lines(),
+                Vec::from_iter(report),
+                "case {index}"
+            );
+            assert_eq!(
+                scratch.runner.calls().contains(&removal.to_owned()),
+                index == 0 || index == 6,
+                "case {index}"
+            );
+        }
     }
 }

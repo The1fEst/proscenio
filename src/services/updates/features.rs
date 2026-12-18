@@ -1,6 +1,7 @@
 use gtk4::gio;
 use gtk4::glib;
 use proscenio_protocol::catalog::{self, Feature, SystemSetup};
+use proscenio_protocol::system::{GNOME_KEYRING_UNIT_FILE, GNOME_KEYRING_UNITS, KEYRING_SERVICE};
 use proscenio_protocol::{Decoder, OUTDATED_SYSTEM_STATUS};
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -21,13 +22,6 @@ use crate::platform::security::secretservice::SecretService;
 const MISSING_STATUS: i32 = 127;
 const LOCK_ON_STARTUP: &str = "/lock/launchOnStartup";
 pub const KEYRING_PACKAGE: &str = "oo7";
-const KEYRING_SERVICE_COMMAND: [&str; 5] = [
-    "systemctl",
-    "--user",
-    "enable",
-    "--now",
-    "oo7-daemon.service",
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Availability {
@@ -52,7 +46,7 @@ impl Availability {
 pub struct PackageState {
     missing_packages: HashSet<String>,
     packages_in_repositories: HashSet<String>,
-    has_keyring_service: bool,
+    has_other_keyring_service: bool,
     incomplete_setups: HashSet<SystemSetup>,
 }
 
@@ -70,7 +64,7 @@ impl PackageState {
                 Availability::Present
             };
         }
-        if self.has_keyring_service && feature.packages.contains(&KEYRING_PACKAGE) {
+        if self.has_other_keyring_service && feature.packages.contains(&KEYRING_PACKAGE) {
             return Availability::OtherKeyring;
         }
         if missing_packages.all(|package| self.packages_in_repositories.contains(*package)) {
@@ -126,8 +120,14 @@ pub async fn load_package_state() -> Option<PackageState> {
     command.args(catalog::packages()).env("LC_ALL", "C");
     let missing_packages = parse_missing(&process::capture(command).await?)?;
     let user = glib::user_name().to_string_lossy().into_owned();
+    let mut command = process::command(&["systemctl", "--user", "is-enabled", KEYRING_SERVICE]);
+    command.args(GNOME_KEYRING_UNITS).env("LC_ALL", "C");
+    let unit_states = process::capture(command)
+        .await
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+        .unwrap_or_default();
     let incomplete_setups =
-        gio::spawn_blocking(move || find_incomplete_setups(Path::new("/"), &user))
+        gio::spawn_blocking(move || find_incomplete_setups(Path::new("/"), &user, &unit_states))
             .await
             .unwrap_or_default();
     if missing_packages.is_empty() {
@@ -147,25 +147,57 @@ pub async fn load_package_state() -> Option<PackageState> {
         .filter(|name| missing_packages.contains(*name))
         .map(str::to_owned)
         .collect();
-    let has_keyring_service = gio::spawn_blocking(|| {
-        let session_bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok();
-        !SecretService::new(session_bus).is_absent()
-    })
-    .await
-    .unwrap_or(true);
+    let has_other_keyring_service = gio::spawn_blocking(has_other_keyring_service)
+        .await
+        .unwrap_or(true);
     Some(PackageState {
         missing_packages,
         packages_in_repositories,
-        has_keyring_service,
+        has_other_keyring_service,
         incomplete_setups,
     })
 }
 
-fn find_service_command(installed_packages: &[String]) -> Option<[&'static str; 5]> {
-    installed_packages
-        .iter()
-        .any(|package| package == KEYRING_PACKAGE)
-        .then_some(KEYRING_SERVICE_COMMAND)
+fn connect_secret_service() -> SecretService {
+    let session_bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok();
+    SecretService::new(session_bus)
+}
+
+fn is_secret_service_absent() -> bool {
+    connect_secret_service().is_absent()
+}
+
+fn has_other_keyring_service() -> bool {
+    let service = connect_secret_service();
+    if service.is_absent() {
+        return false;
+    }
+    if !Path::new(GNOME_KEYRING_UNIT_FILE).exists() {
+        return true;
+    }
+    match service.find_owner_pid() {
+        Some(pid) => std::fs::read_to_string(format!("/proc/{pid}/comm"))
+            .map_or(true, |name| !name.starts_with("gnome-keyring")),
+        None => service.has_owner() != Some(false),
+    }
+}
+
+fn build_keyring_unit_commands(
+    has_gnome_keyring: bool,
+    is_secret_service_absent: bool,
+) -> [Vec<&'static str>; 2] {
+    let mut gnome_keyring_command = vec![
+        "systemctl",
+        "--user",
+        if has_gnome_keyring { "mask" } else { "unmask" },
+    ];
+    gnome_keyring_command.extend(GNOME_KEYRING_UNITS);
+    let mut keyring_command = vec!["systemctl", "--user", "enable"];
+    if is_secret_service_absent {
+        keyring_command.push("--now");
+    }
+    keyring_command.push(KEYRING_SERVICE);
+    [gnome_keyring_command, keyring_command]
 }
 
 fn reports_outdated_system(wait_status: i32) -> bool {
@@ -246,10 +278,10 @@ impl Updates {
             }
         };
         let updates = self.clone();
-        let service_command = find_service_command(packages);
         let names: Vec<&str> = packages.iter().map(String::as_str).collect();
-        let has_login_screen_setup =
-            catalog::find_setups(&names).contains(&SystemSetup::LoginScreen);
+        let setups = catalog::find_setups(&names);
+        let has_login_screen_setup = setups.contains(&SystemSetup::LoginScreen);
+        let has_keyring_setup = setups.contains(&SystemSetup::Keyring);
         watch_output(
             stdout,
             glib::Pid(child.id() as i32),
@@ -265,9 +297,10 @@ impl Updates {
                 if has_login_screen_setup {
                     updates.turn_off_lock_on_startup();
                 }
-                match service_command {
-                    Some(command) => updates.enable_service(&command, review),
-                    None => updates.install_from_aur(review),
+                if has_keyring_setup {
+                    updates.set_up_keyring_units(review);
+                } else {
+                    updates.install_from_aur(review);
                 }
             },
         );
@@ -283,8 +316,35 @@ impl Updates {
         }
     }
 
-    fn enable_service(&self, command: &[&str], review: Review) {
+    fn set_up_keyring_units(&self, review: Review) {
         let updates = self.clone();
+        glib::spawn_future_local(async move {
+            let is_secret_service_absent = gio::spawn_blocking(is_secret_service_absent)
+                .await
+                .unwrap_or(false);
+            let [gnome_keyring_command, keyring_command] = build_keyring_unit_commands(
+                Path::new(GNOME_KEYRING_UNIT_FILE).exists(),
+                is_secret_service_absent,
+            );
+            let updates_for_enable = updates.clone();
+            updates.run_user_command(&gnome_keyring_command, move |status| {
+                if status != 0 {
+                    updates_for_enable.end(status);
+                    return;
+                }
+                let updates_for_exit = updates_for_enable.clone();
+                updates_for_enable.run_user_command(&keyring_command, move |status| {
+                    if status == 0 {
+                        updates_for_exit.install_from_aur(review);
+                    } else {
+                        updates_for_exit.end(status);
+                    }
+                });
+            });
+        });
+    }
+
+    fn run_user_command(&self, command: &[&str], on_exit: impl FnOnce(i32) + 'static) {
         let child_pid = self.run_logged(
             &LoggedCommand {
                 text: command.join(" "),
@@ -292,13 +352,7 @@ impl Updates {
                 environment: Vec::new(),
             },
             |_| {},
-            move |status| {
-                if status == 0 {
-                    updates.install_from_aur(review);
-                } else {
-                    updates.end(status);
-                }
-            },
+            on_exit,
         );
         if child_pid.is_none() {
             self.push_log("Could not start systemctl");
@@ -339,7 +393,7 @@ mod tests {
         let state = PackageState {
             missing_packages: collect_names(&["mpvpaper", "ffmpeg", "cava", "satty"]),
             packages_in_repositories: collect_names(&["ffmpeg", "cava", "satty"]),
-            has_keyring_service: true,
+            has_other_keyring_service: true,
             incomplete_setups: HashSet::new(),
         };
         let cases = [
@@ -399,7 +453,7 @@ mod tests {
         let state = PackageState {
             missing_packages: collect_names(&["cava"]),
             packages_in_repositories: collect_names(&["cava"]),
-            has_keyring_service: false,
+            has_other_keyring_service: false,
             incomplete_setups: HashSet::from([SystemSetup::I2cAccess]),
         };
         let availability = state.find_availability(&brightness, false);
@@ -459,11 +513,11 @@ mod tests {
                 true,
             ),
         ];
-        for (missing_packages, has_keyring_service, expected, is_installable) in cases {
+        for (missing_packages, has_other_keyring_service, expected, is_installable) in cases {
             let state = PackageState {
                 missing_packages: collect_names(missing_packages),
                 packages_in_repositories: collect_names(missing_packages),
-                has_keyring_service,
+                has_other_keyring_service,
                 incomplete_setups: HashSet::new(),
             };
             for has_aur_helper in [false, true] {
@@ -479,15 +533,32 @@ mod tests {
     }
 
     #[test]
-    fn the_keyring_service_is_enabled_after_an_installation_with_oo7() {
-        let find = |names: &[&str]| {
-            let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
-            find_service_command(&names).map(|command| command.join(" "))
-        };
-        let command = "systemctl --user enable --now oo7-daemon.service";
-        assert_eq!(find(&["oo7"]).as_deref(), Some(command));
-        assert_eq!(find(&["cava", "oo7", "ufw"]).as_deref(), Some(command));
-        assert_eq!(find(&["cava", "ufw"]), None);
+    fn the_keyring_units_follow_whether_gnome_keyring_stays() {
+        let cases = [
+            (
+                true,
+                true,
+                [
+                    "systemctl --user mask gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+                    "systemctl --user enable --now oo7-daemon.service",
+                ],
+            ),
+            (
+                false,
+                false,
+                [
+                    "systemctl --user unmask gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+                    "systemctl --user enable oo7-daemon.service",
+                ],
+            ),
+        ];
+        for (has_gnome_keyring, is_secret_service_absent, expected) in cases {
+            assert_eq!(
+                build_keyring_unit_commands(has_gnome_keyring, is_secret_service_absent)
+                    .map(|command| command.join(" ")),
+                expected
+            );
+        }
     }
 
     #[test]

@@ -522,12 +522,16 @@ cannot be changed, rows that need an AUR helper cannot be checked, and no row ca
 installation runs. When `pacman` cannot tell, the section says **Could not check the packages** and
 no row can be checked.
 
-The keyring row offers `oo7`. While `oo7` is not installed and `org.freedesktop.secrets` is owned or
-activatable on the session bus, or the bus cannot be asked, the row says **Another keyring is
-installed** and cannot be checked, and the **Documentation** button beside it opens
-[Switching to oo7](switching-to-oo7.md). After installing `oo7`, the shell runs
-`systemctl --user enable --now oo7-daemon.service`, before the AUR packages of the same installation.
-When that fails, the installation ends as **Failed** with the reason in the log.
+The keyring row offers `oo7` in place of GNOME Keyring. While `oo7` is not installed and
+`org.freedesktop.secrets` is owned or activatable on the session bus, the row says **Another keyring
+is installed** when GNOME Keyring's `/usr/lib/systemd/user/gnome-keyring-daemon.service` does not
+exist, or when the name has an owner the shell cannot identify as `gnome-keyring-daemon`. It also
+says so when the bus cannot be asked. Such a row cannot be checked, and the **Documentation** button beside it opens [Switching to oo7](switching-to-oo7.md).
+After the helper, the shell masks `gnome-keyring-daemon.service` and `gnome-keyring-daemon.socket`
+for the user while GNOME Keyring stays installed, or unmasks them once it is gone, then runs
+`systemctl --user enable oo7-daemon.service`, with `--now` when nothing serves
+`org.freedesktop.secrets`, before the AUR packages of the same installation. When one of these
+fails, the installation ends as **Failed** with the reason in the log.
 
 **Install**, beside the title, installs the missing packages of the checked rows. Those in the
 repositories go first, through `pkexec /usr/lib/proscenio/proscenio-packages install` and their
@@ -550,6 +554,7 @@ it and renamed over it.
 | Row | Setup | Complete when |
 |---|---|---|
 | Brightness of external monitors | Creates the system group `i2c` if it is missing, adds the user to `video` and `i2c`, which applies from the next login, adds `i2c-dev` to `/etc/modules-load.d/i2c-dev.conf` and loads the module | the user is a member of both groups in `/etc/group` and that file lists `i2c-dev` |
+| Unlocking the keyring with the session | Adds `pam_oo7.so` to the files in `/etc/pam.d` that use `pam_gnome_keyring.so`, as [Switching to oo7](switching-to-oo7.md#unlocking-at-login) describes. Then it removes `gnome-keyring` when no other package requires it, no rule in `/etc/pam.d` or `/usr/lib/pam.d` uses `pam_gnome_keyring.so` other than as `optional`, every file that uses it names `pam_oo7.so`, in `/etc/pam.d` and in `/usr/lib/pam.d` where `/etc/pam.d` has no file of that name, and `oo7-daemon.service` is installed. Otherwise, the log says why it stays | `systemctl --user is-enabled` says `enabled` for `oo7-daemon.service` and, while `gnome-keyring-daemon.service` is installed, `masked` for both GNOME Keyring units, and, with oo7's PAM module installed, every file in `/etc/pam.d` that uses `pam_gnome_keyring.so` names `pam_oo7.so` |
 | The proscenio login screen | Copies `greetd.toml` and `tmpfiles.conf` of the [login screen](login-screen.md#setting-it-up) into `/etc`, removes an older `/etc/systemd/system/greetd.service.d/proscenio.conf`, creates the folders of the tmpfiles file, adds `pam_oo7.so` to `/etc/pam.d/greetd` as that page describes, disables the display manager `display-manager.service` names and enables `greetd.service`. When greetd cannot be enabled, the previous display manager is enabled again. After it, the shell turns off `lock.launchOnStartup` | `display-manager.service` names `greetd.service`, `/etc/greetd/config.toml` runs a command from `/usr/share/proscenio/greeter/`, `/etc/tmpfiles.d/proscenio-greeter.conf` exists, and, with oo7's PAM module installed, `/etc/pam.d/greetd` loads `pam_oo7.so` or `pam_gnome_keyring.so` |
 
 While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,

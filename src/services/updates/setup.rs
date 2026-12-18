@@ -1,20 +1,43 @@
 use proscenio_protocol::catalog::{self, SystemSetup};
 use proscenio_protocol::system::{
-    GREETD_CONFIG, GREETD_PAM, GREETD_SERVICE, GREETER_TMPFILES, GROUP_FILE, I2C_GROUP, I2C_MODULE,
-    I2C_MODULE_CONFIG, OO7_PAM_MODULE, VIDEO_GROUP, is_greeter_config, is_group_member,
-    lists_module, loads_keyring_module, locate, read_display_manager,
+    GNOME_KEYRING_UNIT_FILE, GNOME_KEYRING_UNITS, GREETD_CONFIG, GREETD_PAM, GREETD_SERVICE,
+    GREETER_TMPFILES, GROUP_FILE, I2C_GROUP, I2C_MODULE, I2C_MODULE_CONFIG, OO7_PAM_MODULE,
+    PAM_DIRECTORY, VIDEO_GROUP, is_greeter_config, is_group_member, is_pam_file_name, lists_module,
+    loads_keyring_module, locate, needs_oo7, read_display_manager,
 };
 use std::collections::HashSet;
 use std::path::Path;
 
-pub fn find_incomplete_setups(root: &Path, user: &str) -> HashSet<SystemSetup> {
+pub fn find_incomplete_setups(root: &Path, user: &str, unit_states: &str) -> HashSet<SystemSetup> {
     catalog::features()
         .filter_map(|feature| feature.setup)
-        .filter(|setup| !is_complete(*setup, root, user))
+        .filter(|setup| !is_complete(*setup, root, user, unit_states))
         .collect()
 }
 
-fn is_complete(setup: SystemSetup, root: &Path, user: &str) -> bool {
+fn has_keyring_units_in_place(root: &Path, unit_states: &str) -> bool {
+    let states: Vec<&str> = unit_states.lines().map(str::trim).collect();
+    let Some((keyring_state, gnome_keyring_states)) = states.split_first() else {
+        return false;
+    };
+    let are_gnome_keyring_units_masked = gnome_keyring_states.len() == GNOME_KEYRING_UNITS.len()
+        && gnome_keyring_states.iter().all(|state| *state == "masked");
+    *keyring_state == "enabled"
+        && (are_gnome_keyring_units_masked || !locate(root, GNOME_KEYRING_UNIT_FILE).exists())
+}
+
+fn has_oo7_in_pam(root: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(locate(root, PAM_DIRECTORY)) else {
+        return true;
+    };
+    !entries.filter_map(Result::ok).any(|entry| {
+        is_pam_file_name(&entry.file_name().to_string_lossy())
+            && std::fs::read(entry.path())
+                .is_ok_and(|bytes| needs_oo7(&String::from_utf8_lossy(&bytes)))
+    })
+}
+
+fn is_complete(setup: SystemSetup, root: &Path, user: &str, unit_states: &str) -> bool {
     let read = |path: &str| std::fs::read_to_string(locate(root, path)).unwrap_or_default();
     match setup {
         SystemSetup::I2cAccess => {
@@ -22,6 +45,10 @@ fn is_complete(setup: SystemSetup, root: &Path, user: &str) -> bool {
             is_group_member(&groups, I2C_GROUP, user)
                 && is_group_member(&groups, VIDEO_GROUP, user)
                 && lists_module(&read(I2C_MODULE_CONFIG), I2C_MODULE)
+        }
+        SystemSetup::Keyring => {
+            has_keyring_units_in_place(root, unit_states)
+                && (!locate(root, OO7_PAM_MODULE).exists() || has_oo7_in_pam(root))
         }
         SystemSetup::LoginScreen => {
             read_display_manager(root).as_deref() == Some(GREETD_SERVICE)
@@ -87,7 +114,7 @@ mod tests {
                 scratch.write(I2C_MODULE_CONFIG, modules);
             }
             assert_eq!(
-                find_incomplete_setups(&scratch.0, "fest").contains(&SystemSetup::I2cAccess),
+                find_incomplete_setups(&scratch.0, "fest", "").contains(&SystemSetup::I2cAccess),
                 !expected,
                 "case {index}"
             );
@@ -141,7 +168,47 @@ mod tests {
             std::fs::create_dir_all(link.parent().unwrap()).unwrap();
             std::os::unix::fs::symlink(unit, link).unwrap();
             assert_eq!(
-                find_incomplete_setups(&scratch.0, "fest").contains(&SystemSetup::LoginScreen),
+                find_incomplete_setups(&scratch.0, "fest", "").contains(&SystemSetup::LoginScreen),
+                !expected,
+                "case {index}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_keyring_is_complete_once_oo7_serves_it_and_pam_unlocks_it() {
+        let enabled_states = "enabled\nnot-found\nnot-found\n";
+        let masked_states = "enabled\nmasked\nmasked\n";
+        let migrated_pam = "-auth optional pam_gnome_keyring.so\n-auth optional pam_oo7.so\n";
+        let unmigrated_pam = "-auth optional pam_gnome_keyring.so\n";
+        let cases = [
+            (enabled_states, false, migrated_pam, true),
+            (masked_states, true, migrated_pam, true),
+            (enabled_states, true, migrated_pam, false),
+            (
+                "disabled\nnot-found\nnot-found\n",
+                false,
+                migrated_pam,
+                false,
+            ),
+            ("", false, migrated_pam, false),
+            (enabled_states, false, unmigrated_pam, false),
+            (enabled_states, false, "auth include system-login\n", true),
+        ];
+        for (index, (unit_states, has_gnome_keyring, pam, expected)) in
+            cases.into_iter().enumerate()
+        {
+            let scratch = Scratch::new(&format!("keyring-{index}"));
+            scratch.write(OO7_PAM_MODULE, "");
+            scratch.write("/etc/pam.d/sddm", pam);
+            scratch.write("/etc/pam.d/.sddm.proscenio", unmigrated_pam);
+            scratch.write("/etc/pam.d/sddm.pacnew", unmigrated_pam);
+            if has_gnome_keyring {
+                scratch.write(GNOME_KEYRING_UNIT_FILE, "");
+            }
+            assert_eq!(
+                find_incomplete_setups(&scratch.0, "fest", unit_states)
+                    .contains(&SystemSetup::Keyring),
                 !expected,
                 "case {index}"
             );

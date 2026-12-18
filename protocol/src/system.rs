@@ -12,6 +12,16 @@ pub const GREETD_PAM: &str = "/etc/pam.d/greetd";
 pub const GREETD_SERVICE: &str = "greetd.service";
 pub const DISPLAY_MANAGER: &str = "/etc/systemd/system/display-manager.service";
 pub const OO7_PAM_MODULE: &str = "/usr/lib/security/pam_oo7.so";
+pub const PAM_DIRECTORY: &str = "/etc/pam.d";
+pub const PAM_VENDOR_DIRECTORY: &str = "/usr/lib/pam.d";
+pub const GNOME_KEYRING_PACKAGE: &str = "gnome-keyring";
+pub const GNOME_KEYRING_UNITS: [&str; 2] = [
+    "gnome-keyring-daemon.service",
+    "gnome-keyring-daemon.socket",
+];
+pub const GNOME_KEYRING_UNIT_FILE: &str = "/usr/lib/systemd/user/gnome-keyring-daemon.service";
+pub const KEYRING_SERVICE: &str = "oo7-daemon.service";
+pub const KEYRING_SERVICE_FILE: &str = "/usr/lib/systemd/user/oo7-daemon.service";
 
 pub fn locate(root: &Path, path: &str) -> PathBuf {
     root.join(path.trim_start_matches('/'))
@@ -49,11 +59,33 @@ pub fn is_greeter_config(config: &str) -> bool {
     })
 }
 
+pub fn strip_comment(line: &str) -> &str {
+    line.split('#').next().unwrap_or_default()
+}
+
 pub fn loads_keyring_module(pam: &str) -> bool {
     pam.lines().any(|line| {
-        let code = line.split('#').next().unwrap_or_default();
+        let code = strip_comment(line);
         code.contains("pam_oo7.so") || code.contains("pam_gnome_keyring.so")
     })
+}
+
+pub fn uses_gnome_keyring(line: &str) -> bool {
+    strip_comment(line).contains("pam_gnome_keyring.so")
+}
+
+pub fn is_pam_file_name(name: &str) -> bool {
+    !name.starts_with('.')
+        && ![".pacnew", ".pacsave", ".pacorig"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+}
+
+pub fn needs_oo7(pam: &str) -> bool {
+    pam.lines().any(uses_gnome_keyring)
+        && !pam
+            .lines()
+            .any(|line| strip_comment(line).contains("pam_oo7.so"))
 }
 
 pub fn read_display_manager(root: &Path) -> Option<String> {
@@ -141,5 +173,21 @@ mod tests {
         std::os::unix::fs::symlink("/usr/lib/systemd/system/sddm.service", &link).unwrap();
         assert_eq!(read_display_manager(&root).as_deref(), Some("sddm.service"));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_pam_file_with_gnome_keyring_needs_oo7_until_it_names_pam_oo7() {
+        assert!(needs_oo7("-auth optional pam_gnome_keyring.so\n"));
+        assert!(!needs_oo7(
+            "-auth optional pam_gnome_keyring.so\n-auth optional pam_oo7.so\n"
+        ));
+        assert!(!needs_oo7("# -auth optional pam_gnome_keyring.so\n"));
+        assert!(needs_oo7(
+            "-auth optional pam_gnome_keyring.so\n# -auth optional pam_oo7.so\n"
+        ));
+        assert!(!needs_oo7("auth include login\n"));
+        assert!(is_pam_file_name("sddm"));
+        assert!(!is_pam_file_name(".sddm.proscenio"));
+        assert!(!is_pam_file_name("sddm.pacnew"));
     }
 }

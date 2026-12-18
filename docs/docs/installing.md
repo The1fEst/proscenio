@@ -223,9 +223,9 @@ Both are optional.
 
 Only one program can own `org.freedesktop.secrets`. GNOME Keyring needs no setup.
 [System › Optional features](settings-system.md#optional-features) offers oo7 when no other program
-serves the name, and enables its service after installing it. [Switching to oo7](switching-to-oo7.md)
-describes how to replace a keyring that is already there. After installing oo7 by hand, enable the
-service, which then serves from the next login:
+serves the name, or GNOME Keyring does, and switches from GNOME Keyring to it.
+[Switching to oo7](switching-to-oo7.md) describes the same switch by hand, and how to replace another
+keyring. After installing oo7 by hand, enable the service, which then serves from the next login:
 
 ```bash
 systemctl --user enable oo7-daemon

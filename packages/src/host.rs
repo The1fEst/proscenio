@@ -3,6 +3,7 @@ use proscenio_protocol::system::locate;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::errors::describe_path_error;
@@ -14,6 +15,7 @@ const BACKUP_DIR: &str = "/var/lib/proscenio/backup";
 
 pub trait CommandRunner {
     fn run(&mut self, program: &str, args: &[&str]) -> bool;
+    fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool;
     fn report(&mut self, line: &str);
 }
 
@@ -29,6 +31,16 @@ impl CommandRunner for LiveRunner {
                 false
             }
         }
+    }
+
+    fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool {
+        Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
     }
 
     fn report(&mut self, line: &str) {
@@ -86,6 +98,10 @@ impl<R: CommandRunner> Host<R> {
 
     pub fn run(&mut self, program: &str, args: &[&str]) -> bool {
         self.runner.run(program, args)
+    }
+
+    pub fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool {
+        self.runner.run_quietly(program, args)
     }
 
     pub fn report(&mut self, line: &str) {
@@ -156,6 +172,10 @@ pub mod tests {
 
     impl CommandRunner for FakeRunner {
         fn run(&mut self, program: &str, args: &[&str]) -> bool {
+            self.call(program, args)
+        }
+
+        fn run_quietly(&mut self, program: &str, args: &[&str]) -> bool {
             self.call(program, args)
         }
 

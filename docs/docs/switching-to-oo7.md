@@ -8,7 +8,8 @@ description: How to replace GNOME Keyring with oo7 as the keyring on Arch Linux,
 
 The keyring is the program that owns `org.freedesktop.secrets` on the session bus, and only one can.
 This page replaces GNOME Keyring with [oo7](https://github.com/linux-credentials/oo7) on Arch Linux.
-With [hypr-dots](https://github.com/The1fEst/hypr-dots), its `./install.sh update` does that instead.
+The row **Unlocking the keyring with the session** in
+[System › Optional features](settings-system.md#optional-features) takes steps 2 to 4 instead.
 
 The shell's [encrypted files](files.md#encryption) need the key in the keyring. Keep the copy made in
 step 1 until the check in step 6 passes.

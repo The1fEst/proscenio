@@ -7,7 +7,7 @@ use std::process::{Command, ExitStatus, Stdio};
 use crate::output::{emit, finish};
 use crate::transaction::{install, parse_native_install};
 
-const PACMAN: &str = "/usr/bin/pacman";
+pub const PACMAN: &str = "/usr/bin/pacman";
 
 pub fn run(args: &[String]) -> i32 {
     if let Some((files, flags)) = parse_native_install(args) {

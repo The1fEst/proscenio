@@ -279,7 +279,7 @@ mod tests {
             (None, true, "the login stays as it is"),
             (Some("sddm"), true, "the login stays as it is"),
         ];
-        for (index, (unit, can_restore, outcome)) in cases.into_iter().enumerate() {
+        for (index, (unit, can_restore, message_suffix)) in cases.into_iter().enumerate() {
             let scratch = Scratch::new(&format!("greeter-fallback-{index}"));
             fill_greeter_files(&scratch);
             scratch.write(GREETD_PAM, "auth include login\n");
@@ -295,7 +295,7 @@ mod tests {
                     .fail("/usr/bin/systemctl enable sddm.service");
             }
             let message = set_up_login_screen(&mut scratch.host()).unwrap_err();
-            assert!(message.ends_with(outcome), "case {index}: {message}");
+            assert!(message.ends_with(message_suffix), "case {index}: {message}");
             let calls = scratch.runner.calls();
             assert_eq!(
                 calls.contains(&"/usr/bin/systemctl enable sddm.service".to_owned()),

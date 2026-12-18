@@ -192,11 +192,23 @@ impl SecretService {
     }
 }
 
+impl SecretService {
+    pub fn has_owner(&self) -> Option<bool> {
+        self.call_bus("NameHasOwner", &(NAME,).to_variant())?
+            .child_value(0)
+            .get()
+    }
+
+    pub fn find_owner_pid(&self) -> Option<u32> {
+        self.call_bus("GetConnectionUnixProcessID", &(NAME,).to_variant())?
+            .child_value(0)
+            .get()
+    }
+}
+
 impl KeySource for SecretService {
     fn is_absent(&self) -> bool {
-        let has_owner = self
-            .call_bus("NameHasOwner", &(NAME,).to_variant())
-            .and_then(|reply| reply.child_value(0).get::<bool>());
+        let has_owner = self.has_owner();
         let activatable_names = self
             .call_bus("ListActivatableNames", &().to_variant())
             .and_then(|reply| reply.child_value(0).get::<Vec<String>>());
