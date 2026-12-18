@@ -1,0 +1,46 @@
+name: installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/**'
+      - 'packaging/**'
+      - '.github/workflows/installer.yml'
+  pull_request:
+    paths:
+      - 'installer/**'
+      - 'packaging/**'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: archlinux:latest
+      options: --privileged
+
+    steps:
+      - name: Install
+        run: |
+          sed -i '/^NoExtract/d' /etc/pacman.conf
+          pacman -Syu --noconfirm glibc kbd tzdata
+          pacman -S --noconfirm --needed git python python-textual util-linux e2fsprogs cryptsetup dbus
+          mkdir -p /run/dbus
+          dbus-daemon --system --fork
+          userns=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          if [ -e "$userns" ]; then echo 0 > "$userns"; fi
+
+      - uses: actions/checkout@v7
+
+      - name: Test
+        working-directory: installer
+        run: |
+          useradd --create-home tester
+          chown -R tester .
+          runuser -u tester -- python -B -m unittest -v
