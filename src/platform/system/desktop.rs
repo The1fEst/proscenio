@@ -260,7 +260,7 @@ pub fn launch_with(entry: &DesktopEntry, files: &[gio::File]) {
             .into_iter()
             .find(|info| info.id().as_deref() == Some(entry.id.as_str()));
         if let Some(info) = app_info {
-            let _ = info.launch(files, gio::AppLaunchContext::NONE);
+            process::launch_app_info(info, files.to_vec());
         }
         return;
     }
@@ -307,7 +307,7 @@ fn spawn(command: &[String], directory: Option<&str>, app: Option<&str>) {
     if let Some(directory) = directory {
         scope_command.current_dir(directory);
     }
-    process::start(scope_command);
+    process::start_app(scope_command);
 }
 
 fn unit_name(id: &str, uuid: &str) -> String {

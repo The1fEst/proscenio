@@ -81,7 +81,7 @@ fn list_actions(has_file: bool) -> Vec<(&'static str, String)> {
 
 fn open(location: &Path) {
     let uri = gio::File::for_path(location).uri();
-    let _ = gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE);
+    crate::core::process::open_uri(&uri);
 }
 
 #[cfg(test)]

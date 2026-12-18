@@ -1,5 +1,5 @@
+use gtk4::glib;
 use gtk4::prelude::*;
-use gtk4::{gio, glib};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -150,7 +150,7 @@ fn build_link_button(theme: &SharedTheme, url: &str) -> RippleButton {
     tooltip::attach_hover_tip(&button, theme, url);
     let url = url.to_owned();
     button.connect_clicked(move |_| {
-        let _ = gio::AppInfo::launch_default_for_uri(&url, gio::AppLaunchContext::NONE);
+        crate::core::process::open_uri(&url);
     });
     button
 }

@@ -348,7 +348,7 @@ fn link_markup(url: &str) -> String {
 }
 
 pub(super) fn open(url: &str) {
-    let _ = gtk4::gio::AppInfo::launch_default_for_uri(url, gtk4::gio::AppLaunchContext::NONE);
+    crate::core::process::open_uri(url);
 }
 
 fn link_label(markup: &str) -> gtk4::Label {

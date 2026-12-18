@@ -1,11 +1,14 @@
 use gtk4::gio;
 use gtk4::glib;
+use gtk4::prelude::*;
 use std::cell::Cell;
-use std::ffi::{OsStr, c_int};
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString, c_int};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 use std::rc::Rc;
 
 use crate::core::listeners::{Listeners, Subscription};
+use crate::platform::dbus;
 use crate::platform::wayland::readable;
 
 thread_local! {
@@ -94,7 +97,102 @@ pub fn detach(line: &[&str]) {
 }
 
 pub fn launch(line: &[&str]) {
-    start(build_app_command(None, line));
+    start_app(build_app_command(None, line));
+}
+
+const SERVICE_VARIABLES: [&str; 14] = [
+    "NOTIFY_SOCKET",
+    "INVOCATION_ID",
+    "JOURNAL_STREAM",
+    "MANAGERPID",
+    "SYSTEMD_EXEC_PID",
+    "MAINPID",
+    "LISTEN_PID",
+    "LISTEN_FDS",
+    "LISTEN_FDNAMES",
+    "WATCHDOG_PID",
+    "WATCHDOG_USEC",
+    "CREDENTIALS_DIRECTORY",
+    "MEMORY_PRESSURE_WATCH",
+    "MEMORY_PRESSURE_WRITE",
+];
+
+async fn read_manager_environment() -> Vec<(String, String)> {
+    let Ok(session) = gio::bus_get_future(gio::BusType::Session).await else {
+        return Vec::new();
+    };
+    dbus::property(
+        &session,
+        "org.freedesktop.systemd1",
+        "/org/freedesktop/systemd1",
+        "org.freedesktop.systemd1.Manager",
+        "Environment",
+    )
+    .await
+    .and_then(|value| value.get::<Vec<String>>())
+    .map(|entries| parse_environment(&entries))
+    .unwrap_or_default()
+}
+
+fn parse_environment(entries: &[String]) -> Vec<(String, String)> {
+    entries
+        .iter()
+        .filter_map(|entry| entry.split_once('='))
+        .filter(|(name, _)| !name.is_empty())
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
+}
+
+fn merge_environment(
+    shell_variables: impl IntoIterator<Item = (OsString, OsString)>,
+    manager_variables: Vec<(String, String)>,
+) -> HashMap<OsString, OsString> {
+    let mut environment: HashMap<OsString, OsString> = shell_variables.into_iter().collect();
+    environment.extend(
+        manager_variables
+            .into_iter()
+            .map(|(name, value)| (name.into(), value.into())),
+    );
+    for name in SERVICE_VARIABLES {
+        environment.remove(OsStr::new(name));
+    }
+    environment
+}
+
+pub fn start_app(mut command: Command) {
+    glib::spawn_future_local(async move {
+        let manager_variables = read_manager_environment().await;
+        command
+            .env_clear()
+            .envs(merge_environment(std::env::vars_os(), manager_variables));
+        start(command);
+    });
+}
+
+async fn build_app_launch_context() -> gio::AppLaunchContext {
+    let context = gio::AppLaunchContext::new();
+    for name in SERVICE_VARIABLES {
+        context.unsetenv(name);
+    }
+    for (name, value) in read_manager_environment().await {
+        context.setenv(name, value);
+    }
+    context
+}
+
+pub fn open_uri(uri: &str) {
+    let uri = uri.to_owned();
+    glib::spawn_future_local(async move {
+        let context = build_app_launch_context().await;
+        let _ = gio::AppInfo::launch_default_for_uri(&uri, Some(&context));
+    });
+}
+
+pub fn launch_app_info(info: gio::AppInfo, files: Vec<gio::File>) {
+    glib::spawn_future_local(async move {
+        let context = build_app_launch_context().await;
+        let _ = info.launch(&files, Some(&context));
+    });
 }
 
 pub async fn finish(mut command: Command) -> Option<bool> {
@@ -320,6 +418,42 @@ mod tests {
                 "firefox",
                 "--new-window"
             ]
+        );
+    }
+
+    #[test]
+    fn the_managers_variables_win_and_service_variables_stay_behind() {
+        let shell_variables = [
+            ("PATH", "/usr/bin"),
+            ("DXVK_HDR", "0"),
+            ("NOTIFY_SOCKET", "/run/systemd/notify"),
+            ("INVOCATION_ID", "abc"),
+            ("JOURNAL_STREAM", "8:1"),
+        ]
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)));
+        let manager_variables = vec![
+            ("DXVK_HDR".to_owned(), "1".to_owned()),
+            ("XDG_MENU_PREFIX".to_owned(), "plasma-".to_owned()),
+        ];
+        let expected: HashMap<OsString, OsString> = [
+            ("PATH", "/usr/bin"),
+            ("DXVK_HDR", "1"),
+            ("XDG_MENU_PREFIX", "plasma-"),
+        ]
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+        .into();
+        assert_eq!(
+            merge_environment(shell_variables, manager_variables),
+            expected
+        );
+    }
+
+    #[test]
+    fn the_managers_environment_splits_at_the_first_equals_sign() {
+        let entries = ["A=b=c", "EMPTY=", "no equals sign", "=nameless"].map(str::to_owned);
+        assert_eq!(
+            parse_environment(&entries),
+            [("A", "b=c"), ("EMPTY", "")].map(|(name, value)| (name.to_owned(), value.to_owned()))
         );
     }
 

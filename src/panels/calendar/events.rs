@@ -1,5 +1,4 @@
 use gtk4::gdk::RGBA;
-use gtk4::gio;
 use gtk4::glib;
 use gtk4::graphene;
 use gtk4::gsk;
@@ -190,7 +189,7 @@ fn build_join_button(theme: &SharedTheme, url: &str) -> RippleButton {
     button.connect_clicked({
         let url = url.to_owned();
         move |_| {
-            let _ = gio::AppInfo::launch_default_for_uri(&url, gio::AppLaunchContext::NONE);
+            crate::core::process::open_uri(&url);
         }
     });
     button

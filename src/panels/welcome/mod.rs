@@ -2,7 +2,6 @@ mod defaults;
 mod preference;
 
 use gtk4::gdk;
-use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use serde_json::Value;
@@ -688,7 +687,7 @@ fn nerd_link(page: &Page, glyph: &str, label: &str, url: &'static str) -> Ripple
 }
 
 fn open_url(url: &str) {
-    let _ = gio::AppInfo::launch_default_for_uri(url, gio::AppLaunchContext::NONE);
+    crate::core::process::open_uri(url);
 }
 
 fn index_of<T: PartialEq>(values: &[T], target: &T) -> i32 {

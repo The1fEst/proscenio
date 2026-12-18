@@ -70,7 +70,11 @@ clipboard entries only.
 Every desktop entry that is neither `NoDisplay` nor `Hidden` is an app. Up to four of its desktop
 actions, such as "New Window", sit on its row as small buttons. An app that runs in a terminal opens
 in `apps.terminal` (`kitty -1` by default) with `-e` and the app's command, each argument passed
-whole. Apps start in a transient systemd scope of their own.
+whole. Apps start in a transient systemd scope of their own. Every app the shell starts, from the
+launcher, the dock, a link or a notification, gets the systemd user manager's environment as it is at
+that moment layered over the shell's own, without the variables systemd sets for the shell's service
+(`NOTIFY_SOCKET`, `INVOCATION_ID`, `JOURNAL_STREAM` and the like). When the manager cannot be read, an
+app gets the shell's environment alone.
 
 Starting an app, or one of its actions, from the launcher counts a launch for it. An app's frecency
 is its launch count, capped at 10, times a weight for the time since its last launch: 100 within 4

@@ -176,7 +176,7 @@ pub fn open() {
     match entry {
         Some(entry) => desktop::launch_with(&entry, &trash),
         None => {
-            let _ = info.launch(&trash, gio::AppLaunchContext::NONE);
+            crate::core::process::launch_app_info(info, trash.to_vec());
         }
     }
 }

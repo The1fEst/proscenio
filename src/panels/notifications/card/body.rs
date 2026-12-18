@@ -21,8 +21,7 @@ pub(super) fn body_label(notification: &Notification, should_wrap: bool) -> gtk4
         None => label.set_text(&text),
     }
     label.connect_activate_link(|_, address| {
-        let _ =
-            gtk4::gio::AppInfo::launch_default_for_uri(address, gtk4::gio::AppLaunchContext::NONE);
+        crate::core::process::open_uri(address);
         glib::Propagation::Stop
     });
     if should_wrap {
