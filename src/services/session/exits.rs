@@ -21,6 +21,7 @@ const LOGIN: &str = "org.freedesktop.login1";
 const LOGIN_PATH: &str = "/org/freedesktop/login1";
 const LOGIN_MANAGER: &str = "org.freedesktop.login1.Manager";
 const DBUS_TIMEOUT_MILLIS: i32 = 2000;
+const SIGTERM_BIT: u64 = 1 << 14;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Exit {
@@ -528,10 +529,40 @@ fn close_windows() -> bool {
     let Some(clients) = fetch_clients() else {
         return false;
     };
-    for window in blockers::list_windows(&clients, None) {
+    let own_pid = i64::from(std::process::id());
+    let windows = blockers::list_windows(&clients, None);
+    let sigterm_pids: Vec<i64> = blockers::list_process_ids(&windows)
+        .into_iter()
+        .filter(|pid| *pid != own_pid && is_catching_sigterm(*pid))
+        .collect();
+    let mut line = vec!["kill".to_owned()];
+    line.extend(sigterm_pids.iter().map(i64::to_string));
+    if line.len() > 1 {
+        let _ = process::quiet(&line).status();
+    }
+    for window in windows
+        .iter()
+        .filter(|window| !sigterm_pids.contains(&window.pid))
+    {
         hypr::close_window(&window.address);
     }
     true
+}
+
+fn is_catching_sigterm(pid: i64) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .is_ok_and(|status| catches_sigterm(&status))
+}
+
+fn catches_sigterm(status: &str) -> bool {
+    let mask = |name: &str| {
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
+            .and_then(|value| u64::from_str_radix(value.trim(), 16).ok())
+            .unwrap_or(0)
+    };
+    mask("SigCgt") & SIGTERM_BIT != 0 && mask("SigIgn") & SIGTERM_BIT == 0
 }
 
 fn stop_apps() {
@@ -552,6 +583,26 @@ fn stop_apps() {
 mod tests {
     use super::*;
     use crate::services::session::boot;
+
+    #[test]
+    fn only_a_process_that_catches_and_does_not_ignore_sigterm_counts() {
+        let build_status = |caught_mask: &str, ignored_mask: &str| {
+            format!("Name:\tapp\nSigIgn:\t{ignored_mask}\nSigCgt:\t{caught_mask}\n")
+        };
+        for (text, expected) in [
+            (build_status("0000000000004000", "0000000000000000"), true),
+            (build_status("0000000000004002", "0000000000000000"), true),
+            (build_status("0000000000000000", "0000000000004000"), false),
+            (build_status("0000000000000000", "0000000000000000"), false),
+            (build_status("0000000000004000", "0000000000004000"), false),
+            (build_status("0000000000000002", "0000000000000000"), false),
+            (build_status("zz", "0000000000000000"), false),
+            ("Name:\tapp\nSigIgn:\t0000000000000000\n".to_owned(), false),
+            (String::new(), false),
+        ] {
+            assert_eq!(catches_sigterm(&text), expected, "{text}");
+        }
+    }
 
     #[test]
     fn the_exit_runs_at_once_when_nothing_is_left_and_asks_only_after_the_delay() {

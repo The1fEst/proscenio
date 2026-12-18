@@ -47,11 +47,12 @@ stopping the shell does not cut it short.
 
 ### Open apps
 
-Logout, Shutdown, Reboot, Reboot to firmware settings and Reboot into… first ask every window to
-close, the way its close button does, so an app can ask whether to save. Nothing is stopped by a
-signal at this point. A window that hides to the tray on close counts as closed, and an app listed in
-`close_shortcut_kept_classes` closes like any other, since that setting guards only the keyboard
-shortcut.
+Logout, Shutdown, Reboot, Reboot to firmware settings and Reboot into… first ask every app to quit
+so it can ask whether to save. A process that handles `SIGTERM` receives it, which lets a
+multi-window app such as a browser save its whole session. For any other process, each window is
+asked to close the way its close button does. A window that hides to the tray on close counts as
+closed, and an app listed in `close_shortcut_kept_classes` closes like any other, since that setting
+guards only the keyboard shortcut.
 
 When every window is gone, the action runs at once. If something is still open after two seconds, a
 card appears at the top of the focused monitor, naming what keeps you from leaving and what happens
