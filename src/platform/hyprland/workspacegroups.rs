@@ -50,11 +50,23 @@ fn build_group_lines(size: i32, outputs: &[String]) -> Vec<String> {
     lines
 }
 
-pub fn with_groups(text: &str, size: i32, outputs: &[String]) -> String {
+pub fn with_groups(
+    text: &str,
+    size: i32,
+    outputs: &[String],
+    connected_outputs: &[String],
+) -> String {
     let mut group_outputs = find_grouped_outputs(text);
     for output in outputs {
-        if !group_outputs.contains(output) {
-            group_outputs.push(output.clone());
+        if group_outputs.contains(output) {
+            continue;
+        }
+        match group_outputs
+            .iter()
+            .position(|grouped_output| !connected_outputs.contains(grouped_output))
+        {
+            Some(index) => group_outputs[index] = output.clone(),
+            None => group_outputs.push(output.clone()),
         }
     }
     let mut group_block = Some(build_group_lines(size, &group_outputs));
@@ -104,13 +116,17 @@ mod tests {
         list.iter().map(|name| (*name).to_owned()).collect()
     }
 
+    fn with_all_connected(text: &str, size: i32, outputs: &[String]) -> String {
+        with_groups(text, size, outputs, outputs)
+    }
+
     const OTHER_RULES: &str = "hl.workspace_rule({ workspace = \"w[tv1]\", gaps_out = 0, gaps_in = 0 })\nhl.workspace_rule({ workspace = \"42\", monitor = \"DP-3\", persistent = true, gaps_out = 0 })";
 
     #[test]
     fn the_start_of_each_group_is_read_back_in_group_order() {
         let text = format!(
             "{OTHER_RULES}\n{}",
-            with_groups("", 5, &to_names(&["DP-2", "odd \"name\"", "DP-1"]))
+            with_all_connected("", 5, &to_names(&["DP-2", "odd \"name\"", "DP-1"]))
         );
         assert_eq!(
             find_group_starts(&text),
@@ -127,41 +143,93 @@ mod tests {
     fn each_display_gets_a_group_of_persistent_workspaces_with_its_first_as_default() {
         let text = format!("hl.config({{ general = {{ border_size = 2 }} }})\n{OTHER_RULES}\n");
         assert_eq!(
-            with_groups(&text, 2, &to_names(&["DP-1", "DP-2"])),
+            with_all_connected(&text, 2, &to_names(&["DP-1", "DP-2"])),
             format!(
                 "hl.config({{ general = {{ border_size = 2 }} }})\n{OTHER_RULES}\nhl.workspace_rule({{ workspace = \"1\", monitor = \"DP-1\", persistent = true, default = true }})\nhl.workspace_rule({{ workspace = \"2\", monitor = \"DP-1\", persistent = true }})\nhl.workspace_rule({{ workspace = \"3\", monitor = \"DP-2\", persistent = true, default = true }})\nhl.workspace_rule({{ workspace = \"4\", monitor = \"DP-2\", persistent = true }})\n"
             )
         );
-        assert_eq!(with_groups("", 3, &[]), "");
+        assert_eq!(with_all_connected("", 3, &[]), "");
     }
 
     #[test]
     fn displays_keep_their_groups_and_a_new_display_gets_the_next_one() {
-        let text = with_groups("", 5, &to_names(&["DP-2", "DP-1"]));
-        let regrouped_text = with_groups(&text, 2, &to_names(&["HDMI-A-1", "DP-1", "DP-2"]));
+        let text = with_all_connected("", 5, &to_names(&["DP-2", "DP-1"]));
+        let regrouped_text = with_all_connected(&text, 2, &to_names(&["HDMI-A-1", "DP-1", "DP-2"]));
         assert_eq!(
             regrouped_text,
             "hl.workspace_rule({ workspace = \"1\", monitor = \"DP-2\", persistent = true, default = true })\nhl.workspace_rule({ workspace = \"2\", monitor = \"DP-2\", persistent = true })\nhl.workspace_rule({ workspace = \"3\", monitor = \"DP-1\", persistent = true, default = true })\nhl.workspace_rule({ workspace = \"4\", monitor = \"DP-1\", persistent = true })\nhl.workspace_rule({ workspace = \"5\", monitor = \"HDMI-A-1\", persistent = true, default = true })\nhl.workspace_rule({ workspace = \"6\", monitor = \"HDMI-A-1\", persistent = true })\n"
         );
         assert_eq!(
-            with_groups(&regrouped_text, 2, &to_names(&["DP-1"])),
+            with_all_connected(&regrouped_text, 2, &to_names(&["DP-1"])),
             regrouped_text
         );
+    }
+
+    #[test]
+    fn a_new_display_takes_the_first_block_of_a_display_that_is_gone() {
+        let cases: [(&[&str], &[&str], &[&str], &[&str]); 8] = [
+            (
+                &["DP-2", "DP-1"],
+                &["DP-2", "DP-3"],
+                &["DP-2", "DP-3"],
+                &["DP-2", "DP-3"],
+            ),
+            (&["DP-2", "DP-1"], &["DP-2"], &["DP-2"], &["DP-2", "DP-1"]),
+            (&["A", "B", "C"], &["D", "C"], &["D", "C"], &["D", "B", "C"]),
+            (
+                &["A", "B", "C"],
+                &["Y", "X", "C"],
+                &["Y", "X", "C"],
+                &["Y", "X", "C"],
+            ),
+            (
+                &["A", "B"],
+                &["X", "Y", "Z"],
+                &["X", "Y", "Z"],
+                &["X", "Y", "Z"],
+            ),
+            (
+                &["A", "B"],
+                &["A", "B", "C"],
+                &["A", "B", "C"],
+                &["A", "B", "C"],
+            ),
+            (&["A", "B"], &["A", "C"], &["A", "B", "C"], &["A", "B", "C"]),
+            (&["A", "B", "C"], &["X"], &["B", "X"], &["X", "B", "C"]),
+        ];
+        for (before, outputs, connected_outputs, after) in cases {
+            let text = with_all_connected("", 2, &to_names(before));
+            let new_text = with_groups(&text, 2, &to_names(outputs), &to_names(connected_outputs));
+            assert_eq!(
+                new_text,
+                with_all_connected("", 2, &to_names(after)),
+                "{before:?} -> {outputs:?} / {connected_outputs:?}"
+            );
+            assert_eq!(
+                with_groups(
+                    &new_text,
+                    2,
+                    &to_names(outputs),
+                    &to_names(connected_outputs)
+                ),
+                new_text
+            );
+        }
     }
 
     #[test]
     fn the_groups_are_rewritten_where_they_stand_and_a_second_write_changes_nothing() {
         let text = format!(
             "-- mine\n{}hl.config({{ decoration = {{ rounding = 12 }} }})\n",
-            with_groups("", 1, &to_names(&["DP-1"]))
+            with_all_connected("", 1, &to_names(&["DP-1"]))
         );
-        let grown_text = with_groups(&text, 2, &to_names(&["DP-1"]));
+        let grown_text = with_all_connected(&text, 2, &to_names(&["DP-1"]));
         assert_eq!(
             grown_text,
             "-- mine\nhl.workspace_rule({ workspace = \"1\", monitor = \"DP-1\", persistent = true, default = true })\nhl.workspace_rule({ workspace = \"2\", monitor = \"DP-1\", persistent = true })\nhl.config({ decoration = { rounding = 12 } })\n"
         );
         assert_eq!(
-            with_groups(&grown_text, 2, &to_names(&["DP-1"])),
+            with_all_connected(&grown_text, 2, &to_names(&["DP-1"])),
             grown_text
         );
     }
@@ -170,7 +238,7 @@ mod tests {
     fn only_displays_whose_active_workspace_left_their_block_are_sent_to_its_first_workspace() {
         let text = format!(
             "{OTHER_RULES}\n{}",
-            with_groups("", 5, &to_names(&["DP-1", "DP-2", "HDMI-A-1"]))
+            with_all_connected("", 5, &to_names(&["DP-1", "DP-2", "HDMI-A-1"]))
         );
         let to_active_workspaces = |list: &[(&str, i64)]| -> Vec<(String, i64)> {
             list.iter()
@@ -203,8 +271,11 @@ mod tests {
 
     #[test]
     fn a_display_name_is_written_as_a_lua_string() {
-        let text = with_groups("", 1, &to_names(&["odd \"name\""]));
+        let text = with_all_connected("", 1, &to_names(&["odd \"name\""]));
         assert!(text.contains("monitor = \"odd \\\"name\\\"\", persistent = true"));
-        assert_eq!(with_groups(&text, 1, &to_names(&["odd \"name\""])), text);
+        assert_eq!(
+            with_all_connected(&text, 1, &to_names(&["odd \"name\""])),
+            text
+        );
     }
 }

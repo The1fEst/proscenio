@@ -38,10 +38,13 @@ Ctrl + Super + arrow binds, which follow the block of the focused display, to
 
 The blocks are handed out in this order:
 
-1. A display that already has a block keeps it, also while it is unplugged, off or mirroring.
-2. The main display, as set on the [Displays page](settings-displays.md), takes the first free block.
-3. The other displays take the next blocks by connector type, `DP`, `HDMI`, `DVI`, `eDP`, `LVDS`,
-   `VGA` and then any other, and by the number at the end of the name within a type.
+1. A connected display that already has a block keeps it, also while it is off or mirroring.
+2. The main display, as set on the [Displays page](settings-displays.md), takes first, then the
+   other displays by connector type, `DP`, `HDMI`, `DVI`, `eDP`, `LVDS`, `VGA` and then any other,
+   and by the number at the end of the name within a type.
+3. A display without a block takes the lowest block whose display is not connected, and starts on
+   that block's first workspace. When every block belongs to a connected display, it gets a new
+   block after the last one.
 
 A display that is off or mirrors another one gets no new block until it shows its own workspaces.
 Choosing another main display later moves no block.

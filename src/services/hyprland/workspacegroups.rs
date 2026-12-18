@@ -88,11 +88,15 @@ fn write_groups() -> bool {
         return false;
     };
     let outputs = order_main_first(&monitors, &monitorrules::read().primary);
+    let connected_outputs: Vec<String> = monitors
+        .iter()
+        .map(|monitor| monitor.name.clone())
+        .collect();
     let size = config::current().workspaces_shown.max(1);
     let mut starts = Vec::new();
     let Some(are_rules_written) =
         write_if_changed(&hyprconfig::path(workspacegroups::AREA), |text| {
-            let new_text = workspacegroups::with_groups(text, size, &outputs);
+            let new_text = workspacegroups::with_groups(text, size, &outputs, &connected_outputs);
             starts = workspacegroups::find_group_starts(&new_text);
             new_text
         })
