@@ -43,6 +43,13 @@ hl.bind("SUPER + T", terminal, { description = "App: Terminal" })
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Window: Close" })
 hl.bind("SUPER + W", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Toggle floating" })
 hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Window: Fullscreen" })
+hl.bind("SUPER + F", function()
+    if hl.plugin and hl.plugin.proscenio_hyprland then
+        hl.plugin.proscenio_hyprland.toggle_fullscreen()
+    else
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+    end
+end, { description = "Window: Maximize" })
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"), { description = "Window: Toggle split" })
 hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Window: Pin" })
 

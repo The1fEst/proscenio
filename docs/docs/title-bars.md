@@ -207,7 +207,7 @@ toggle of its own:
 
 ```lua
 hl.bind("SUPER + F", function()
-    if hl.plugin.proscenio_hyprland then
+    if hl.plugin and hl.plugin.proscenio_hyprland then
         hl.plugin.proscenio_hyprland.toggle_fullscreen()
     else
         my_fullscreen_toggle()

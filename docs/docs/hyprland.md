@@ -203,6 +203,7 @@ A `hyprland.lua` that [loads the defaults](installing.md#hyprlands-config) gets,
 | Super + Q | Closes the window |
 | Super + W | Toggles floating |
 | Super + D | Toggles fullscreen |
+| Super + F | With the [title bar plugin](title-bars.md#fullscreen-toggle) loaded: stretches a floating window over the work area and puts it back, and switches the workspace of a tiled window to `monocle` and back. Without it: toggles Hyprland's maximized state of the window |
 | Super + J | Toggles the dwindle split |
 | Super + P | Pins the window |
 | Super + arrows | Focuses the window in that direction |
