@@ -3,11 +3,13 @@
 #include "Monocle.hpp"
 
 #include <hyprland/src/config/lua/bindings/LuaBindingsInternal.hpp>
+#include <hyprland/src/config/shared/actions/ConfigActions.hpp>
 #include <hyprland/src/config/shared/workspace/WorkspaceRuleManager.hpp>
 #include <hyprland/src/config/supplementary/propRefresher/PropRefresher.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/layout/algorithm/Algorithm.hpp>
 #include <hyprland/src/layout/algorithm/tiled/dwindle/DwindleAlgorithm.hpp>
@@ -407,6 +409,12 @@ int toggleFullscreenFromLua(lua_State* state) {
 
     if (!workspace)
         return Config::Lua::Bindings::Internal::configError(state, "toggle_fullscreen: no such workspace");
+
+    const auto FOCUSED = Desktop::focusState()->window();
+    if (validMapped(FOCUSED) && FOCUSED->m_workspace == workspace && FOCUSED->isFloating()) {
+        (void)Config::Actions::fullscreenWindow(Fullscreen::FSMODE_MAXIMIZED, true, FOCUSED);
+        return 0;
+    }
 
     toggleMonocleLayout(workspace);
     return 0;

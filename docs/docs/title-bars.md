@@ -176,6 +176,11 @@ the workspace and only the focused one shows. `workspace` is a workspace object 
 `3` or `"special:magic"`; without it, the function takes the special workspace open on the focused
 monitor, or else that monitor's active workspace.
 
+When the focused window is floating and on that workspace, the function stretches that window instead, over
+the work area between the reserved areas and the floating gaps, and a second call puts it back at the
+size and position it had before. This is Hyprland's maximized state, the one the Maximize button sets
+on a floating window. The focused window decides: with a tiled window in focus, the call toggles `monocle`, also while another floating window is stretched. The workspace layout stays as it is.
+
 The plugin keeps one workspace rule with `layout = "monocle"` per workspace it toggled, apart from the
 rules of the config. The first toggle of a workspace adds the rule, on unless the workspace is in
 `monocle` already, and every later toggle turns it on or off. The toggle cannot leave a `monocle`
