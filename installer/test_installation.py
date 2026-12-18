@@ -673,7 +673,7 @@ run_in_target() { echo "root: $*"; }
 run_as_user() {
   echo "ann: $*"
   if [[ $1 == tee ]]; then
-    grep '^source=(' >&2
+    grep '^source=(' >&2 || true
   fi
   [[ $1 != sudo ]]
 }
@@ -696,6 +696,7 @@ install_desktop
                     result.stderr.startswith('source=("proscenio::git+https://example.org/proscenio.git#branch=test"')
                 )
                 self.assertEqual(any("hypr-dots/install.sh all" in line for line in lines), dotfiles == "hypr-dots")
+                self.assertEqual("ann: mkdir -p .config/hypr" in lines, dotfiles == "none")
                 self.assertEqual("root: systemctl disable bluetooth.service" in lines, is_disabled)
                 self.assertLess(
                     lines.index("ann: makepkg -D /home/ann/.cache/proscenio/package -Acfsi --noconfirm"),

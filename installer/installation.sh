@@ -11,6 +11,7 @@ PARU_URL=https://aur.archlinux.org/paru.git
 PACKAGE_HELPER=/usr/lib/proscenio/proscenio-packages
 SETUP_PACKAGES=(ddcutil oo7 greetd)
 KEYRING_SERVICE=oo7-daemon.service
+HYPRLAND_DEFAULTS=/usr/share/proscenio/hyprland/defaults.lua
 DESKTOP_PACKAGES=(
   bluez bluez-utils cava ddcutil efibootmgr evolution-data-server ffmpeg geoclue grim hypridle hyprlock hyprpicker
   imagemagick kdialog kitty libjpeg-turbo libqalculate noto-fonts oo7 pipewire pipewire-pulse power-profiles-daemon
@@ -743,6 +744,9 @@ RULE
   run_as_user systemctl --user enable "$KEYRING_SERVICE"
   if [[ $DOTFILES == hypr-dots ]]; then
     install_hypr_dots
+  else
+    run_as_user mkdir -p .config/hypr
+    printf 'dofile("%s")\n' "$HYPRLAND_DEFAULTS" | run_as_user tee .config/hypr/hyprland.lua >/dev/null
   fi
   if [[ $KEYBOARD_LAYOUTS != us || -n $KEYBOARD_VARIANTS ]]; then
     run_as_user mkdir -p .config/hypr/settings
