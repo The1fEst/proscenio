@@ -1,0 +1,600 @@
+af		Dari	other
+af	fa-olpc	Dari (Afghanistan, OLPC)	other
+af	ps	Pashto	other
+af	ps-olpc	Pashto (Afghanistan, OLPC)	other
+af	uz	Uzbek (Afghanistan)	other
+af	uz-olpc	Uzbek (Afghanistan, OLPC)	other
+al		Albanian	latin
+al	plisi	Albanian (Plisi)	latin
+al	veqilharxhi	Albanian (Veqilharxhi)	other
+am		Armenian	other
+am	eastern	Armenian (eastern)	other
+am	eastern-alt	Armenian (alt. eastern)	other
+am	phonetic	Armenian (phonetic)	other
+am	phonetic-alt	Armenian (alt. phonetic)	other
+am	western	Armenian (western)	other
+ara		Arabic	other
+ara	azerty	Arabic (AZERTY)	other
+ara	azerty_digits	Arabic (AZERTY, Eastern Arabic numerals)	other
+ara	buckwalter	Arabic (Buckwalter)	other
+ara	digits	Arabic (Eastern Arabic numerals)	other
+ara	mac	Arabic (Macintosh)	other
+ara	mac-phonetic	Arabic (Macintosh, phonetic)	other
+ara	olpc	Arabic (OLPC)	other
+at		German (Austria)	latin
+at	mac	German (Austria, Macintosh)	latin
+at	nodeadkeys	German (Austria, no dead keys)	latin
+au		English (Australia)	latin
+az		Azerbaijani	latin
+az	cyrillic	Azerbaijani (Cyrillic)	other
+az	standard	Azerbaijani (standard)	latin
+ba		Bosnian	latin
+ba	alternatequotes	Bosnian (with guillemets)	latin
+ba	unicode	Bosnian (with Bosnian digraphs)	latin
+ba	unicodeus	Bosnian (US, with Bosnian digraphs)	latin
+ba	us	Bosnian (US)	latin
+bd		Bangla	other
+bd	probhat	Bangla (Probhat)	other
+be		Belgian	latin
+be	iso-alternate	Belgian (ISO, alt.)	latin
+be	nodeadkeys	Belgian (no dead keys)	latin
+be	oss	Belgian (alt.)	latin
+be	oss_latin9	Belgian (Latin-9 only, alt.)	latin
+be	wang	Belgian (Wang 724 AZERTY)	latin
+bg		Bulgarian	other
+bg	bas_phonetic	Bulgarian (new phonetic)	other
+bg	bekl	Bulgarian (enhanced)	other
+bg	phonetic	Bulgarian (traditional phonetic)	other
+br		Portuguese (Brazil)	latin
+br	dvorak	Portuguese (Brazil, Dvorak)	latin
+br	nativo	Portuguese (Brazil, Nativo)	latin
+br	nativo-epo	Esperanto (Brazil, Nativo)	latin
+br	nativo-us	Portuguese (Brazil, Nativo for US keyboards)	latin
+br	nodeadkeys	Portuguese (Brazil, no dead keys)	latin
+br	rus	Russian (Brazil, phonetic)	other
+br	thinkpad	Portuguese (Brazil, IBM/Lenovo ThinkPad)	latin
+br	thinkpad_nodeadkeys	Portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)	latin
+brai		Braille	other
+brai	left_hand	Braille (one-handed, left)	other
+brai	left_hand_invert	Braille (one-handed, left, inverted thumb)	other
+brai	right_hand	Braille (one-handed, right)	other
+brai	right_hand_invert	Braille (one-handed, right, inverted thumb)	other
+bt		Dzongkha	other
+bw		Tswana	latin
+by		Belarusian	other
+by	intl	Belarusian (intl.)	other
+by	latin	Belarusian (Latin)	latin
+by	legacy	Belarusian (legacy)	other
+by	phonetic	Belarusian (phonetic)	other
+by	ru	Russian (Belarus)	other
+by	typographic	Belarusian (typo.)	other
+ca		French (Canada)	latin
+ca	eng	English (Canada)	latin
+ca	fr-dvorak	French (Canada, Dvorak)	latin
+ca	fr-legacy	French (Canada, legacy)	latin
+ca	ike	Inuktitut	other
+ca	multix	Canadian (CSA)	latin
+cd		French (Democratic Republic of the Congo)	latin
+ch		German (Switzerland)	latin
+ch	de_mac	German (Switzerland, Macintosh)	latin
+ch	de_nodeadkeys	German (Switzerland, no dead keys)	latin
+ch	fr	French (Switzerland)	latin
+ch	fr_mac	French (Switzerland, Macintosh)	latin
+ch	fr_nodeadkeys	French (Switzerland, no dead keys)	latin
+ch	legacy	German (Switzerland, legacy)	latin
+cm		English (Cameroon)	latin
+cm	azerty	Cameroon (AZERTY, intl.)	latin
+cm	dvorak	Cameroon (Dvorak, intl.)	latin
+cm	french	French (Cameroon)	latin
+cm	mmuock	Mmuock	latin
+cm	qwerty	Cameroon Multilingual (QWERTY, intl.)	latin
+cn		Chinese	latin
+cn	altgr-pinyin	Hanyu Pinyin Letters (with AltGr dead keys)	latin
+cn	mon_manchu_galik	Mongolian (Manchu Galik)	other
+cn	mon_todo_galik	Mongolian (Todo Galik)	other
+cn	mon_trad	Mongolian (Bichig)	other
+cn	mon_trad_galik	Mongolian (Galik)	other
+cn	mon_trad_manchu	Mongolian (Manchu)	other
+cn	mon_trad_todo	Mongolian (Todo)	other
+cn	mon_trad_xibe	Mongolian (Xibe)	other
+cn	tib	Tibetan	other
+cn	tib_asciinum	Tibetan (with ASCII numerals)	other
+cn	ug	Uyghur	other
+cz		Czech	latin
+cz	bksl	Czech (extra backslash)	latin
+cz	dvorak-ucw	Czech (US, Dvorak, UCW support)	latin
+cz	qwerty	Czech (QWERTY)	latin
+cz	qwerty-mac	Czech (QWERTY, Macintosh)	latin
+cz	qwerty_bksl	Czech (QWERTY, extra backslash)	latin
+cz	rus	Russian (Czechia, phonetic)	other
+cz	ucw	Czech (UCW, only accented letters)	other
+cz	winkeys	Czech (QWERTZ, Windows)	latin
+cz	winkeys-qwerty	Czech (QWERTY, Windows)	latin
+de		German	latin
+de	T3	German (T3)	latin
+de	deadacute	German (dead acute)	latin
+de	deadgraveacute	German (dead grave acute)	latin
+de	deadtilde	German (dead tilde)	latin
+de	dsb	Lower Sorbian	latin
+de	dsb_qwertz	Lower Sorbian (QWERTZ)	latin
+de	dvorak	German (Dvorak)	latin
+de	e1	German (E1)	latin
+de	e2	German (E2)	latin
+de	mac	German (Macintosh)	latin
+de	mac_nodeadkeys	German (Macintosh, no dead keys)	latin
+de	neo	German (Neo 2)	latin
+de	nodeadkeys	German (no dead keys)	latin
+de	qwerty	German (QWERTY)	latin
+de	ro	Romanian (Germany)	latin
+de	ro_nodeadkeys	Romanian (Germany, no dead keys)	latin
+de	ru	Russian (Germany, phonetic)	other
+de	tr	Turkish (Germany)	latin
+de	us	German (US)	latin
+dk		Danish	latin
+dk	dvorak	Danish (Dvorak)	latin
+dk	mac	Danish (Macintosh)	latin
+dk	mac_nodeadkeys	Danish (Macintosh, no dead keys)	latin
+dk	nodeadkeys	Danish (no dead keys)	latin
+dk	winkeys	Danish (Windows)	latin
+dz		Berber (Algeria, Latin)	latin
+dz	ar	Arabic (Algeria)	other
+dz	azerty-deadkeys	Kabyle (AZERTY, with dead keys)	latin
+dz	ber	Berber (Algeria, Tifinagh)	other
+dz	qwerty-gb-deadkeys	Kabyle (QWERTY, UK, with dead keys)	latin
+dz	qwerty-us-deadkeys	Kabyle (QWERTY, US, with dead keys)	latin
+ee		Estonian	latin
+ee	dvorak	Estonian (Dvorak)	latin
+ee	nodeadkeys	Estonian (no dead keys)	latin
+ee	us	Estonian (US)	latin
+eg		Arabic (Egypt)	other
+epo		Esperanto	latin
+epo	legacy	Esperanto (legacy)	latin
+es		Spanish	latin
+es	ast	Asturian (Spain, with bottom-dot H and L)	latin
+es	cat	Catalan (Spain, with middle-dot L)	latin
+es	deadtilde	Spanish (dead tilde)	latin
+es	dvorak	Spanish (Dvorak)	latin
+es	nodeadkeys	Spanish (no dead keys)	latin
+es	winkeys	Spanish (Windows)	latin
+et		Amharic	other
+fi		Finnish	latin
+fi	classic	Finnish (classic)	latin
+fi	mac	Finnish (Macintosh)	latin
+fi	nodeadkeys	Finnish (classic, no dead keys)	latin
+fi	smi	Northern Saami (Finland)	latin
+fi	winkeys	Finnish (Windows)	latin
+fo		Faroese	latin
+fo	nodeadkeys	Faroese (no dead keys)	latin
+fr		French	latin
+fr	afnor	French (AZERTY, AFNOR)	latin
+fr	azerty	French (AZERTY)	latin
+fr	bepo	French (BEPO)	latin
+fr	bepo_afnor	French (BEPO, AFNOR)	latin
+fr	bepo_latin9	French (BEPO, Latin-9 only)	latin
+fr	bre	Breton (France)	latin
+fr	dvorak	French (Dvorak)	latin
+fr	ergol	French (Ergo‑L)	latin
+fr	ergol_iso	French (Ergo‑L, ISO variant)	latin
+fr	geo	Georgian (France, AZERTY Tskapo)	other
+fr	latin9	French (legacy, alt.)	latin
+fr	latin9_nodeadkeys	French (legacy, alt., no dead keys)	latin
+fr	mac	French (Macintosh)	latin
+fr	nodeadkeys	French (no dead keys)	latin
+fr	oci	Occitan	latin
+fr	oss	French (alt.)	latin
+fr	oss_latin9	French (alt., Latin-9 only)	latin
+fr	oss_nodeadkeys	French (alt., no dead keys)	latin
+fr	us	French (US)	latin
+gb		English (UK)	latin
+gb	colemak	English (UK, Colemak)	latin
+gb	colemak_dh	English (UK, Colemak-DH)	latin
+gb	dvorak	English (UK, Dvorak)	latin
+gb	dvorakukp	English (UK, Dvorak, with UK punctuation)	latin
+gb	extd	English (UK, extended, Windows)	latin
+gb	gla	Scottish Gaelic	latin
+gb	intl	English (UK, intl., with dead keys)	latin
+gb	mac	English (UK, Macintosh)	latin
+gb	mac_intl	English (UK, Macintosh, intl.)	latin
+gb	pl	Polish (British keyboard)	latin
+ge		Georgian	other
+ge	ergonomic	Georgian (ergonomic)	other
+ge	mess	Georgian (MESS)	other
+ge	os	Ossetian (Georgia)	other
+ge	ru	Russian (Georgia)	other
+gh		English (Ghana)	latin
+gh	akan	Akan	latin
+gh	avn	Avatime	latin
+gh	ewe	Ewe	latin
+gh	fula	Fula	latin
+gh	ga	Ga	latin
+gh	generic	English (Ghana, multilingual)	latin
+gh	gillbt	English (Ghana, GILLBT)	latin
+gh	hausa	Hausa (Ghana)	latin
+gn		N'Ko (AZERTY)	other
+gr		Greek	other
+gr	nodeadkeys	Greek (no dead keys)	other
+gr	polytonic	Greek (polytonic)	other
+gr	simple	Greek (simple)	other
+hr		Croatian	latin
+hr	alternatequotes	Croatian (with guillemets)	latin
+hr	unicode	Croatian (with Croatian digraphs)	latin
+hr	unicodeus	Croatian (US, with Croatian digraphs)	latin
+hr	us	Croatian (US)	latin
+hu		Hungarian	latin
+hu	101_qwerty_comma_dead	Hungarian (QWERTY, 101-key, comma, dead keys)	latin
+hu	101_qwerty_comma_nodead	Hungarian (QWERTY, 101-key, comma, no dead keys)	latin
+hu	101_qwerty_dot_dead	Hungarian (QWERTY, 101-key, dot, dead keys)	latin
+hu	101_qwerty_dot_nodead	Hungarian (QWERTY, 101-key, dot, no dead keys)	latin
+hu	101_qwertz_comma_dead	Hungarian (QWERTZ, 101-key, comma, dead keys)	latin
+hu	101_qwertz_comma_nodead	Hungarian (QWERTZ, 101-key, comma, no dead keys)	latin
+hu	101_qwertz_dot_dead	Hungarian (QWERTZ, 101-key, dot, dead keys)	latin
+hu	101_qwertz_dot_nodead	Hungarian (QWERTZ, 101-key, dot, no dead keys)	latin
+hu	102_qwerty_comma_dead	Hungarian (QWERTY, 102-key, comma, dead keys)	latin
+hu	102_qwerty_comma_nodead	Hungarian (QWERTY, 102-key, comma, no dead keys)	latin
+hu	102_qwerty_dot_dead	Hungarian (QWERTY, 102-key, dot, dead keys)	latin
+hu	102_qwerty_dot_nodead	Hungarian (QWERTY, 102-key, dot, no dead keys)	latin
+hu	102_qwertz_comma_dead	Hungarian (QWERTZ, 102-key, comma, dead keys)	latin
+hu	102_qwertz_comma_nodead	Hungarian (QWERTZ, 102-key, comma, no dead keys)	latin
+hu	102_qwertz_dot_dead	Hungarian (QWERTZ, 102-key, dot, dead keys)	latin
+hu	102_qwertz_dot_nodead	Hungarian (QWERTZ, 102-key, dot, no dead keys)	latin
+hu	nodeadkeys	Hungarian (no dead keys)	latin
+hu	qwerty	Hungarian (QWERTY)	latin
+hu	standard	Hungarian (standard)	latin
+id		Indonesian (Latin)	latin
+id	javanese	Javanese	other
+id	melayu-phonetic	Indonesian (Arab Melayu, phonetic)	other
+id	melayu-phoneticx	Indonesian (Arab Melayu, extended phonetic)	other
+id	pegon-phonetic	Indonesian (Arab Pegon, phonetic)	other
+ie		Irish	latin
+ie	CloGaelach	CloGaelach	latin
+ie	UnicodeExpert	Irish (UnicodeExpert)	latin
+ie	ogam	Ogham	other
+ie	ogam_is434	Ogham (IS434)	latin
+il		Hebrew	other
+il	biblical	Hebrew (Biblical, Tiro)	other
+il	lyx	Hebrew (lyx)	other
+il	phonetic	Hebrew (phonetic)	other
+il	si2	Hebrew (SI-1452-2)	other
+in		Indian	other
+in	asm-kagapa	Assamese (KaGaPa, phonetic)	other
+in	ben	Bangla (India)	other
+in	ben-kagapa	Bangla (India, KaGaPa, phonetic)	other
+in	ben_baishakhi	Bangla (India, Baishakhi)	other
+in	ben_bornona	Bangla (India, Bornona)	other
+in	ben_gitanjali	Bangla (India, Gitanjali)	other
+in	ben_inscript	Bangla (India, Baishakhi InScript)	other
+in	ben_probhat	Bangla (India, Probhat)	other
+in	bolnagri	Hindi (Bolnagri)	other
+in	eng	English (India, with rupee)	latin
+in	guj	Gujarati	other
+in	guj-kagapa	Gujarati (KaGaPa, phonetic)	other
+in	guru	Punjabi (Gurmukhi)	other
+in	hin-kagapa	Hindi (KaGaPa, phonetic)	other
+in	hin-wx	Hindi (Wx)	other
+in	iipa	Indic IPA	other
+in	jhelum	Punjabi (Gurmukhi Jhelum)	other
+in	kan	Kannada	other
+in	kan-kagapa	Kannada (KaGaPa, phonetic)	other
+in	mal	Malayalam	other
+in	mal_enhanced	Malayalam (enhanced InScript, with rupee)	other
+in	mal_lalitha	Malayalam (Lalitha)	other
+in	mal_poorna	Malayalam (Poorna, extended InScript)	other
+in	mar-kagapa	Marathi (KaGaPa, phonetic)	other
+in	mara	Mara	latin
+in	marathi	Marathi (enhanced InScript)	other
+in	mni	Manipuri (Meitei)	other
+in	ori	Oriya	other
+in	ori-bolnagri	Oriya (Bolnagri)	other
+in	ori-wx	Oriya (Wx)	other
+in	san-kagapa	Sanskrit (KaGaPa, phonetic)	other
+in	sat	Santali (Ol Chiki)	other
+in	tam	Tamil (InScript, with Arabic numerals)	other
+in	tam_tamilnumbers	Tamil (InScript, with Tamil numerals)	other
+in	tamilnet	Tamil (TamilNet '99)	other
+in	tamilnet_TAB	Tamil (TamilNet '99, TAB encoding)	other
+in	tamilnet_TSCII	Tamil (TamilNet '99, TSCII encoding)	other
+in	tamilnet_tamilnumbers	Tamil (TamilNet '99 with Tamil numerals)	other
+in	tel	Telugu	other
+in	tel-kagapa	Telugu (KaGaPa, phonetic)	other
+in	tel-sarala	Telugu (Sarala)	other
+in	urd-phonetic	Urdu (phonetic)	other
+in	urd-phonetic3	Urdu (alt. phonetic)	other
+in	urd-winkeys	Urdu (Windows)	other
+iq		Arabic (Iraq)	other
+iq	ku	Kurdish (Iraq, Latin Q)	latin
+iq	ku_alt	Kurdish (Iraq, Latin Alt-Q)	latin
+iq	ku_ara	Kurdish (Iraq, Arabic-Latin)	other
+iq	ku_f	Kurdish (Iraq, F)	latin
+ir		Persian	other
+ir	azb	Azerbaijani (Iran)	other
+ir	ku	Kurdish (Iran, Latin Q)	latin
+ir	ku_alt	Kurdish (Iran, Latin Alt-Q)	latin
+ir	ku_ara	Kurdish (Iran, Arabic-Latin)	other
+ir	ku_f	Kurdish (Iran, F)	latin
+ir	pes_keypad	Persian (with Persian keypad)	other
+ir	winkeys	Persian (Windows)	other
+is		Icelandic	latin
+is	dvorak	Icelandic (Dvorak)	latin
+is	mac	Icelandic (Macintosh)	latin
+is	mac_legacy	Icelandic (Macintosh, legacy)	latin
+it		Italian	latin
+it	fur	Friulian (Italy)	latin
+it	geo	Georgian (Italy)	other
+it	ibm	Italian (IBM 142)	latin
+it	mac	Italian (Macintosh)	latin
+it	nodeadkeys	Italian (no dead keys)	latin
+it	scn	Sicilian	latin
+it	us	Italian (US)	latin
+it	winkeys	Italian (Windows)	latin
+jp		Japanese	latin
+jp	OADG109A	Japanese (OADG 109A)	latin
+jp	dvorak	Japanese (Dvorak)	latin
+jp	kana	Japanese (Kana)	other
+jp	mac	Japanese (Macintosh)	other
+ke		Swahili (Kenya)	latin
+ke	kik	Kikuyu	latin
+kg		Kyrgyz	other
+kg	phonetic	Kyrgyz (phonetic)	other
+kh		Khmer (Cambodia)	other
+kr		Korean	latin
+kr	kr104	Korean (101/104-key compatible)	latin
+kz		Kazakh	other
+kz	ext	Kazakh (extended)	other
+kz	kazrus	Kazakh (with Russian)	other
+kz	latin	Kazakh (Latin)	latin
+kz	ruskaz	Russian (Kazakhstan, with Kazakh)	other
+la		Lao	other
+la	stea	Lao (STEA)	other
+latam		Spanish (Latin American)	latin
+latam	colemak	Spanish (Latin American, Colemak)	latin
+latam	deadtilde	Spanish (Latin American, dead tilde)	latin
+latam	dvorak	Spanish (Latin American, Dvorak)	latin
+latam	nodeadkeys	Spanish (Latin American, no dead keys)	latin
+lk		Sinhala (phonetic)	other
+lk	tam_TAB	Tamil (Sri Lanka, TamilNet '99, TAB encoding)	other
+lk	tam_unicode	Tamil (Sri Lanka, TamilNet '99)	other
+lk	us	Sinhala (US)	latin
+lt		Lithuanian	latin
+lt	ibm	Lithuanian (IBM)	latin
+lt	lekp	Lithuanian (LEKP)	latin
+lt	lekpa	Lithuanian (LEKPa)	latin
+lt	ratise	Lithuanian (Ratise)	latin
+lt	sgs	Samogitian	latin
+lt	std	Lithuanian (standard)	latin
+lt	us	Lithuanian (US)	latin
+lv		Latvian	latin
+lv	adapted	Latvian (adapted)	latin
+lv	apostrophe	Latvian (apostrophe)	latin
+lv	ergonomic	Latvian (ergonomic, ŪGJRMV)	latin
+lv	fkey	Latvian (F)	latin
+lv	modern	Latvian (Modern Latin)	latin
+lv	modern-cyr	Latvian (Modern Cyrillic)	other
+lv	tilde	Latvian (tilde)	latin
+ma		Arabic (Morocco)	other
+ma	french	French (Morocco)	latin
+ma	rif	Tarifit	latin
+ma	tifinagh	Berber (Morocco, Tifinagh)	other
+ma	tifinagh-alt	Berber (Morocco, Tifinagh alt.)	other
+ma	tifinagh-alt-phonetic	Berber (Morocco, Tifinagh phonetic, alt.)	other
+ma	tifinagh-extended	Berber (Morocco, Tifinagh extended)	other
+ma	tifinagh-extended-phonetic	Berber (Morocco, Tifinagh extended phonetic)	other
+ma	tifinagh-phonetic	Berber (Morocco, Tifinagh phonetic)	other
+md		Moldavian	latin
+md	gag	Gagauz (Moldova)	latin
+me		Montenegrin	latin
+me	cyrillic	Montenegrin (Cyrillic)	other
+me	cyrillicalternatequotes	Montenegrin (Cyrillic, with guillemets)	other
+me	cyrillicyz	Montenegrin (Cyrillic, ZE and ZHE swapped)	other
+me	latinalternatequotes	Montenegrin (Latin, with guillemets)	latin
+me	latinunicode	Montenegrin (Latin, Unicode)	latin
+me	latinunicodeyz	Montenegrin (Latin, Unicode, QWERTY)	latin
+me	latinyz	Montenegrin (Latin, QWERTY)	latin
+mk		Macedonian	other
+mk	nodeadkeys	Macedonian (no dead keys)	other
+ml		Bambara	latin
+ml	fr-oss	French (Mali, alt.)	latin
+ml	us-intl	English (Mali, US, intl.)	latin
+ml	us-mac	English (Mali, US, Macintosh)	latin
+mm		Burmese	other
+mm	mara	Mara	latin
+mm	mnw	Mon	other
+mm	mnw-a1	Mon (A1)	other
+mm	shn	Shan	other
+mm	zawgyi	Burmese (Zawgyi)	other
+mm	zgt	Shan (Zawgyi)	other
+mn		Mongolian	other
+mt		Maltese	latin
+mt	alt-gb	Maltese (UK, with AltGr overrides)	latin
+mt	alt-us	Maltese (US, with AltGr overrides)	latin
+mt	us	Maltese (US)	latin
+mv		Dhivehi	other
+my		Malay (Jawi, Arabic Keyboard)	other
+my	phonetic	Malay (Jawi, phonetic)	other
+ng		English (Nigeria)	latin
+ng	hausa	Hausa (Nigeria)	latin
+ng	igbo	Igbo	latin
+ng	yoruba	Yoruba	latin
+nl		Dutch	latin
+nl	mac	Dutch (Macintosh)	latin
+nl	std	Dutch (standard)	latin
+nl	us	Dutch (US)	latin
+no		Norwegian	latin
+no	colemak	Norwegian (Colemak)	latin
+no	colemak_dh	Norwegian (Colemak-DH)	latin
+no	colemak_dh_wide	Norwegian (Colemak-DH Wide)	latin
+no	dvorak	Norwegian (Dvorak)	latin
+no	mac	Norwegian (Macintosh)	latin
+no	mac_nodeadkeys	Norwegian (Macintosh, no dead keys)	latin
+no	nodeadkeys	Norwegian (no dead keys)	latin
+no	smi	Northern Saami (Norway)	latin
+no	smi_nodeadkeys	Northern Saami (Norway, no dead keys)	latin
+no	winkeys	Norwegian (Windows)	latin
+np		Nepali	other
+nz		English (New Zealand)	latin
+nz	mao	Maori	latin
+ph		Filipino	latin
+ph	capewell-dvorak	Filipino (Capewell-Dvorak, Latin)	latin
+ph	capewell-dvorak-bay	Filipino (Capewell-Dvorak, Baybayin)	other
+ph	capewell-qwerf2k6	Filipino (Capewell-QWERF 2006, Latin)	latin
+ph	capewell-qwerf2k6-bay	Filipino (Capewell-QWERF 2006, Baybayin)	other
+ph	colemak	Filipino (Colemak, Latin)	latin
+ph	colemak-bay	Filipino (Colemak, Baybayin)	other
+ph	dvorak	Filipino (Dvorak, Latin)	latin
+ph	dvorak-bay	Filipino (Dvorak, Baybayin)	other
+ph	qwerty-bay	Filipino (QWERTY, Baybayin)	other
+pk		Urdu (Pakistan)	other
+pk	ara	Arabic (Pakistan)	other
+pk	brahui	Brahui (Pakistan)	other
+pk	pak_urdu_phonetic	Urdu (Pak Urdu Phonetic)	other
+pk	snd	Sindhi (M.B. Sindhi)	other
+pk	urd-crulp	Urdu (Pakistan, CRULP)	other
+pk	urd-nla	Urdu (Pakistan, NLA)	other
+pl		Polish	latin
+pl	csb	Kashubian	latin
+pl	dvorak	Polish (Dvorak)	latin
+pl	dvorak_altquotes	Polish (Dvorak, with Polish quotes on key 1)	latin
+pl	dvorak_quotes	Polish (Dvorak, with Polish quotes on quotemark key)	latin
+pl	dvp	Polish (programmer Dvorak)	latin
+pl	legacy	Polish (legacy)	latin
+pl	qwertz	Polish (QWERTZ)	latin
+pl	ru_phonetic_dvorak	Russian (Poland, phonetic Dvorak)	other
+pl	szl	Silesian	latin
+pt		Portuguese	latin
+pt	mac	Portuguese (Macintosh)	latin
+pt	mac_nodeadkeys	Portuguese (Macintosh, no dead keys)	latin
+pt	nativo	Portuguese (Nativo)	latin
+pt	nativo-epo	Esperanto (Portugal, Nativo)	latin
+pt	nativo-us	Portuguese (Nativo for US keyboards)	latin
+pt	nodeadkeys	Portuguese (no dead keys)	latin
+ro		Romanian	latin
+ro	std	Romanian (standard)	latin
+ro	winkeys	Romanian (Windows)	latin
+rs		Serbian	other
+rs	alternatequotes	Serbian (Cyrillic, with guillemets)	other
+rs	latin	Serbian (Latin)	latin
+rs	latinalternatequotes	Serbian (Latin, with guillemets)	latin
+rs	latinunicode	Serbian (Latin, Unicode)	latin
+rs	latinunicodeyz	Serbian (Latin, Unicode, QWERTY)	latin
+rs	latinyz	Serbian (Latin, QWERTY)	latin
+rs	rue	Pannonian Rusyn	other
+rs	yz	Serbian (Cyrillic, ZE and ZHE swapped)	other
+ru		Russian	other
+ru	ab	Abkhazian (Russia)	other
+ru	bak	Bashkirian	other
+ru	chm	Mari	other
+ru	cv	Chuvash	other
+ru	cv_latin	Chuvash (Latin)	latin
+ru	dos	Russian (DOS)	other
+ru	kom	Komi	other
+ru	legacy	Russian (legacy)	other
+ru	mac	Russian (Macintosh)	other
+ru	os_legacy	Ossetian (legacy)	other
+ru	os_winkeys	Ossetian (Windows)	other
+ru	phonetic	Russian (phonetic)	other
+ru	phonetic_YAZHERTY	Russian (phonetic, YAZHERTY)	other
+ru	phonetic_azerty	Russian (phonetic, AZERTY)	other
+ru	phonetic_dvorak	Russian (phonetic, Dvorak)	other
+ru	phonetic_winkeys	Russian (phonetic, Windows)	other
+ru	ruchey_en	Russian (engineering, EN)	latin
+ru	ruchey_ru	Russian (engineering, RU)	other
+ru	sah	Yakut	other
+ru	srp	Serbian (Russia)	other
+ru	tt	Tatar	other
+ru	typewriter	Russian (typewriter)	other
+ru	typewriter-legacy	Russian (typewriter, legacy)	other
+ru	udm	Udmurt	other
+ru	xal	Kalmyk	other
+se		Swedish	latin
+se	colemak	Swedish (Colemak)	latin
+se	dvorak	Swedish (Dvorak)	latin
+se	mac	Swedish (Macintosh)	latin
+se	nodeadkeys	Swedish (no dead keys)	latin
+se	rus	Russian (Sweden, phonetic)	other
+se	smi	Northern Saami (Sweden)	latin
+se	svdvorak	Swedish (Svdvorak)	latin
+se	swl	Swedish Sign Language	other
+se	us	Swedish (US)	latin
+se	us_dvorak	Swedish (Dvorak, intl.)	latin
+si		Slovenian	latin
+si	alternatequotes	Slovenian (with guillemets)	latin
+si	us	Slovenian (US)	latin
+sk		Slovak	latin
+sk	bksl	Slovak (extra backslash)	latin
+sk	qwerty	Slovak (QWERTY)	latin
+sk	qwerty_bksl	Slovak (QWERTY, extra backslash)	latin
+sn		Wolof	latin
+sy		Arabic (Syria)	other
+sy	ku	Kurdish (Syria, Latin Q)	latin
+sy	ku_alt	Kurdish (Syria, Latin Alt-Q)	latin
+sy	ku_f	Kurdish (Syria, F)	latin
+sy	syc	Syriac	other
+sy	syc_phonetic	Syriac (phonetic)	other
+tg		French (Togo)	latin
+th		Thai	other
+th	mnc	Thai (Manoonchai)	other
+th	pat	Thai (Pattachote)	other
+th	tis	Thai (TIS-820.2538)	other
+tj		Tajik	other
+tj	legacy	Tajik (legacy)	other
+tm		Turkmen	latin
+tm	alt	Turkmen (Alt-Q)	latin
+tr		Turkish	latin
+tr	alt	Turkish (Alt-Q)	latin
+tr	e	Turkish (E)	latin
+tr	f	Turkish (F)	latin
+tr	intl	Turkish (intl., with dead keys)	latin
+tr	ku	Kurdish (Turkey, Latin Q)	latin
+tr	ku_alt	Kurdish (Turkey, Latin Alt-Q)	latin
+tr	ku_f	Kurdish (Turkey, F)	latin
+tw		Taiwanese	latin
+tw	indigenous	Taiwanese (indigenous)	latin
+tw	saisiyat	Saisiyat (Taiwan)	latin
+tz		Swahili (Tanzania)	other
+ua		Ukrainian	other
+ua	crh	Crimean Tatar (Turkish Q)	latin
+ua	crh_alt	Crimean Tatar (Turkish Alt-Q)	latin
+ua	crh_f	Crimean Tatar (Turkish F)	latin
+ua	homophonic	Ukrainian (homophonic)	other
+ua	legacy	Ukrainian (legacy)	other
+ua	macOS	Ukrainian (macOS)	other
+ua	phonetic	Ukrainian (phonetic)	other
+ua	typewriter	Ukrainian (typewriter)	other
+ua	winkeys	Ukrainian (Windows)	other
+ua	winkeysenhanced	Ukrainian (Windows Enhanced)	other
+us		English (US)	latin
+us	alt-intl	English (US, alt. intl.)	latin
+us	altgr-intl	English (intl., with AltGr dead keys)	latin
+us	chr	Cherokee	other
+us	colemak	English (Colemak)	latin
+us	colemak_dh	English (Colemak-DH)	latin
+us	colemak_dh_iso	English (Colemak-DH ISO)	latin
+us	colemak_dh_ortho	English (Colemak-DH Ortholinear)	latin
+us	colemak_dh_wide	English (Colemak-DH Wide)	latin
+us	colemak_dh_wide_iso	English (Colemak-DH Wide ISO)	latin
+us	dvorak	English (Dvorak)	latin
+us	dvorak-alt-intl	English (Dvorak, alt. intl.)	latin
+us	dvorak-classic	English (classic Dvorak)	latin
+us	dvorak-intl	English (Dvorak, intl., with dead keys)	latin
+us	dvorak-l	English (Dvorak, one-handed, left)	latin
+us	dvorak-mac	English (Dvorak, Macintosh, ANSI)	latin
+us	dvorak-mac-iso	English (Dvorak, Macintosh, ISO)	latin
+us	dvorak-r	English (Dvorak, one-handed, right)	latin
+us	dvp	English (programmer Dvorak)	latin
+us	euro	English (US, euro on 5)	latin
+us	haw	Hawaiian	latin
+us	hbs	Serbo-Croatian (US)	latin
+us	intl	English (US, intl., with dead keys)	latin
+us	mac	English (Macintosh, ABC, ANSI)	latin
+us	mac-iso	English (Macintosh, ABC, ISO)	latin
+us	norman	English (Norman)	latin
+us	olpc2	English (the divide/multiply toggle the layout)	latin
+us	rus	Russian (US, phonetic)	other
+us	symbolic	English (US, Symbolic)	latin
+us	workman	English (Workman)	latin
+us	workman-intl	English (Workman, intl., with dead keys)	latin
+uz		Uzbek	other
+uz	latin	Uzbek (Latin)	latin
+vn		Vietnamese	latin
+vn	fr	Vietnamese (France)	latin
+vn	us	Vietnamese (US)	latin
+za		English (South Africa)	latin
