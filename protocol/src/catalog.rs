@@ -3,14 +3,36 @@ pub struct Group {
     pub features: &'static [Feature],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SystemSetup {
+    I2cAccess,
+}
+
 pub struct Feature {
     pub summary: &'static str,
     pub packages: &'static [&'static str],
+    pub setup: Option<SystemSetup>,
 }
 
 impl Feature {
     const fn new(summary: &'static str, packages: &'static [&'static str]) -> Self {
-        Feature { summary, packages }
+        Feature {
+            summary,
+            packages,
+            setup: None,
+        }
+    }
+
+    const fn with_setup(
+        summary: &'static str,
+        packages: &'static [&'static str],
+        setup: SystemSetup,
+    ) -> Self {
+        Feature {
+            summary,
+            packages,
+            setup: Some(setup),
+        }
     }
 }
 
@@ -30,7 +52,11 @@ pub const GROUPS: &[Group] = &[
         features: &[
             Feature::new("The battery indicator and the Power page", &["upower"]),
             Feature::new("The power profile toggle", &["power-profiles-daemon"]),
-            Feature::new("Brightness of external monitors", &["ddcutil"]),
+            Feature::with_setup(
+                "Brightness of external monitors",
+                &["ddcutil"],
+                SystemSetup::I2cAccess,
+            ),
             Feature::new("Reboot into… on the session screen", &["efibootmgr"]),
         ],
     },
@@ -95,6 +121,18 @@ pub fn is_listed(package: &str) -> bool {
     packages().any(|listed| listed == package)
 }
 
+pub fn find_setups(names: &[&str]) -> Vec<SystemSetup> {
+    features()
+        .filter(|feature| {
+            feature
+                .packages
+                .iter()
+                .all(|package| names.contains(package))
+        })
+        .filter_map(|feature| feature.setup)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +159,16 @@ mod tests {
         assert!(!is_listed("--overwrite"));
         assert!(!is_listed("linux"));
         assert!(!is_listed(""));
+    }
+
+    #[test]
+    fn a_setup_runs_when_every_package_of_its_feature_is_named() {
+        assert_eq!(find_setups(&["ddcutil"]), [SystemSetup::I2cAccess]);
+        assert_eq!(
+            find_setups(&["cava", "ddcutil", "ufw"]),
+            [SystemSetup::I2cAccess]
+        );
+        assert_eq!(find_setups(&["cava", "ufw"]), []);
+        assert_eq!(find_setups(&[]), []);
     }
 }

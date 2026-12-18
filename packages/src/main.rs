@@ -6,6 +6,7 @@ mod files;
 mod forwarding;
 mod handle;
 mod headers;
+mod host;
 mod hyprpm;
 mod output;
 mod package_cache;
@@ -13,6 +14,7 @@ mod pacman;
 mod plan;
 mod private_database;
 mod session;
+mod setup;
 mod stage;
 mod transaction;
 
@@ -25,6 +27,7 @@ use output::finish;
 use plan::plan;
 use proscenio_protocol::{ERROR_PREFIX, OUTDATED_SYSTEM_STATUS};
 use session::run_session;
+use setup::set_up;
 use transaction::{InstallError, install_from_repositories, parse_install_names};
 
 fn main() {
@@ -45,7 +48,10 @@ fn main() {
         Some("install") => finish_install(
             parse_install_names(&args[1..])
                 .map_err(InstallError::Other)
-                .and_then(|names| install_from_repositories(&names)),
+                .and_then(|names| {
+                    install_from_repositories(&names)?;
+                    set_up(&names).map_err(InstallError::Other)
+                }),
         ),
         Some(program) if is_pacman(program) => forward(&args[1..]),
         _ => {

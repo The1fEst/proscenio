@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod system;
 
 pub const VERSION: u32 = 5;
 pub const TOKEN_LENGTH: usize = 32;

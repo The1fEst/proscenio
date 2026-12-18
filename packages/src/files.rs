@@ -1,4 +1,4 @@
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
@@ -71,12 +71,32 @@ pub fn write_new_file(target: &Path, bytes: &[u8], mode: u32) -> Result<(), Stri
 }
 
 pub fn write_file(target: &Path, bytes: &[u8], mode: u32) -> Result<(), String> {
+    write_through_temporary(target, |temporary| write_new_file(temporary, bytes, mode))
+}
+
+pub fn replace_file(target: &Path, bytes: &[u8], mode: u32) -> Result<(), String> {
+    write_through_temporary(target, |temporary| {
+        write_new_file(temporary, bytes, mode)?;
+        File::open(temporary)
+            .and_then(|file| file.sync_all())
+            .map_err(|error| describe_path_error(temporary, error))
+    })?;
+    let dir = target.parent().unwrap_or(Path::new("/"));
+    File::open(dir)
+        .and_then(|dir| dir.sync_all())
+        .map_err(|error| describe_path_error(dir, error))
+}
+
+fn write_through_temporary(
+    target: &Path,
+    write: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let name = target
         .file_name()
         .ok_or_else(|| format!("{} has no file name", target.display()))?;
     let temporary = target.with_file_name(format!(".{}.proscenio", name.to_string_lossy()));
     let _ = fs::remove_file(&temporary);
-    write_new_file(&temporary, bytes, mode)
+    write(&temporary)
         .and_then(|()| {
             fs::rename(&temporary, target).map_err(|error| describe_path_error(target, error))
         })

@@ -65,7 +65,7 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
                             .is_installable()
                 })
                 .collect();
-            let (repository_packages, aur_packages) = state.split_missing(&selected_features);
+            let (repository_packages, aur_packages) = state.split_packages(&selected_features);
             updates.install(repository_packages, aur_packages);
         }
     });
@@ -150,6 +150,9 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
                 let packages = row.feature.packages.join(", ");
                 row.detail_label.set_text(&match availability {
                     Some(Availability::Present) => format!("{packages} · {}", tr("Installed")),
+                    Some(Availability::Incomplete) => {
+                        format!("{packages} · {}", tr("Not set up"))
+                    }
                     Some(Availability::Aur) => format!("{packages} · {}", tr("AUR")),
                     Some(Availability::AurWithoutHelper) => {
                         format!("{packages} · {}", tr("Needs paru or yay"))

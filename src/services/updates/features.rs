@@ -1,15 +1,17 @@
 use gtk4::gio;
 use gtk4::glib;
-use proscenio_protocol::catalog::{self, Feature};
+use proscenio_protocol::catalog::{self, Feature, SystemSetup};
 use proscenio_protocol::{Decoder, OUTDATED_SYSTEM_STATUS};
 use std::cell::Cell;
 use std::collections::HashSet;
+use std::path::Path;
 use std::process::{Output, Stdio};
 use std::rc::Rc;
 
 use super::manager::{aur_query, package_manager};
 use super::output::{decode_events, exit_code, watch_output};
 use super::runner::{FAILED_STATUS, LoggedCommand};
+use super::setup::find_incomplete_setups;
 use super::updateprogress::UpdateProgress;
 use super::{HELPER, Job, Review, Updates};
 use crate::core::process;
@@ -29,6 +31,7 @@ const KEYRING_SERVICE_COMMAND: [&str; 5] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Availability {
     Present,
+    Incomplete,
     Repositories,
     Aur,
     AurWithoutHelper,
@@ -37,7 +40,10 @@ pub enum Availability {
 
 impl Availability {
     pub fn is_installable(self) -> bool {
-        matches!(self, Availability::Repositories | Availability::Aur)
+        matches!(
+            self,
+            Availability::Incomplete | Availability::Repositories | Availability::Aur
+        )
     }
 }
 
@@ -46,6 +52,7 @@ pub struct PackageState {
     missing_packages: HashSet<String>,
     packages_in_repositories: HashSet<String>,
     has_keyring_service: bool,
+    incomplete_setups: HashSet<SystemSetup>,
 }
 
 impl PackageState {
@@ -56,7 +63,11 @@ impl PackageState {
             .filter(|package| self.missing_packages.contains(**package))
             .peekable();
         if missing_packages.peek().is_none() {
-            return Availability::Present;
+            return if self.needs_setup(feature) {
+                Availability::Incomplete
+            } else {
+                Availability::Present
+            };
         }
         if self.has_keyring_service && feature.packages.contains(&KEYRING_PACKAGE) {
             return Availability::OtherKeyring;
@@ -71,24 +82,37 @@ impl PackageState {
         }
     }
 
-    pub fn split_missing(&self, features: &[&Feature]) -> (Vec<String>, Vec<String>) {
+    pub fn split_packages(&self, features: &[&Feature]) -> (Vec<String>, Vec<String>) {
         let mut repository_packages: Vec<String> = Vec::new();
         let mut aur_packages: Vec<String> = Vec::new();
-        for package in features.iter().flat_map(|feature| feature.packages) {
-            let is_listed = repository_packages
-                .iter()
-                .chain(&aur_packages)
-                .any(|name| name == package);
-            if is_listed || !self.missing_packages.contains(*package) {
-                continue;
-            }
-            if self.packages_in_repositories.contains(*package) {
-                repository_packages.push((*package).to_owned());
-            } else {
-                aur_packages.push((*package).to_owned());
+        for feature in features {
+            let needs_setup = self.needs_setup(feature);
+            for package in feature.packages {
+                let is_listed = repository_packages
+                    .iter()
+                    .chain(&aur_packages)
+                    .any(|name| name == package);
+                let is_missing = self.missing_packages.contains(*package);
+                if is_listed || !(is_missing || needs_setup) {
+                    continue;
+                }
+                if feature.setup.is_some()
+                    || !is_missing
+                    || self.packages_in_repositories.contains(*package)
+                {
+                    repository_packages.push((*package).to_owned());
+                } else {
+                    aur_packages.push((*package).to_owned());
+                }
             }
         }
         (repository_packages, aur_packages)
+    }
+
+    fn needs_setup(&self, feature: &Feature) -> bool {
+        feature
+            .setup
+            .is_some_and(|setup| self.incomplete_setups.contains(&setup))
     }
 }
 
@@ -100,8 +124,16 @@ pub async fn load_package_state() -> Option<PackageState> {
     let mut command = process::command(&["pacman", "-T"]);
     command.args(catalog::packages()).env("LC_ALL", "C");
     let missing_packages = parse_missing(&process::capture(command).await?)?;
+    let user = glib::user_name().to_string_lossy().into_owned();
+    let incomplete_setups =
+        gio::spawn_blocking(move || find_incomplete_setups(Path::new("/"), &user))
+            .await
+            .unwrap_or_default();
     if missing_packages.is_empty() {
-        return Some(PackageState::default());
+        return Some(PackageState {
+            incomplete_setups,
+            ..PackageState::default()
+        });
     }
     let mut command = process::command(&["pacman", "-Slq"]);
     command.env("LC_ALL", "C");
@@ -124,6 +156,7 @@ pub async fn load_package_state() -> Option<PackageState> {
         missing_packages,
         packages_in_repositories,
         has_keyring_service,
+        incomplete_setups,
     })
 }
 
@@ -291,6 +324,7 @@ mod tests {
             missing_packages: collect_names(&["mpvpaper", "ffmpeg", "cava", "satty"]),
             packages_in_repositories: collect_names(&["ffmpeg", "cava", "satty"]),
             has_keyring_service: true,
+            incomplete_setups: HashSet::new(),
         };
         let cases = [
             (&["networkmanager"][..], true, Availability::Present),
@@ -307,6 +341,7 @@ mod tests {
             let feature = Feature {
                 summary: "",
                 packages,
+                setup: None,
             };
             assert_eq!(
                 state.find_availability(&feature, has_aur_helper),
@@ -317,13 +352,15 @@ mod tests {
         let video = Feature {
             summary: "",
             packages: &["mpvpaper", "ffmpeg"],
+            setup: None,
         };
         let wave = Feature {
             summary: "",
             packages: &["cava", "ffmpeg", "grim"],
+            setup: None,
         };
         assert_eq!(
-            state.split_missing(&[&video, &wave]),
+            state.split_packages(&[&video, &wave]),
             (
                 vec!["ffmpeg".to_owned(), "cava".to_owned()],
                 vec!["mpvpaper".to_owned()]
@@ -332,14 +369,63 @@ mod tests {
     }
 
     #[test]
-    fn oo7_is_offered_only_when_nothing_else_serves_the_keyring() {
-        let keyring = Feature {
+    fn an_installed_feature_whose_setup_is_incomplete_is_offered_again() {
+        let brightness = Feature {
             summary: "",
-            packages: &["oo7"],
+            packages: &["ddcutil"],
+            setup: Some(SystemSetup::I2cAccess),
         };
         let wave = Feature {
             summary: "",
             packages: &["cava"],
+            setup: None,
+        };
+        let state = PackageState {
+            missing_packages: collect_names(&["cava"]),
+            packages_in_repositories: collect_names(&["cava"]),
+            has_keyring_service: false,
+            incomplete_setups: HashSet::from([SystemSetup::I2cAccess]),
+        };
+        let availability = state.find_availability(&brightness, false);
+        assert_eq!(availability, Availability::Incomplete);
+        assert!(availability.is_installable());
+        assert_eq!(
+            state.split_packages(&[&brightness, &wave]),
+            (vec!["ddcutil".to_owned(), "cava".to_owned()], Vec::new())
+        );
+        let complete_state = PackageState {
+            incomplete_setups: HashSet::new(),
+            ..state
+        };
+        assert_eq!(
+            complete_state.find_availability(&brightness, false),
+            Availability::Present
+        );
+        assert_eq!(
+            complete_state.split_packages(&[&brightness, &wave]),
+            (vec!["cava".to_owned()], Vec::new())
+        );
+        let missing_state = PackageState {
+            missing_packages: collect_names(&["ddcutil"]),
+            ..complete_state
+        };
+        assert_eq!(
+            missing_state.split_packages(&[&brightness]),
+            (vec!["ddcutil".to_owned()], Vec::new())
+        );
+    }
+
+    #[test]
+    fn oo7_is_offered_only_when_nothing_else_serves_the_keyring() {
+        let keyring = Feature {
+            summary: "",
+            packages: &["oo7"],
+            setup: None,
+        };
+        let wave = Feature {
+            summary: "",
+            packages: &["cava"],
+            setup: None,
         };
         let cases = [
             (&["cava"][..], false, Availability::Present, false),
@@ -362,6 +448,7 @@ mod tests {
                 missing_packages: collect_names(missing_packages),
                 packages_in_repositories: collect_names(missing_packages),
                 has_keyring_service,
+                incomplete_setups: HashSet::new(),
             };
             for has_aur_helper in [false, true] {
                 let availability = state.find_availability(&keyring, has_aur_helper);

@@ -4,6 +4,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 
 use crate::errors::describe_path_error;
+use crate::files::is_name;
 use crate::stage::{SYNC_DIR, list_databases};
 
 pub const MAX_DATABASE_BYTES: u64 = 256 << 20;
@@ -68,6 +69,21 @@ fn parse_home(passwd: &str, uid: u32) -> Option<PathBuf> {
         let line_uid: u32 = fields.get(2)?.parse().ok()?;
         let home = PathBuf::from(fields.get(5)?);
         (line_uid == uid && home.is_absolute()).then_some(home)
+    })
+}
+
+pub fn find_user_name(uid: u32) -> Result<String, String> {
+    let passwd = std::fs::read_to_string(PASSWD)
+        .map_err(|error| describe_path_error(Path::new(PASSWD), error))?;
+    parse_user_name(&passwd, uid).ok_or_else(|| format!("no user name is known for user {uid}"))
+}
+
+fn parse_user_name(passwd: &str, uid: u32) -> Option<String> {
+    passwd.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        let line_uid: u32 = fields.get(2)?.parse().ok()?;
+        let name = fields[0];
+        (line_uid == uid && is_name(name) && !name.starts_with('-')).then(|| name.to_owned())
     })
 }
 
@@ -518,5 +534,18 @@ mod tests {
         assert_eq!(parse_home(passwd, 1001), None);
         assert_eq!(parse_home(passwd, 7), None);
         assert_eq!(parse_home("fest:x:1000:1000:::/bin/sh\n", 1000), None);
+    }
+
+    #[test]
+    fn the_user_name_comes_from_the_passwd_line_of_the_uid_and_reads_as_no_option() {
+        let passwd = "root:x:0:0:root:/root:/bin/bash\n\
+                      fest:x:1000:1000:fEst:/home/fest:/bin/fish\n\
+                      -rf:x:1002:1002::/home/x:/bin/sh\n\
+                      a/b:x:1003:1003::/home/y:/bin/sh\n";
+        assert_eq!(parse_user_name(passwd, 1000).as_deref(), Some("fest"));
+        assert_eq!(parse_user_name(passwd, 0).as_deref(), Some("root"));
+        assert_eq!(parse_user_name(passwd, 1002), None);
+        assert_eq!(parse_user_name(passwd, 1003), None);
+        assert_eq!(parse_user_name(passwd, 7), None);
     }
 }

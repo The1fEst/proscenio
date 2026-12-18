@@ -1,4 +1,5 @@
 use proscenio_protocol::Event;
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus, Stdio};
@@ -13,15 +14,22 @@ pub fn run(args: &[String]) -> i32 {
         return finish(install(&files, flags));
     }
     emit(&Event::Line(format!("pacman {}", args.join(" "))));
-    let child = Command::new(PACMAN)
+    let (exit_code, result) = match run_relayed(PACMAN, args) {
+        Ok(status) => summarize_exit(status),
+        Err(message) => (1, Err(message)),
+    };
+    finish(result);
+    exit_code
+}
+
+pub fn run_relayed(program: &str, args: &[impl AsRef<OsStr>]) -> Result<ExitStatus, String> {
+    let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn();
-    let Ok(mut child) = child else {
-        return finish(Err(format!("could not run {PACMAN}")));
-    };
+        .spawn()
+        .map_err(|error| format!("could not run {program}: {error}"))?;
     let streams: Vec<Box<dyn Read + Send>> = vec![
         Box::new(child.stdout.take().unwrap()),
         Box::new(child.stderr.take().unwrap()),
@@ -34,12 +42,7 @@ pub fn run(args: &[String]) -> i32 {
     for reader in readers {
         let _ = reader.join();
     }
-    let (exit_code, result) = match status {
-        Ok(status) => summarize_exit(status),
-        Err(error) => (1, Err(format!("could not wait for {PACMAN}: {error}"))),
-    };
-    finish(result);
-    exit_code
+    status.map_err(|error| format!("could not wait for {program}: {error}"))
 }
 
 fn summarize_exit(status: ExitStatus) -> (i32, Result<(), String>) {

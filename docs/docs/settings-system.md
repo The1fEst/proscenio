@@ -505,7 +505,9 @@ The page lists the features that need a program or service proscenio does not de
 their state: **Installed** when each of them is installed or provided by an installed package, as
 `pacman -T` tells; nothing more when the missing ones are in the repositories, as `pacman -Slq`
 lists them; **AUR** when one is not; and **Needs paru or yay** when one is not and neither AUR
-helper is installed. Clicking anywhere on a row checks it. Installed rows show a checked box that
+helper is installed. A row whose feature also needs the system set up says **Not set up** while its
+packages are installed and the setup is not complete, and can be checked again to complete it.
+Clicking anywhere on a row checks it. Installed rows show a checked box that
 cannot be changed, rows that need an AUR helper cannot be checked, and no row can while an
 installation runs. When `pacman` cannot tell, the section says **Could not check the packages** and
 no row can be checked.
@@ -519,7 +521,8 @@ When that fails, the installation ends as **Failed** with the reason in the log.
 
 **Install**, beside the title, installs the missing packages of the checked rows. Those in the
 repositories go first, through `pkexec /usr/lib/proscenio/proscenio-packages install` and their
-names. The helper takes only package names of that list, and installs them explicitly with their
+names, along with the installed packages of the rows that are **Not set up**. The helper takes only
+package names of that list, skips those already installed, and installs the rest explicitly with their
 dependencies from the package databases as they are, without refreshing them, running the libalpm
 hooks as an update does. It refuses when a package is in `IgnorePkg` or `IgnoreGroup`. When an
 installed package is older than the databases, or a download fails, as it does when the databases
@@ -527,6 +530,16 @@ are out of date, it exits with status 3, and the section says **The system may b
 first, then install again.** above an **Updates** row that opens [Updates](#updates). The AUR packages
 follow through `paru -Sa` or `yay -Sa`, the way an update installs them, in a root session of
 `proscenio-packages install-session`, which asks for authentication on its own.
+
+The packages of rows that need the system set up always go through `install`. After installing, in
+the same call, the helper sets up the features of those rows, whether their packages were installed
+just now or before. Each system file it replaces is first copied to `/var/lib/proscenio/backup/`,
+into a folder named after the seconds since 1970, and the new contents are written to a file beside
+it and renamed over it.
+
+| Row | Setup | Complete when |
+|---|---|---|
+| Brightness of external monitors | Creates the system group `i2c` if it is missing, adds the user to `video` and `i2c`, which applies from the next login, adds `i2c-dev` to `/etc/modules-load.d/i2c-dev.conf` and loads the module | the user is a member of both groups in `/etc/group` and that file lists `i2c-dev` |
 
 While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,
 with the progress bar, the step and the **Log** of [Updates](#updates); the Updates page shows them

@@ -8,6 +8,7 @@ pub mod pluginrebuild;
 mod reboot;
 mod review;
 mod runner;
+mod setup;
 pub mod updateprogress;
 
 use gtk4::glib;
