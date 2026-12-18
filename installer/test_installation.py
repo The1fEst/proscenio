@@ -842,6 +842,8 @@ read_disk_bytes() {{ echo $((200 * GIB)); }}
 check_network() {{ :; }}
 are_boot_files_signed() {{ echo "signed image: $KERNEL_IMAGE"; }}
 has_usable_tpm() {{ :; }}
+is_keymap() {{ :; }}
+is_time_zone() {{ :; }}
 """
         answers = {
             "DISK": disk,

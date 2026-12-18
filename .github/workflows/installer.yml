@@ -30,7 +30,7 @@ jobs:
         run: |
           sed -i '/^NoExtract/d' /etc/pacman.conf
           pacman -Syu --noconfirm glibc kbd tzdata
-          pacman -S --noconfirm --needed git python python-textual util-linux e2fsprogs cryptsetup dbus
+          pacman -S --noconfirm --needed git python python-textual util-linux e2fsprogs cryptsetup dbus diffutils rsync
           mkdir -p /run/dbus
           dbus-daemon --system --fork
           userns=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
