@@ -38,16 +38,6 @@ pub(super) fn build_aur_install<'a>(manager: &'a str, packages: &[&'a str]) -> V
     command
 }
 
-pub(super) fn build_dependency_install<'a>(
-    manager: &'a str,
-    packages: &[&'a str],
-) -> Option<Vec<&'a str>> {
-    aur_query(manager)?;
-    let mut command = replace_sudo(unattended_command(manager, "-S", &["--asdeps", "--needed"]));
-    command.extend_from_slice(packages);
-    Some(command)
-}
-
 fn replace_sudo(command: Vec<&str>) -> Vec<&str> {
     command
         .into_iter()
@@ -126,18 +116,6 @@ mod tests {
                 expected
             );
         }
-    }
-
-    #[test]
-    fn missing_dependencies_are_installed_by_the_aur_helpers_with_the_helper_in_place_of_sudo() {
-        for manager in ["paru", "yay"] {
-            let command = build_dependency_install(manager, &["foo-bin", "bar>=2"]).unwrap();
-            let mut expected = aur_upgrade(manager, &[]);
-            expected[1] = "-S";
-            expected.extend(["--asdeps", "--needed", "foo-bin", "bar>=2"]);
-            assert_eq!(command, expected, "{manager}");
-        }
-        assert_eq!(build_dependency_install("pacman", &["foo-bin"]), None);
     }
 
     #[test]

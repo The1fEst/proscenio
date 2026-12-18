@@ -14,7 +14,6 @@ use crate::panels::settings::pages::connectivity::network::connectionlist::Conne
 use crate::panels::settings::pages::software::apps::games::{self, ClassList};
 use crate::platform::hyprland::hyprconfig::{self, Area};
 use crate::platform::hyprland::settingsmigration;
-use crate::services::updates::Job;
 use crate::ui::widgets::display::text;
 
 pub struct Entry {
@@ -339,7 +338,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 59] = [
+pub const SUBPAGES: [Subpage; 58] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -561,11 +560,6 @@ pub const SUBPAGES: [Subpage; 59] = [
         parent: "updates",
     },
     Subpage {
-        id: "dotfilescommits",
-        title: "Commits",
-        parent: "updates",
-    },
-    Subpage {
         id: "about",
         title: "About",
         parent: "system",
@@ -762,10 +756,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "updates" => administration::system::updates::build(context),
         "features" => administration::system::features::build(context),
         "updatepackages" => administration::system::updates::updatepackages::build(context),
-        "shellcommits" => administration::system::updates::commits::build(context, Job::Shell),
-        "dotfilescommits" => {
-            administration::system::updates::commits::build(context, Job::Dotfiles)
-        }
+        "shellcommits" => administration::system::updates::commits::build(context),
         "about" => administration::system::about::build(context),
         "services" => administration::system::services::build(context),
         "advanced" => administration::system::advanced::build(context),

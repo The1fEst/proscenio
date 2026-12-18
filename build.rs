@@ -17,10 +17,9 @@ const UNRESOLVED_TITLES: [(&str, &str); 2] = [
     ("desktop/power.rs", "title"),
     ("input/keyboard/mod.rs", "title"),
 ];
-const EXCLUDED_SOURCES: [&str; 7] = [
+const EXCLUDED_SOURCES: [&str; 6] = [
     "mod.rs",
     "administration/system/updates/commits.rs",
-    "administration/system/updates/dotfiles.rs",
     "desktop/displays/primary.rs",
     "connectivity/network/connection/interfaces.rs",
     "connectivity/network/connection/vpn.rs",

@@ -9,15 +9,17 @@ use crate::core::paths;
 type Root = fn() -> PathBuf;
 
 const KEPT_PACKAGES: usize = 2;
-const PACKAGE_FOLDERS: [&str; 2] = ["package", "dotfiles/packages"];
-const RETIRED: [(Root, &str); 2] = [(paths::state, "todo.json"), (paths::cache, "coverart")];
+const PACKAGE_FOLDER: &str = "package";
+const RETIRED: [(Root, &str); 3] = [
+    (paths::state, "todo.json"),
+    (paths::cache, "coverart"),
+    (paths::cache, "dotfiles"),
+];
 
 pub fn start() {
     std::thread::spawn(|| {
         let cache = paths::cache();
-        for folder in PACKAGE_FOLDERS {
-            prune_packages(&cache.join(folder));
-        }
+        prune_packages(&cache.join(PACKAGE_FOLDER));
         let retired: Vec<(PathBuf, &str)> =
             RETIRED.iter().map(|(root, name)| (root(), *name)).collect();
         remove_retired(&retired);

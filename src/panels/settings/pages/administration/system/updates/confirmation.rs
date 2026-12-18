@@ -48,7 +48,6 @@ pub fn build(
     match job {
         Job::System | Job::Install => fill_packages(&list, theme, &review),
         Job::Shell => fill_commits(&list, theme, &updates.commits.borrow()),
-        Job::Dotfiles => fill_commits(&list, theme, &updates.dotfiles_commits.borrow()),
     }
     let scroll = gtk4::ScrolledWindow::new();
     scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::External);
@@ -88,7 +87,7 @@ pub fn build(
             "Update %1 packages",
             review.count() as u64,
         ),
-        Job::Shell | Job::Dotfiles => tr("Update"),
+        Job::Shell => tr("Update"),
     };
     let update_button = windowdialog::button(theme, &update_text);
     update_button.connect_clicked({

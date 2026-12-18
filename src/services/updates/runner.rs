@@ -2,12 +2,10 @@ use gtk4::glib;
 use proscenio_protocol::{Decoder, Event, Message, Request};
 use std::cell::{Cell, RefCell};
 use std::io::Write;
-use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
 use std::rc::Rc;
 
-use super::dotfiles::remove_repository_variables;
-use super::dotfilesupdate::PackageBuild;
+use super::commits::remove_repository_variables;
 use super::flatpak::build_update_commands;
 use super::manager::{aur_query, aur_upgrade, build_aur_install, package_manager};
 use super::output::{
@@ -33,7 +31,6 @@ const SHELL_COMMAND: &str = "makepkg -Acfsi --noconfirm && systemctl --user rest
 pub(super) struct LoggedCommand {
     pub text: String,
     pub line: Vec<String>,
-    pub current_dir: Option<PathBuf>,
     pub environment: Vec<(&'static str, String)>,
 }
 
@@ -41,9 +38,6 @@ impl LoggedCommand {
     fn build_scope_command(&self) -> Command {
         let mut command = process::own_scope(None, &self.line);
         remove_repository_variables(&mut command);
-        if let Some(dir) = &self.current_dir {
-            command.current_dir(dir);
-        }
         for (name, value) in &self.environment {
             command.env(name, value);
         }
@@ -55,7 +49,6 @@ pub(super) struct Session {
     stdin: RefCell<Option<ChildStdin>>,
     job: Job,
     pub manager: &'static str,
-    pub package_build: Option<PackageBuild>,
     socket_and_token: RefCell<Option<(String, Vec<u8>)>>,
     review: Review,
     aur_names: RefCell<Vec<String>>,
@@ -135,12 +128,7 @@ impl Updates {
         Some(child.id())
     }
 
-    pub(super) fn start_session(
-        &self,
-        job: Job,
-        review: Review,
-        package_build: Option<PackageBuild>,
-    ) -> bool {
+    pub(super) fn start_session(&self, job: Job, review: Review) -> bool {
         if review.is_flatpak_only() {
             self.progress.replace(Some(UpdateProgress::system(
                 0,
@@ -168,7 +156,6 @@ impl Updates {
             stdin: RefCell::new(Some(stdin)),
             job,
             manager,
-            package_build,
             socket_and_token: RefCell::new(None),
             review,
             aur_names: RefCell::new(Vec::new()),
@@ -201,11 +188,7 @@ impl Updates {
             } else {
                 code
             };
-            match &session.package_build {
-                Some(build) if status == 0 => updates.run_dotfiles_install(&build.registration),
-                Some(_) => updates.end(status),
-                None => updates.run_flatpak_after(&session.review, status),
-            }
+            updates.run_flatpak_after(&session.review, status);
         });
         true
     }
@@ -270,7 +253,6 @@ impl Updates {
                 match session.job {
                     Job::System => self.install_plan(session),
                     Job::Shell => self.start_build(session),
-                    Job::Dotfiles => self.start_package_build(session),
                     Job::Install => {
                         session
                             .aur_names
@@ -345,7 +327,6 @@ impl Updates {
             LoggedCommand {
                 text: line.join(" "),
                 line: line.into_iter().map(str::to_owned).collect(),
-                current_dir: None,
                 environment: Vec::new(),
             },
             move |line| {
@@ -375,7 +356,6 @@ impl Updates {
             LoggedCommand {
                 text: SHELL_COMMAND.to_owned(),
                 line,
-                current_dir: None,
                 environment: vec![("PACMAN_AUTH", HELPER.to_owned())],
             },
             |_| {},
@@ -447,7 +427,6 @@ impl Updates {
             &LoggedCommand {
                 text: line.join(" "),
                 line,
-                current_dir: None,
                 environment: Vec::new(),
             },
             |_| {},
@@ -464,7 +443,7 @@ impl Updates {
 
 fn choose_session_mode(job: Job) -> &'static str {
     match job {
-        Job::System | Job::Shell | Job::Dotfiles => "session",
+        Job::System | Job::Shell => "session",
         Job::Install => "install-session",
     }
 }
@@ -479,7 +458,6 @@ mod tests {
         let command = LoggedCommand {
             text: String::new(),
             line: vec!["git".to_owned(), "pull".to_owned()],
-            current_dir: None,
             environment: vec![("LC_ALL", "C".to_owned())],
         }
         .build_scope_command();
@@ -501,7 +479,6 @@ mod tests {
         for (job, mode) in [
             (Job::System, "session"),
             (Job::Shell, "session"),
-            (Job::Dotfiles, "session"),
             (Job::Install, "install-session"),
         ] {
             assert_eq!(choose_session_mode(job), mode);

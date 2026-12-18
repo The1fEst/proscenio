@@ -174,7 +174,7 @@ impl Updates {
             ..Review::default()
         };
         let is_started = if repository_packages.is_empty() {
-            self.start_session(Job::Install, review, None)
+            self.start_session(Job::Install, review)
         } else {
             self.install_from_repositories(&repository_packages, review)
         };
@@ -240,7 +240,6 @@ impl Updates {
             &LoggedCommand {
                 text: command.join(" "),
                 line: command.iter().map(|word| (*word).to_owned()).collect(),
-                current_dir: None,
                 environment: Vec::new(),
             },
             |_| {},
@@ -268,7 +267,7 @@ impl Updates {
             self.end(FAILED_STATUS);
             return;
         }
-        if !self.start_session(Job::Install, review, None) {
+        if !self.start_session(Job::Install, review) {
             self.push_log("Could not start the installation");
             self.end(FAILED_STATUS);
         }

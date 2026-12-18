@@ -76,7 +76,6 @@ array of its plural forms. Where both have a string, the catalog's wins.
 | `~/.local/state/proscenio/frecency.json.enc` | How often and when each app was last started from the launcher, [encrypted](#encryption); see [Apps](overview.md#apps) |
 | `~/.local/state/proscenio/notes/` | The notepad's notes, one `<id>.txt.enc` each, and `index.json.enc` with their order and the open tab, [encrypted](#encryption); see [Left sidebar](sidebar-left.md#what-is-kept) |
 | `~/.local/state/proscenio/shaders/<filter>.frag` | The color filter shaders the accessibility settings hand to Hyprland's `decoration:screen_shader` |
-| `~/.local/state/proscenio/dotfiles.toml` | Written by a dotfiles installer, not by the shell: the registration of a dotfiles repository; see [Registering dotfiles](settings-system.md#registering-dotfiles) |
 | `~/.local/state/proscenio/first_run.txt` | Present once the welcome window has been shown |
 | `~/.local/state/proscenio/defaults_applied.txt` | Present once the first-run defaults have been applied |
 | `~/.local/state/proscenio/launcher-focus.log` | Written only when `PROSCENIO_FOCUS_LOG=1` is set in the shell's environment: one line per shell start and one multi-line report whenever the open launcher does not get or loses the keyboard focus, with the events around it; past 1 MiB it moves to `launcher-focus.log.1` |
@@ -109,7 +108,6 @@ The files in `generated/`:
 | `~/.cache/proscenio/package/` | The shell's own update: the downloaded `PKGBUILD`, the build and the built `*.pkg.tar.*` packages with their `.sig` files. At each shell start, all but the two most recently built packages of each package name are removed with their signatures; files that are not named like a package stay |
 | `~/.cache/proscenio/pacman/` | The package databases the update check downloads, so that it needs no root; refreshed by each check and never removed |
 | `~/.cache/proscenio/shell.git/` | A bare mirror of the proscenio repository that lists the commits an update brings; fetched by each check and never removed |
-| `~/.cache/proscenio/dotfiles/` | The build of a registered dotfiles package: `build/`, `sources/` and `packages/`. At each shell start, `packages/` is trimmed like `package/`; the rest is kept for the next build |
 | `~/.cache/proscenio/hyprpm-tools/` | The `PATH` of a Hyprland plugin rebuild: a symbolic link to every program in `/usr/bin` but `sudo`, `doas` and `run0`, made before the rebuild and removed when it ends, successfully or not |
 | `~/.cache/thumbnails/<size>/<md5>.png` | Wallpaper thumbnails, in the shared freedesktop thumbnail cache (`normal`, `large`, `x-large`, `xx-large`) |
 

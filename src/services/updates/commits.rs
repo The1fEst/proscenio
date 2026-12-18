@@ -1,16 +1,57 @@
 use gtk4::glib;
 use std::path::Path;
+use std::process::{Command, Output};
 
-use super::dotfiles::{
-    GIT_ENVIRONMENT, GIT_TIMEOUT_SECONDS, Status, parse_commit_count, parse_commit_log,
-    remove_repository_variables, run_git,
-};
 use super::{BRANCH, REPOSITORY, Updates};
+use crate::core::i18n::{tr, trn};
 use crate::core::{paths, process};
+
+const GIT_TIMEOUT_SECONDS: &str = "120";
+const GIT_ENVIRONMENT: [(&str, &str); 4] = [
+    ("GIT_TERMINAL_PROMPT", "0"),
+    ("GIT_ASKPASS", ""),
+    ("SSH_ASKPASS_REQUIRE", "never"),
+    ("LC_ALL", "C"),
+];
+// `git rev-parse --local-env-vars` without `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS`, which carry
+// the user's settings. `GIT_DIR` outranks `-C`, and git sets it for hooks.
+const REPOSITORY_VARIABLES: [&str; 13] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
 
 const CACHE_NAME: &str = "shell.git";
 const VERSION: &str = env!("PROSCENIO_VERSION");
 const SHORT_SHA_LENGTH: usize = 7;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    UpToDate,
+    Behind(i32),
+    CheckFailed,
+}
+
+impl Status {
+    pub fn summary(self) -> String {
+        match self {
+            Status::UpToDate => tr("Up to date"),
+            Status::Behind(count) => trn("%1 commit behind", "%1 commits behind", count as u64),
+            Status::CheckFailed => tr("Could not check for updates"),
+        }
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Commit {
@@ -161,9 +202,48 @@ async fn clone_cache(remote: &str, cache: &Path) -> bool {
         .is_some_and(|output| output.status.success())
 }
 
+async fn run_git(launcher: &[&str], repository: &Path, arguments: &[&str]) -> Option<Output> {
+    process::capture(build_git_command(launcher, repository, arguments)).await
+}
+
+fn build_git_command(launcher: &[&str], repository: &Path, arguments: &[&str]) -> Command {
+    let mut command = process::command(launcher);
+    remove_repository_variables(&mut command);
+    command
+        .arg("-C")
+        .arg(repository)
+        .args(arguments)
+        .envs(GIT_ENVIRONMENT);
+    command
+}
+
+pub(super) fn remove_repository_variables(command: &mut Command) {
+    for name in REPOSITORY_VARIABLES {
+        command.env_remove(name);
+    }
+}
+
+fn parse_commit_count(text: &str) -> Option<i32> {
+    let count = text.trim().parse::<u64>().ok()?;
+    Some(i32::try_from(count).unwrap_or(i32::MAX))
+}
+
+fn parse_commit_log(text: &str) -> Vec<Commit> {
+    text.lines()
+        .filter_map(|line| {
+            let (sha, subject) = line.split_once('\t')?;
+            Some(Commit {
+                sha: sha.to_owned(),
+                subject: subject.to_owned(),
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn the_installed_commit_is_the_hash_in_the_build_version() {
@@ -172,7 +252,44 @@ mod tests {
         assert_eq!(installed_commit("r12."), None);
     }
 
-    use crate::services::updates::dotfiles::tests::TempDir;
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let root = std::env::temp_dir()
+                .join(format!("proscenio-commits-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            TempDir(root)
+        }
+
+        fn run_git(&self, dir: &str, arguments: &[&str]) -> String {
+            let output = build_git_command(&["git"], &self.0.join(dir), arguments)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env_remove("GIT_CONFIG_COUNT")
+                .env_remove("GIT_CONFIG_PARAMETERS")
+                .env("GIT_AUTHOR_NAME", "a")
+                .env("GIT_AUTHOR_EMAIL", "a@a")
+                .env("GIT_COMMITTER_NAME", "a")
+                .env("GIT_COMMITTER_EMAIL", "a@a")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{arguments:?}: {output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        }
+
+        fn commit(&self, dir: &str, subject: &str) -> String {
+            self.run_git(dir, &["commit", "--allow-empty", "--quiet", "-m", subject]);
+            self.run_git(dir, &["rev-parse", "HEAD"])
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 
     fn build_remote(temp_dir: &TempDir) -> String {
         temp_dir.run_git(".", &["init", "--quiet", "-b", "main", "origin"]);
@@ -264,5 +381,61 @@ mod tests {
             subject: String::new(),
         };
         assert_eq!(commit.short_sha(), "abc");
+    }
+
+    #[test]
+    fn the_count_and_the_log_come_from_git_output() {
+        assert_eq!(parse_commit_count("3\n"), Some(3));
+        assert_eq!(parse_commit_count("4294967299"), Some(i32::MAX));
+        assert_eq!(parse_commit_count(""), None);
+        assert_eq!(parse_commit_count("-1"), None);
+        assert_eq!(
+            parse_commit_log("0123\tBar: clock\tand tabs\nno tab\nabcd\tDocs\n"),
+            [
+                Commit {
+                    sha: "0123".to_owned(),
+                    subject: "Bar: clock\tand tabs".to_owned()
+                },
+                Commit {
+                    sha: "abcd".to_owned(),
+                    subject: "Docs".to_owned()
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn git_commands_ignore_a_repository_named_by_the_environment() {
+        let temp_dir = TempDir::new("environment");
+        let foreign_repository = temp_dir.0.join("foreign");
+        let foreign_objects = temp_dir.0.join("foreign-objects");
+        let output = Command::new(std::env::current_exe().unwrap())
+            .arg(
+                "services::updates::commits::tests::\
+                 a_check_counts_the_upstream_commits_after_the_installed_one",
+            )
+            .arg("--exact")
+            .env("GIT_DIR", &foreign_repository)
+            .env("GIT_WORK_TREE", &temp_dir.0)
+            .env("GIT_INDEX_FILE", temp_dir.0.join("index"))
+            .env("GIT_OBJECT_DIRECTORY", &foreign_objects)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(text.contains("1 passed; 0 failed"), "{text}");
+        assert!(!foreign_repository.exists() && !foreign_objects.exists());
+    }
+
+    #[test]
+    fn a_status_names_what_the_check_found() {
+        assert_eq!(Status::UpToDate.summary(), tr("Up to date"));
+        assert_eq!(
+            Status::Behind(2).summary(),
+            trn("%1 commit behind", "%1 commits behind", 2)
+        );
+        assert_eq!(
+            Status::CheckFailed.summary(),
+            tr("Could not check for updates")
+        );
     }
 }
