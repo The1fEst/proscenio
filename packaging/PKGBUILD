@@ -89,7 +89,10 @@ package() {
     packaging/proscenio-encrypted-home-logout@.service
   install -Dm644 packaging/dev.fEst.Proscenio.policy \
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
-  install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" packaging/greeter/*
+  install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" \
+    packaging/greeter/{greetd.toml,hyprland.lua,tmpfiles.conf}
+  install -Dm644 packaging/greeter/greetd-service.conf \
+    "$pkgdir/usr/lib/systemd/system/greetd.service.d/proscenio.conf"
   install -Dm644 -t "$pkgdir/usr/share/fonts/proscenio" "$srcdir"/*.ttf
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$srcdir"/*-OFL.txt
 }

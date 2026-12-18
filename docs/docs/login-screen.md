@@ -128,7 +128,12 @@ The package installs these files in `/usr/share/proscenio/greeter` and enables n
 | `hyprland.lua` | stays there | The config of the Hyprland that shows the screen: no binds, no animations, and it exits when the screen does |
 | `greetd.toml` | `/etc/greetd/config.toml` | Starts that Hyprland as the user `greeter` on the first virtual terminal, with its output in the journal, `/var/lib/proscenio/greeter-state` as its home and GSettings kept in memory |
 | `tmpfiles.conf` | `/etc/tmpfiles.d/proscenio-greeter.conf` | Creates the folders under `/var/lib/proscenio` |
-| `greetd-service.conf` | `/etc/systemd/system/greetd.service.d/proscenio.conf` | Makes greetd wait up to 10 seconds for a render node, so that it does not start before the GPU module has loaded, and opens a text login on the first virtual terminal when the screen keeps failing |
+
+The package also installs `/usr/lib/systemd/system/greetd.service.d/proscenio.conf`, which applies to
+`greetd.service` whenever proscenio is installed. It makes greetd wait up to 10 seconds for a render
+node, so that it does not start before the GPU module has loaded, and opens a text login on the first
+virtual terminal when the screen keeps failing. A file of the same name in
+`/etc/systemd/system/greetd.service.d/` overrides it, so remove an older copy there.
 
 As root, with `greetd` installed:
 
@@ -136,7 +141,6 @@ As root, with `greetd` installed:
 cd /usr/share/proscenio/greeter
 install -Dm644 greetd.toml /etc/greetd/config.toml
 install -Dm644 tmpfiles.conf /etc/tmpfiles.d/proscenio-greeter.conf
-install -Dm644 greetd-service.conf /etc/systemd/system/greetd.service.d/proscenio.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/proscenio-greeter.conf
 systemctl daemon-reload
 systemctl disable sddm.service
