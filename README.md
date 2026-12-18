@@ -26,8 +26,15 @@ curl -fsSLO https://raw.githubusercontent.com/The1fEst/proscenio/main/packaging/
 makepkg -si
 ```
 
-proscenio runs only on Hyprland. [hypr-dots](https://github.com/The1fEst/hypr-dots) installs it
-together with the Hyprland config and apps it is set up with.
+proscenio runs only on Hyprland. From the Arch Linux ISO, `installer/install-arch.sh` installs Arch
+Linux with the shell and its login screen:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/The1fEst/proscenio/main/installer/install-arch.sh && bash install-arch.sh
+```
+
+[hypr-dots](https://github.com/The1fEst/hypr-dots) adds the Hyprland config and apps the shell is
+set up with, from the installer's menu or on its own.
 
 ## Documentation
 

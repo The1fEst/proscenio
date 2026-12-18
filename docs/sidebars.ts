@@ -7,7 +7,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Start here',
       collapsed: false,
-      items: ['installing', 'first-run', 'files', 'switching-to-oo7', 'command-line'],
+      items: ['installing', 'installer', 'first-run', 'files', 'switching-to-oo7', 'command-line'],
     },
     {
       type: 'category',

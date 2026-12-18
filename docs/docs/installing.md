@@ -46,7 +46,8 @@ makepkg -si
 ```
 
 The shell's own update runs the same two steps in `~/.cache/proscenio/package` (see
-[Updates](settings-system.md#updates)). Elsewhere, install the build by hand:
+[Updates](settings-system.md#updates)). From the Arch Linux ISO, the [Arch Linux installer](installer.md)
+installs Arch Linux with the shell. Elsewhere, install the build by hand:
 
 ```bash
 sudo install -m755 target/release/proscenio /usr/bin/proscenio
@@ -76,7 +77,11 @@ its modes apart by the first argument, and all ask every time: `dev.fEst.Proscen
 installs the packages of [optional features](settings-system.md#optional-features) from the
 repositories; `dev.fEst.Proscenio.install-session` for `install-session`, the same root session as
 `session`, which installs their AUR packages; and `dev.fEst.Proscenio.hyprpm` for `hyprpm`, which
-[installs, updates and rebuilds the title bars](title-bars.md#the-root-session).
+[installs, updates and rebuilds the title bars](title-bars.md#the-root-session). The mode
+`set-up <user> <package>…`, which the [installer](installer.md#the-desktop) runs as root in the new
+system, has no action: it sets up the optional features of those packages for that user, as `install`
+does after installing, writes plain text and loads no kernel module. Through `pkexec` it falls under
+polkit's `org.freedesktop.policykit.exec`, which asks for an administrator's password every time.
 
 :::note
 
