@@ -183,6 +183,37 @@ files at start writes nothing while any of them cannot be read.
 | `binds.lua` | The workspace number and arrow binds, the lock key binds, the binds of the shell's own keys, then the changed shortcuts; see [Workspace groups](#workspace-groups), [Lock keys](#lock-keys) and [Shell keys](#shell-keys) |
 | `other.lua` | Anything that belongs to no page |
 
+### Default config
+
+The package installs `/usr/share/proscenio/hyprland/defaults.lua` and `bindlibrary.lua` next to it.
+A `hyprland.lua` that [loads the defaults](installing.md#hyprlands-config) gets, before the files of
+`~/.config/hypr/settings/`:
+
+- the bind library, which defines `rebind`, `alsobind`, `unbind` and the `shortcut` function that the
+  changed-shortcut lines of `binds.lua` call;
+- a monitor rule that uses each display's preferred mode and scale, gaps of 4 and 8, a border of 2,
+  rounding of 10, the dwindle layout, the `us` layout, natural scrolling on touchpads, a
+  three-finger horizontal swipe between workspaces, a rule that ignores maximize requests, and no
+  Hyprland logo, splash, default wallpaper or donation and update notices;
+- these binds:
+
+| Keys | Does |
+|---|---|
+| Super + Return, Super + T | Opens the terminal of [**Terminal**](settings-apps.md#terminal), through `proscenio ipc call terminal open` |
+| Super + Q | Closes the window |
+| Super + W | Toggles floating |
+| Super + D | Toggles fullscreen |
+| Super + J | Toggles the dwindle split |
+| Super + P | Pins the window |
+| Super + arrows | Focuses the window in that direction |
+| Super + Shift + arrows | Moves the window in that direction |
+| Super + left mouse button, dragging | Moves the window |
+| Super + right mouse button, dragging | Resizes the window |
+
+The [default keys](shortcuts.md#default-keys) of the shell and the workspace number keys come from
+`binds.lua` as before. A change in the settings window is written to `settings/` and wins over these
+defaults.
+
 ### Options
 
 Each option is one line in its area's file. The option's path becomes nested tables, and a dash in a

@@ -4,6 +4,7 @@ mod keyboard;
 mod nightlight;
 mod notifications;
 mod power;
+mod terminal;
 
 use crate::platform::dbus::ipc::Ipc;
 use crate::services::Services;
@@ -15,6 +16,7 @@ pub fn register(ipc: &Ipc, services: &Services) {
     audio::register(ipc, &services.audio);
     power::register(ipc, &services.power);
     keyboard::register(ipc, &services.xkb);
+    terminal::register(ipc);
 }
 
 fn parse_percent(text: &str) -> Option<u8> {

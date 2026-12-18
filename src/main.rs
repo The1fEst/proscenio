@@ -129,7 +129,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
     let _ = settings::pages::migrate_settings_files();
     std::thread::spawn(|| {
         let mut is_reload_needed = false;
-        match hyprconfig::add_settings_loader() {
+        match hyprconfig::set_up_config() {
             Ok(is_changed) => is_reload_needed |= is_changed,
             Err(error) => eprintln!("hyprland.lua: {error}"),
         }

@@ -95,6 +95,8 @@ package() {
     "$pkgdir/usr/share/polkit-1/actions/dev.fEst.Proscenio.policy"
   install -Dm644 -t "$pkgdir/usr/share/proscenio/greeter" \
     packaging/greeter/{greetd.toml,hyprland.lua,tmpfiles.conf}
+  install -Dm644 -t "$pkgdir/usr/share/proscenio/hyprland" \
+    packaging/hyprland/{defaults.lua,bindlibrary.lua}
   install -Dm644 packaging/greeter/greetd-service.conf \
     "$pkgdir/usr/lib/systemd/system/greetd.service.d/proscenio.conf"
   install -Dm644 -t "$pkgdir/usr/share/fonts/proscenio" "$srcdir"/*.ttf

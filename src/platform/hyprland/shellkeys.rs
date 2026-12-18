@@ -274,7 +274,7 @@ hl.bind("SUPER + ALT + G", hl.dsp.global("proscenio:gameMarkToggle"), { descript
     const CLOSE_SHORTCUT: &str = "shortcut(\"Window: Close\", \"SUPER + Q\", false)\n";
     const CLOSE_BIND: &str =
         "hl.bind(\"SUPER + Q\", hl.dsp.window.close(), { description = \"Window: Close\" })\n";
-    const LIBRARY: &str = include_str!("bindlibrary.lua");
+    const LIBRARY: &str = include_str!("../../../packaging/hyprland/bindlibrary.lua");
     const FAKE_HYPRLAND: &str = r#"
 local binds = {}
 local submap = ""
