@@ -16,6 +16,7 @@ pub use crate::ui::widgets::input::selection::Choice;
 pub use crate::ui::widgets::input::textfield::Style;
 use crate::ui::widgets::layout::linkrow::GROUP_CLASS;
 use crate::ui::widgets::layout::row::Row;
+use crate::ui::widgets::layout::stickysection::StickySection;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 use crate::ui::widgets::overlay::windowdialog::WindowDialog;
 
@@ -54,7 +55,15 @@ fn find_label(root: &gtk4::Widget, path: &[&str], title: &str) -> Option<gtk4::L
         let mut match_count = 0;
         let mut current = label.parent();
         while let Some(widget) = current {
-            if let Some(header) = widget.prev_sibling() {
+            let header = if widget
+                .parent()
+                .is_some_and(|parent| parent.is::<StickySection>())
+            {
+                StickySection::from_content(&widget).and_then(|section| section.header())
+            } else {
+                widget.prev_sibling()
+            };
+            if let Some(header) = header {
                 let texts = collect_label_texts(&header);
                 match_count += path
                     .iter()

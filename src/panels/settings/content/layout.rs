@@ -10,6 +10,7 @@ use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::linkrow::{self, LINK_HEIGHT, strip_height};
 use crate::ui::widgets::layout::row::Row;
+use crate::ui::widgets::layout::stickysection::StickySection;
 use crate::ui::widgets::overlay::tooltip::Tooltip;
 
 const SECTION_HEADER_SPACING: i32 = 6;
@@ -31,7 +32,9 @@ impl Page {
     }
 
     pub fn section_into(column: &gtk4::Box, icon: &str, title: &str) -> gtk4::Box {
-        let section = gtk4::Box::new(gtk4::Orientation::Vertical, SECTION_HEADER_SPACING);
+        let section = StickySection::new(SECTION_HEADER_SPACING);
+        let content = linkrow::build_group();
+        section.set_content(&content);
         if !icon.is_empty() || !title.is_empty() {
             let header = gtk4::Box::new(gtk4::Orientation::Horizontal, SECTION_HEADER_SPACING);
             if !icon.is_empty() {
@@ -48,10 +51,8 @@ impl Page {
             );
             text::set_color(&title_label, "colOnSecondaryContainer");
             header.append(&Centered::new(&title_label));
-            section.append(&header);
+            section.set_header(&header);
         }
-        let content = linkrow::build_group();
-        section.append(&content);
         column.append(&section);
         content
     }
@@ -61,7 +62,10 @@ impl Page {
         let indicator = LoadingIndicator::new(&self.theme, BUSY_SIZE);
         indicator.area.set_margin_start(BUSY_MARGIN);
         indicator.area.set_visible(false);
-        if let Some(header) = content.prev_sibling().and_downcast::<gtk4::Box>() {
+        if let Some(header) = StickySection::from_content(&content)
+            .and_then(|section| section.header())
+            .and_downcast::<gtk4::Box>()
+        {
             header.append(&indicator.area);
         }
         (content, indicator)

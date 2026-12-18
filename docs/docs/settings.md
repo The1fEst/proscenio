@@ -131,6 +131,9 @@ Most controls apply a change the moment it is made; there is no Apply button.
 | Text field | applies on Enter or when the field loses focus; a field holding a list splits it at commas |
 | Link row | a row with a chevron at its end, which opens a subpage |
 
+A section header that holds buttons stays pinned to the top of the page while its section scrolls,
+and leaves with the section's end.
+
 A subsection title followed by an info symbol explains itself when the symbol is hovered, and
 tooltips on rows appear at once. A row that only matters while another setting is on, such as a
 timeout next to its switch, is dimmed and inactive while that setting is off.

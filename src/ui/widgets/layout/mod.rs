@@ -6,5 +6,6 @@ pub mod flow;
 pub mod group;
 pub mod linkrow;
 pub mod row;
+pub mod stickysection;
 pub mod trimmedbin;
 pub mod viewport;

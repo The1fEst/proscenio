@@ -267,6 +267,7 @@ window.settings-window { background-color: var(--m3background); }
     border-radius: 12px;
     transition: background-color 400ms cubic-bezier(0.34, 0.80, 0.34, 1.00);
 }
+.settings-sticky-header { background-color: var(--m3surfaceContainerLow); }
 .settings-found {
     background-color: alpha(var(--colPrimary), 0.2);
 }

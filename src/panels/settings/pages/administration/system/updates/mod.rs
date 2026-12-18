@@ -18,6 +18,7 @@ use crate::ui::theme::pixel_size;
 use crate::ui::widgets::display::progress::{Colors, ProgressBar};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::RippleButton;
+use crate::ui::widgets::layout::stickysection::StickySection;
 use crate::ui::widgets::overlay::windowdialog::WindowDialog;
 
 const LOG_HEIGHT: i32 = 320;
@@ -39,7 +40,10 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
 
     let (shell_section, shell_check_indicator) = page.busy_section("", &tr("Shell"));
-    if let Some(header) = shell_section.prev_sibling().and_downcast::<gtk4::Box>() {
+    if let Some(header) = StickySection::from_content(&shell_section)
+        .and_then(|section| section.header())
+        .and_downcast::<gtk4::Box>()
+    {
         let logo = about::shell_logo(pixel_size::HUGEASS);
         logo.set_valign(gtk4::Align::Center);
         header.prepend(&logo);
@@ -293,12 +297,20 @@ fn build_update_button(page: &Page, updates: &Updates, job: Job) -> RippleButton
 }
 
 pub fn append_to_header(section: &gtk4::Box, buttons: &[&RippleButton]) {
-    if let Some(header) = section.prev_sibling().and_downcast::<gtk4::Box>() {
+    let sticky_section = StickySection::from_content(section);
+    if let Some(header) = sticky_section
+        .as_ref()
+        .and_then(StickySection::header)
+        .and_downcast::<gtk4::Box>()
+    {
         let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         spacer.set_hexpand(true);
         header.append(&spacer);
         for button in buttons {
             header.append(*button);
+        }
+        if let Some(sticky_section) = &sticky_section {
+            sticky_section.pin_header();
         }
     }
 }
