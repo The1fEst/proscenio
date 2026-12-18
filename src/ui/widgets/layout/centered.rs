@@ -30,14 +30,28 @@ mod imp {
     }
 
     impl WidgetImpl for Centered {
+        fn request_mode(&self) -> gtk4::SizeRequestMode {
+            self.obj()
+                .first_child()
+                .map_or(gtk4::SizeRequestMode::ConstantSize, |child| {
+                    child.request_mode()
+                })
+        }
+
         fn measure(&self, orientation: gtk4::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
             let Some(child) = self.obj().first_child() else {
                 return (0, 0, -1, -1);
             };
-            let qt = child
+            let label = child
                 .downcast_ref::<gtk4::Label>()
-                .filter(|_| orientation == gtk4::Orientation::Vertical)
-                .and_then(qt_metrics);
+                .filter(|_| orientation == gtk4::Orientation::Vertical);
+            if let Some(label) = label.filter(|label| label.wraps() && for_size >= 0) {
+                let (minimum, natural, _, _) = label.measure(orientation, for_size);
+                if natural > label.measure(orientation, -1).1 {
+                    return (minimum, natural, -1, -1);
+                }
+            }
+            let qt = label.and_then(qt_metrics);
             if let Some((height, _)) = qt {
                 let height = height as i32;
                 return (height, height, -1, -1);
