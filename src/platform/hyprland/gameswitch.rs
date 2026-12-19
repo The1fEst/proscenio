@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError};
 
 use crate::platform::hyprland::gamerules::{self, DisplayChoice, TAG, WORKSPACE};
 use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::monitorrules;
 
 const FULLSCREEN_MODE: i64 = 2;
 const GAMESCOPE_CLASS: &str = "gamescope";
@@ -143,6 +144,30 @@ fn plan_monitors(
     }
 }
 
+fn plan_monitors_on_open(
+    settings: &gamerules::Settings,
+    games_monitor: Option<&str>,
+    main_monitor: Option<&str>,
+) -> MonitorPlan {
+    let workspace_monitor = if gamerules::is_opening_on_main(settings) {
+        main_monitor.or(games_monitor)
+    } else {
+        games_monitor
+    };
+    MonitorPlan {
+        monitor_to_focus: None,
+        workspace_monitor: workspace_monitor.map(str::to_owned),
+    }
+}
+
+fn find_connected_main_monitor() -> Option<String> {
+    let main = monitorrules::read().primary;
+    fetch_list("monitors")?
+        .iter()
+        .any(|monitor| read_text(monitor, "/name") == main)
+        .then_some(main)
+}
+
 fn find_games_monitor(workspaces: &[Value]) -> Option<String> {
     workspaces
         .iter()
@@ -219,10 +244,11 @@ fn arrange(
             hypr::focused_monitor().as_deref(),
         )
     } else {
-        MonitorPlan {
-            monitor_to_focus: None,
-            workspace_monitor: games_monitor.clone(),
-        }
+        let settings = gamerules::read();
+        let main_monitor = gamerules::is_opening_on_main(&settings)
+            .then(find_connected_main_monitor)
+            .flatten();
+        plan_monitors_on_open(&settings, games_monitor.as_deref(), main_monitor.as_deref())
     };
     let is_moving = games_monitor.is_some() && games_monitor != monitor_plan.workspace_monitor;
     if arrangement.is_empty() && !is_moving {
@@ -434,6 +460,59 @@ mod tests {
                 plan_monitors(&display, games_monitor, focused_monitor),
                 expected_plan,
                 "{display:?} {games_monitor:?} {focused_monitor:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_opened_game_brings_an_automatic_workspace_to_the_main_display() {
+        let build_settings = |display: DisplayChoice, is_silent: bool| gamerules::Settings {
+            is_enabled: true,
+            has_own_workspace: true,
+            is_silent,
+            display,
+            ..gamerules::Settings::default()
+        };
+        let named = DisplayChoice::Named("DP-2".to_owned());
+        for (settings, games_monitor, main_monitor, expected_monitor) in [
+            (
+                build_settings(DisplayChoice::Automatic, false),
+                Some("DP-2"),
+                Some("DP-1"),
+                Some("DP-1"),
+            ),
+            (
+                build_settings(DisplayChoice::Automatic, false),
+                Some("DP-2"),
+                None,
+                Some("DP-2"),
+            ),
+            (
+                build_settings(DisplayChoice::Automatic, true),
+                Some("DP-2"),
+                Some("DP-1"),
+                Some("DP-2"),
+            ),
+            (
+                build_settings(DisplayChoice::Main, false),
+                Some("DP-2"),
+                Some("DP-1"),
+                Some("DP-2"),
+            ),
+            (
+                build_settings(named, false),
+                Some("DP-2"),
+                Some("DP-1"),
+                Some("DP-2"),
+            ),
+        ] {
+            assert_eq!(
+                plan_monitors_on_open(&settings, games_monitor, main_monitor),
+                MonitorPlan {
+                    monitor_to_focus: None,
+                    workspace_monitor: expected_monitor.map(str::to_owned),
+                },
+                "{settings:?} {games_monitor:?} {main_monitor:?}"
             );
         }
     }

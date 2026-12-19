@@ -164,9 +164,10 @@ and then opens the picker with the last focused game selected.
 
 Showing a game focuses its window wherever it is. A game on the games workspace opens there on the
 display the [Display](settings-apps.md#games) choice names; with **Automatic**, the games workspace
-moves to the monitor that has the focus and opens there. A game on another special workspace opens
-on the monitor that workspace belongs to. A special workspace lying over a game on a regular
-workspace is hidden first.
+moves to the monitor that has the focus and opens there. A game that opens on its own appears on
+the main display with **Automatic**, unless **Open in the background** is on. A game on another
+special workspace opens on the monitor that workspace belongs to. A special workspace lying over a
+game on a regular workspace is hidden first.
 
 ### Several games on the games workspace
 

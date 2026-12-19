@@ -9,6 +9,7 @@ const BUILT_IN_PATTERN: &str = "^(steam_app_.*|gamescope)$";
 const DISABLED_PREFIX: &str = "enabled = false, ";
 const CONTENT_EFFECTS: &str = "content = \"game\", immediate = true";
 const SUPPRESSED_EVENT: &str = ", suppress_event = \"fullscreenoutput\"";
+const MAIN_MONITOR_EFFECT: &str = ", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\")";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum DisplayChoice {
@@ -112,7 +113,9 @@ fn parse_line(line: &str) -> Option<(Rule, bool)> {
         let workspace_prefix = format!("workspace = \"{WORKSPACE}");
         if effects == CONTENT_EFFECTS {
             Rule::Content
-        } else if effects == format!("{workspace_prefix}\"") {
+        } else if effects == format!("{workspace_prefix}\"")
+            || effects == format!("{workspace_prefix}\"{MAIN_MONITOR_EFFECT}")
+        {
             Rule::Workspace { is_silent: false }
         } else if effects == format!("{workspace_prefix} silent\"") {
             Rule::Workspace { is_silent: true }
@@ -152,11 +155,16 @@ fn render(settings: &Settings) -> Vec<String> {
     let tag_matcher = format!("tag = \"{TAG}\"");
     if settings.has_own_workspace {
         let suffix = if settings.is_silent { " silent" } else { "" };
+        let monitor = if is_opening_on_main(settings) {
+            MAIN_MONITOR_EFFECT
+        } else {
+            ""
+        };
         lines.push(format_window_rule(
             is_enabled,
             &tag_matcher,
             &format!(
-                "workspace = {}{SUPPRESSED_EVENT}",
+                "workspace = {}{monitor}{SUPPRESSED_EVENT}",
                 lua_string(&format!("{WORKSPACE}{suffix}"))
             ),
         ));
@@ -180,6 +188,12 @@ fn render(settings: &Settings) -> Vec<String> {
         ));
     }
     lines
+}
+
+pub fn is_opening_on_main(settings: &Settings) -> bool {
+    settings.has_own_workspace
+        && !settings.is_silent
+        && settings.display == DisplayChoice::Automatic
 }
 
 fn push_unique(classes: &mut Vec<String>, class: String) {
@@ -352,7 +366,29 @@ mod tests {
                     ..build_enabled_settings()
                 },
                 format!(
-                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\", suppress_event = \"fullscreenoutput\" }})\n"
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\"), suppress_event = \"fullscreenoutput\" }})\n"
+                ),
+            ),
+            (
+                "own workspace in the background",
+                Settings {
+                    has_own_workspace: true,
+                    is_silent: true,
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games silent\", suppress_event = \"fullscreenoutput\" }})\n"
+                ),
+            ),
+            (
+                "own workspace on the main display",
+                Settings {
+                    has_own_workspace: true,
+                    display: DisplayChoice::Main,
+                    ..build_enabled_settings()
+                },
+                format!(
+                    "{BUILT_IN}\nhl.window_rule({{ {tag_matcher}, workspace = \"special:proscenio-games\", suppress_event = \"fullscreenoutput\" }})\nhl.workspace_rule({{ workspace = \"special:proscenio-games\", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\") }})\n"
                 ),
             ),
             (
@@ -568,7 +604,8 @@ mod tests {
             "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:proscenio-games\" })",
             "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:proscenio-games silent\" })",
         ];
-        for (old_line, is_silent) in old_lines.iter().zip([false, true]) {
+        let monitors = [MAIN_MONITOR_EFFECT, ""];
+        for ((old_line, is_silent), monitor) in old_lines.iter().zip([false, true]).zip(monitors) {
             let text = format!("{BUILT_IN}\n{old_line}\n");
             let settings = parse(&text);
             assert!(settings.has_own_workspace);
@@ -578,11 +615,34 @@ mod tests {
                 new_text,
                 format!(
                     "{BUILT_IN}\n{}\n",
-                    old_line.replace(" })", ", suppress_event = \"fullscreenoutput\" })")
+                    old_line.replace(
+                        " })",
+                        &format!("{monitor}, suppress_event = \"fullscreenoutput\" }})")
+                    )
                 )
             );
             assert_eq!(with_settings(&new_text, &settings), new_text);
         }
+    }
+
+    #[test]
+    fn a_workspace_rule_with_the_main_monitor_is_read_back() {
+        let line = "hl.window_rule({ match = { tag = \"proscenio-game\" }, workspace = \"special:proscenio-games\", monitor = os.getenv(\"WAYLANDDRV_PRIMARY_MONITOR\"), suppress_event = \"fullscreenoutput\" })";
+        let settings = parse(&format!("{BUILT_IN}\n{line}\n"));
+        assert!(settings.has_own_workspace);
+        assert!(!settings.is_silent);
+        assert!(is_opening_on_main(&settings));
+        let main_settings = Settings {
+            display: DisplayChoice::Main,
+            ..settings
+        };
+        let main_text = with_settings(&format!("{BUILT_IN}\n{line}\n"), &main_settings);
+        assert!(
+            main_text
+                .lines()
+                .filter(|line| line.starts_with("hl.window_rule"))
+                .all(|line| !line.contains("monitor ="))
+        );
     }
 
     #[test]
