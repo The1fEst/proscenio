@@ -165,9 +165,16 @@ mod tests {
         );
     }
 
+    type GroupCase = (
+        &'static [&'static str],
+        &'static [&'static str],
+        &'static [&'static str],
+        &'static [&'static str],
+    );
+
     #[test]
     fn a_new_display_takes_the_first_block_of_a_display_that_is_gone() {
-        let cases: [(&[&str], &[&str], &[&str], &[&str]); 8] = [
+        let cases: [GroupCase; 8] = [
             (
                 &["DP-2", "DP-1"],
                 &["DP-2", "DP-3"],
