@@ -279,7 +279,10 @@ pub fn move_workspace_to_display() {
         .iter()
         .filter_map(|monitor| monitor.get("name")?.as_str().map(str::to_owned))
         .collect();
-    let main = monitorrules::read().primary;
+    let main = monitorrules::choose_primary(
+        connected_names.iter().map(String::as_str),
+        &monitorrules::read().primary,
+    );
     if let Some(name) = find_display_to_move_to(&read(), &main, &connected_names) {
         hypr::move_workspace_to_monitor(WORKSPACE, name);
     }

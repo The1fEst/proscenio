@@ -1,11 +1,62 @@
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::platform::hyprland::hyprconfig::{self, Area, read_lua_string};
 
 pub const PRIMARY_VARIABLE: &str = "WAYLANDDRV_PRIMARY_MONITOR";
+const CONNECTOR_PREFERENCE: [(&str, u32); 6] = [
+    ("DP", 0),
+    ("HDMI", 1),
+    ("DVI", 2),
+    ("eDP", 3),
+    ("LVDS", 4),
+    ("VGA", 5),
+];
 const BLOCK_START: &str = "hl.monitor({";
 const BLOCK_END: &str = "})";
+
+fn connector_rank(name: &str) -> u32 {
+    let head = name.split('-').next().unwrap_or("");
+    CONNECTOR_PREFERENCE
+        .iter()
+        .find(|(prefix, _)| *prefix == head)
+        .map_or(9, |(_, rank)| *rank)
+}
+
+fn connector_number(name: &str) -> u64 {
+    let digits: String = name
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    digits.parse().unwrap_or(0)
+}
+
+pub fn compare_connectors(a: &str, b: &str) -> Ordering {
+    connector_rank(a)
+        .cmp(&connector_rank(b))
+        .then(connector_number(a).cmp(&connector_number(b)))
+        .then(a.cmp(b))
+}
+
+pub fn choose_primary<'a>(
+    enabled_names: impl IntoIterator<Item = &'a str>,
+    preferred_name: &str,
+) -> String {
+    let mut names: Vec<&str> = enabled_names.into_iter().collect();
+    if names.contains(&preferred_name) {
+        return preferred_name.to_owned();
+    }
+    names.sort_by(|a, b| compare_connectors(a, b));
+    names
+        .first()
+        .map(|name| (*name).to_owned())
+        .unwrap_or_default()
+}
 
 pub type Rule = HashMap<String, String>;
 
@@ -293,6 +344,20 @@ mod tests {
         list.iter()
             .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn the_main_display_is_the_preferred_one_while_it_is_there_else_the_first_by_connector() {
+        let names = ["HDMI-A-1", "DP-2", "DP-10", "eDP-1"];
+        for (preferred, expected) in [
+            ("HDMI-A-1", "HDMI-A-1"),
+            ("DP-10", "DP-10"),
+            ("DP-1", "DP-2"),
+            ("", "DP-2"),
+        ] {
+            assert_eq!(choose_primary(names, preferred), expected, "{preferred}");
+        }
+        assert_eq!(choose_primary([], "DP-1"), "");
     }
 
     #[test]

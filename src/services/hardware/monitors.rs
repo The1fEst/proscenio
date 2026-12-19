@@ -1,16 +1,8 @@
 use serde_json::Value;
-use std::cmp::Ordering;
 
 use crate::platform::hyprland::hypr;
+use crate::platform::hyprland::monitorrules::{choose_primary, compare_connectors};
 
-const CONNECTOR_PREFERENCE: [(&str, u32); 6] = [
-    ("DP", 0),
-    ("HDMI", 1),
-    ("DVI", 2),
-    ("eDP", 3),
-    ("LVDS", 4),
-    ("VGA", 5),
-];
 const SCALE_DIVISORS: [f64; 6] = [1.0, 1.25, 4.0 / 3.0, 1.5, 1.6, 2.0];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -236,44 +228,14 @@ pub fn rates_of(monitor: &Monitor) -> Vec<f64> {
     rates
 }
 
-fn connector_rank(name: &str) -> u32 {
-    let head = name.split('-').next().unwrap_or("");
-    CONNECTOR_PREFERENCE
-        .iter()
-        .find(|(prefix, _)| *prefix == head)
-        .map_or(9, |(_, rank)| *rank)
-}
-
-fn connector_number(name: &str) -> u64 {
-    let digits: String = name
-        .chars()
-        .rev()
-        .take_while(char::is_ascii_digit)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect();
-    digits.parse().unwrap_or(0)
-}
-
 pub(super) fn primary_of(monitors: &[Monitor], preferred: &str) -> String {
-    let enabled_monitors = || monitors.iter().filter(|monitor| !monitor.is_disabled);
-    if enabled_monitors().any(|monitor| monitor.name == preferred) {
-        return preferred.to_owned();
-    }
-    let mut names: Vec<&String> = enabled_monitors().map(|monitor| &monitor.name).collect();
-    names.sort_by(|a, b| compare_connectors(a, b));
-    names
-        .first()
-        .map(|name| (*name).clone())
-        .unwrap_or_default()
-}
-
-fn compare_connectors(a: &str, b: &str) -> Ordering {
-    connector_rank(a)
-        .cmp(&connector_rank(b))
-        .then(connector_number(a).cmp(&connector_number(b)))
-        .then(a.cmp(b))
+    choose_primary(
+        monitors
+            .iter()
+            .filter(|monitor| !monitor.is_disabled)
+            .map(|monitor| monitor.name.as_str()),
+        preferred,
+    )
 }
 
 pub fn read_monitors() -> Option<Vec<Monitor>> {

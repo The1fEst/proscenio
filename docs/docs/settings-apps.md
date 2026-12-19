@@ -189,12 +189,13 @@ screen.
 the background** is on; with it on, the workspace stays where it is until a game is shown from the
 shortcut, the bar or the game picker, or a minimized game returns, which moves it to the display
 that has the focus. **Main display** opens it on the [main display](settings-displays.md), and
-follows it when the main display changes. A named display binds the workspace to that display.
-Choosing a display, or changing the main display while **Main display** is chosen, moves a games
-workspace that already exists to that display, keeping it shown or hidden as it was. A display that is stored but not connected is listed
-as its name followed by "(not connected)"; while it is missing, the workspace stays where it is, and
-a new one is created on the display that has the focus. A game that asks for a display of its own is
-ignored while games have their own workspace.
+follows it when the main display changes, or moves to the first connected display while the chosen
+one is gone. A named display binds the workspace to that display. Choosing a display, or changing
+the main display while **Main display** is chosen, moves a games workspace that already exists to
+that display, keeping it shown or hidden as it was. A display that is stored but not connected is
+listed as its name followed by "(not connected)"; while it is missing, the workspace stays where it
+is, and a new one is created on the display that has the focus. A game that asks for a display of
+its own is ignored while games have their own workspace.
 
 Below the rows, three link rows open a subpage each: **Treat as a game**, **Do not treat as a
 game** and **Apps the close shortcut leaves open**. A link row shows the classes of its list, or

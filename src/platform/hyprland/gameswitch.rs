@@ -160,12 +160,14 @@ fn plan_monitors_on_open(
     }
 }
 
-fn find_connected_main_monitor() -> Option<String> {
-    let main = monitorrules::read().primary;
-    fetch_list("monitors")?
+fn find_main_monitor() -> Option<String> {
+    let monitors = fetch_list("monitors")?;
+    let names: Vec<&str> = monitors
         .iter()
-        .any(|monitor| read_text(monitor, "/name") == main)
-        .then_some(main)
+        .map(|monitor| read_text(monitor, "/name"))
+        .collect();
+    let main = monitorrules::choose_primary(names, &monitorrules::read().primary);
+    (!main.is_empty()).then_some(main)
 }
 
 fn find_games_monitor(workspaces: &[Value]) -> Option<String> {
@@ -246,7 +248,7 @@ fn arrange(
     } else {
         let settings = gamerules::read();
         let main_monitor = gamerules::is_opening_on_main(&settings)
-            .then(find_connected_main_monitor)
+            .then(find_main_monitor)
             .flatten();
         plan_monitors_on_open(&settings, games_monitor.as_deref(), main_monitor.as_deref())
     };
