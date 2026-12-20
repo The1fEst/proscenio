@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{%- block title %}{{ page.title }} | {{ config.title }}{% endblock title %}
+{%- block description %}{{ page.description }}{% endblock description %}
+{%- block heading %}{{ page.title }}{% endblock heading %}
+
+{%- block card %}
+      <div class="card-scroller" id="content" tabindex="-1">
+        <div class="group">
+          {%- for group in config.extra.groups %}
+          {%- if group.path == page.relative_path %}
+          {%- for part in group.sections %}
+          <section class="group-section">
+            {%- if part.name %}
+            <h2 class="section-header">{{<symbol name={part.icon} class="section-header-icon" />}}{{ part.name }}</h2>
+            {%- endif %}
+            <ul class="link-rows">
+              {%- for item in part.pages %}
+              {%- set doc = get_page(path="docs/" ~ item.id ~ ".md") %}
+              <li>
+                <a class="link-row" href="{{ doc.permalink }}">
+                  {{<symbol name={item.icon} class="link-row-icon" />}}
+                  <span class="link-row-text">
+                    <span class="link-row-title">{{ doc.title }}</span>
+                    <span class="link-row-detail">{{ doc.description }}</span>
+                  </span>
+                  {{<symbol name="chevron_right" class="link-row-chevron" />}}
+                </a>
+              </li>
+              {%- endfor %}
+            </ul>
+          </section>
+          {%- endfor %}
+          {%- endif %}
+          {%- endfor %}
+          {%- if page.content %}
+          <article class="doc">
+            {{<doc_body html={page.content} base_url={config.base_url} />}}
+          </article>
+          {%- endif %}
+        </div>
+      </div>
+{%- endblock card %}

@@ -1,0 +1,171 @@
+base_url = "https://the1fest.github.io/proscenio"
+title = "proscenio"
+description = "A desktop shell for Hyprland, written in Rust with GTK 4"
+default_language = "en"
+build_search_index = true
+generate_feeds = true
+feed_filenames = ["headings.json"]
+
+[search]
+index_format = "fuse_json"
+include_description = false
+include_path = false
+
+[markdown]
+insert_anchor_links = "right"
+
+[markdown.highlighting]
+style = "class"
+theme = "github-dark"
+
+[link_checker]
+internal_level = "error"
+
+[extra]
+repository = "https://github.com/The1fEst/proscenio"
+fonts = "https://fonts.googleapis.com/css2?family=Google+Sans:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
+symbols = "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL@20..24,400,0..1&display=block&icon_names="
+interface_icons = [
+  "arrow_back",
+  "brightness_auto",
+  "chevron_right",
+  "dark_mode",
+  "edit",
+  "info",
+  "light_mode",
+  "link",
+  "link_off",
+  "menu",
+  "menu_open",
+  "warning",
+]
+
+[[extra.groups]]
+name = "Overview"
+icon = "home"
+path = "docs/_index.md"
+
+[[extra.groups]]
+name = "Start here"
+icon = "rocket_launch"
+path = "docs/start-here.md"
+starts_group = true
+
+[[extra.groups.sections]]
+pages = [
+  { id = "installing", icon = "download" },
+  { id = "installer", icon = "install_desktop" },
+  { id = "first-run", icon = "waving_hand" },
+  { id = "files", icon = "folder" },
+  { id = "switching-to-oo7", icon = "key" },
+  { id = "command-line", icon = "terminal" },
+]
+
+[[extra.groups]]
+name = "The shell"
+icon = "desktop_windows"
+path = "docs/shell.md"
+starts_group = true
+
+[[extra.groups.sections]]
+name = "Bar and panels"
+icon = "bottom_app_bar"
+pages = [
+  { id = "bar", icon = "toast" },
+  { id = "workspaces", icon = "view_week" },
+  { id = "tray", icon = "stacks" },
+  { id = "sidebar", icon = "right_panel_open" },
+  { id = "quick-toggles", icon = "toggle_on" },
+  { id = "notifications", icon = "notifications" },
+  { id = "dock", icon = "dock_to_bottom" },
+  { id = "overview", icon = "overview_key" },
+]
+
+[[extra.groups.sections]]
+name = "Desktop"
+icon = "wallpaper"
+pages = [
+  { id = "background", icon = "texture" },
+  { id = "screen-corners", icon = "rounded_corner" },
+  { id = "title-bars", icon = "web_asset" },
+]
+
+[[extra.groups.sections]]
+name = "Popups and overlays"
+icon = "layers"
+pages = [
+  { id = "calendar", icon = "calendar_month" },
+  { id = "sidebar-left", icon = "left_panel_open" },
+  { id = "media-controls", icon = "music_note" },
+  { id = "volume-mixer", icon = "tune" },
+  { id = "osd", icon = "brightness_medium" },
+  { id = "on-screen-keyboard", icon = "keyboard" },
+  { id = "cheatsheet", icon = "keyboard_command_key" },
+  { id = "region-selector", icon = "screenshot_region" },
+  { id = "wallpaper-selector", icon = "image" },
+]
+
+[[extra.groups.sections]]
+name = "Screens"
+icon = "fullscreen"
+pages = [
+  { id = "session-screen", icon = "power_settings_new" },
+  { id = "lock", icon = "lock" },
+  { id = "login-screen", icon = "login" },
+]
+
+[[extra.groups]]
+name = "Settings"
+icon = "settings"
+path = "docs/settings.md"
+
+[[extra.groups.sections]]
+pages = [
+  { id = "settings-network", icon = "wifi" },
+  { id = "settings-devices", icon = "devices_other" },
+  { id = "settings-displays", icon = "monitor" },
+  { id = "settings-sound", icon = "volume_up" },
+  { id = "settings-power", icon = "battery_android_full" },
+  { id = "settings-multitasking", icon = "select_window_2" },
+  { id = "settings-appearance", icon = "palette" },
+  { id = "settings-apps", icon = "apps" },
+  { id = "settings-input", icon = "mouse" },
+  { id = "settings-system", icon = "settings_applications" },
+]
+
+[[extra.groups]]
+name = "Look and feel"
+icon = "brush"
+path = "docs/look-and-feel.md"
+
+[[extra.groups.sections]]
+pages = [
+  { id = "colors", icon = "format_color_fill" },
+  { id = "design", icon = "design_services" },
+]
+
+[[extra.groups]]
+name = "Integration"
+icon = "extension"
+path = "docs/integration.md"
+starts_group = true
+
+[[extra.groups.sections]]
+pages = [
+  { id = "shortcuts", icon = "shortcut" },
+  { id = "ipc", icon = "cable" },
+  { id = "polkit", icon = "admin_panel_settings" },
+  { id = "keyring-prompt", icon = "password" },
+  { id = "encrypted-home", icon = "enhanced_encryption" },
+]
+
+[[extra.groups]]
+name = "Internals"
+icon = "memory"
+path = "docs/internals.md"
+
+[[extra.groups.sections]]
+pages = [
+  { id = "architecture", icon = "account_tree" },
+  { id = "hyprland", icon = "water_drop" },
+]

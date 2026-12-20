@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{%- block title %}{{ page.title }} | {{ config.title }}{% endblock title %}
+{%- block description %}{{ page.description }}{% endblock description %}
+{%- block heading %}{{ page.title }}{% endblock heading %}
+
+{%- block card %}
+      {%- set group = get_page(path=group_path) %}
+      <a class="back-row" href="{{ group.permalink }}">
+        <span class="back-row-button">{{<symbol name="arrow_back" />}}</span>
+        <span class="back-row-title">{{ group_name }}</span>
+      </a>
+      <div class="card-scroller" id="content" tabindex="-1">
+        <article class="doc">
+          {{<doc_body html={page.content} base_url={config.base_url} />}}
+        </article>
+      </div>
+{%- endblock card %}

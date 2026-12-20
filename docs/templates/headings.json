@@ -1,0 +1,19 @@
+{%- set docs = get_section(path="docs/_index.md") -%}
+{%- set entries = [] -%}
+{%- for doc in [docs, ...docs.pages] -%}
+  {%- set_global group_name = "" -%}
+  {%- for group in config.extra.groups -%}
+    {%- for part in group.sections | default(value=[]) -%}
+      {%- if doc.relative_path in ["docs/" ~ item.id ~ ".md" for item in part.pages] %}{% set_global group_name = group.name %}{% endif -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {%- set_global headings = [] -%}
+  {%- for heading in doc.toc -%}
+    {%- set_global headings = [...headings, {"id": heading.id, "title": heading.title}] -%}
+    {%- for child in heading.children -%}
+      {%- set_global headings = [...headings, {"id": child.id, "title": child.title}] -%}
+    {%- endfor -%}
+  {%- endfor -%}
+  {%- set_global entries = [...entries, {"url": doc.permalink, "group": group_name, "headings": headings}] -%}
+{%- endfor -%}
+{{ entries | json_encode | safe }}

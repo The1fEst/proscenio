@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{%- block title %}{{ config.title }} | {{ config.description }}{% endblock title %}
+{%- block frame_class %} frame-landing{% endblock frame_class %}
+{%- block title_bar_start %}{% endblock title_bar_start %}
+{%- block rail %}{% endblock rail %}
+
+{%- block card %}
+      <div class="card-scroller" id="content" tabindex="-1">
+        <div class="landing">
+          <header class="hero">
+            <img class="hero-glyph" src="{{ get_url(path='img/proscenio-glyph.svg') }}" alt="">
+            <p class="hero-title">proscenio</p>
+            <p class="hero-tagline">
+              A desktop shell for Hyprland, written in Rust with GTK 4: the bar, the sidebar, notifications,
+              the dock, the launcher, the lock screen and a settings app, in one process that takes its colors
+              from the wallpaper.
+            </p>
+            <pre class="hero-command"><code>cargo build --release</code></pre>
+            <div class="hero-buttons">
+              <a class="button button-filled" href="{{ get_url(path='@/docs/installing.md') }}">Get started</a>
+              <a class="button button-tonal" href="{{ get_url(path='@/docs/_index.md') }}">Read the docs</a>
+            </div>
+          </header>
+          <ul class="features">
+            {%- for feature in section.extra.features %}
+            <li>
+              <a class="feature" href="{{ get_url(path='@/docs/' ~ feature.page ~ '.md') }}">
+                <span class="feature-title">{{ feature.title }}</span>
+                <span class="feature-text">{{ feature.text | markdown(inline=true) | safe }}</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+      </div>
+{%- endblock card %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{%- block title %}Page not found | {{ config.title }}{% endblock title %}
+{%- block heading %}Page not found{% endblock heading %}
+
+{%- block card %}
+      <div class="card-scroller" id="content" tabindex="-1">
+        <div class="not-found">
+          {{<symbol name="link_off" class="not-found-icon" />}}
+          <p class="not-found-title">This page does not exist</p>
+          <p class="not-found-text">The address may be mistyped, or the page has moved. Search the documentation, or start from the overview.</p>
+          <a class="button button-tonal" href="{{ get_url(path='@/docs/_index.md') }}">Go to the overview</a>
+        </div>
+      </div>
+{%- endblock card %}
