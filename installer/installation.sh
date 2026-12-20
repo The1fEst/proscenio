@@ -717,7 +717,7 @@ install_shell() {
   run_as_user mkdir -p "$package"
   printf '%s\n' "$pkgbuild" | run_as_user tee "$package/PKGBUILD" >/dev/null
   run_as_user paru -S --needed --noconfirm --skipreview --asdeps "${depends[@]}"
-  run_as_user makepkg -D "$package" -Acfsi --noconfirm
+  run_as_user env BUILDDIR="$package/build" makepkg -D "$package" -Afsi --noconfirm
 }
 
 install_hypr_dots() {

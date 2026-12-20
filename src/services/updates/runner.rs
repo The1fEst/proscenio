@@ -24,9 +24,9 @@ set -e
 mkdir -p \"$1\"
 cd \"$1\"
 curl -fsSLO \"$2\"
-makepkg -Acfsi --noconfirm
+BUILDDIR=\"$1/build\" makepkg -Afsi --noconfirm
 systemctl --user restart proscenio";
-const SHELL_COMMAND: &str = "makepkg -Acfsi --noconfirm && systemctl --user restart proscenio";
+const SHELL_COMMAND: &str = "BUILDDIR=~/.cache/proscenio/package/build makepkg -Afsi --noconfirm && systemctl --user restart proscenio";
 
 pub(super) struct LoggedCommand {
     pub text: String,

@@ -63,8 +63,17 @@ pkgver() {
   printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
+_print_build_stamp() {
+  sha256sum Cargo.lock
+  rustc -vV
+  printf '%s\n' "$RUSTFLAGS"
+}
+
 prepare() {
   cd proscenio
+  if [[ -f target/build-stamp && $(<target/build-stamp) != "$(_print_build_stamp)" ]]; then
+    rm -rf target
+  fi
   cargo fetch --locked --target "$(rustc --print host-tuple)"
   python packaging/limit_font_advance_width.py "$srcdir"/*.ttf
 }
@@ -72,6 +81,7 @@ prepare() {
 build() {
   cd proscenio
   CARGO_TARGET_DIR=target cargo build --frozen --release --workspace
+  _print_build_stamp >target/build-stamp
 }
 
 package() {

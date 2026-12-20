@@ -691,7 +691,7 @@ install_desktop
                 lines = result.stdout.splitlines()
                 self.assertIn("root: /usr/lib/proscenio/proscenio-packages set-up ann ddcutil oo7 greetd", lines)
                 self.assertIn("ann: systemctl --user enable oo7-daemon.service", lines)
-                self.assertIn("ann: makepkg -D /home/ann/.cache/proscenio/package -Acfsi --noconfirm", lines)
+                self.assertIn("ann: env BUILDDIR=/home/ann/.cache/proscenio/package/build makepkg -D /home/ann/.cache/proscenio/package -Afsi --noconfirm", lines)
                 self.assertTrue(
                     result.stderr.startswith('source=("proscenio::git+https://example.org/proscenio.git#branch=test"')
                 )
@@ -699,7 +699,7 @@ install_desktop
                 self.assertEqual("ann: mkdir -p .config/hypr" in lines, dotfiles == "none")
                 self.assertEqual("root: systemctl disable bluetooth.service" in lines, is_disabled)
                 self.assertLess(
-                    lines.index("ann: makepkg -D /home/ann/.cache/proscenio/package -Acfsi --noconfirm"),
+                    lines.index("ann: env BUILDDIR=/home/ann/.cache/proscenio/package/build makepkg -D /home/ann/.cache/proscenio/package -Afsi --noconfirm"),
                     lines.index("root: /usr/lib/proscenio/proscenio-packages set-up ann ddcutil oo7 greetd"),
                 )
 

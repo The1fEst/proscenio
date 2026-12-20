@@ -62,8 +62,10 @@ The installer builds the shell in the new system, as the new user:
 
 1. `paru` from the AUR, with `makepkg -si`.
 2. The dependencies of `packaging/PKGBUILD`, with `paru -S --needed --asdeps`, then the shell itself with
-   `makepkg -Acfsi` in `~/.cache/proscenio/package`, where the shell's own
-   [update](@/docs/settings-system.md#updates) builds it later. The `PKGBUILD` there takes the shell from
+   `makepkg -Afsi` in `~/.cache/proscenio/package`, where the shell's own
+   [update](@/docs/settings-system.md#updates) builds it later. Both build in
+   `~/.cache/proscenio/package/build` and keep it, so an update reuses the compiled dependencies.
+   The build starts over when `Cargo.lock`, the Rust compiler or `RUSTFLAGS` change. The `PKGBUILD` there takes the shell from
    `PROSCENIO_URL` at `PROSCENIO_BRANCH` until that update replaces it.
 3. As root, `/usr/lib/proscenio/proscenio-packages set-up <user> ddcutil oo7 greetd`, which sets up the
    rows **Brightness of external monitors**, **Unlocking the keyring with the session** and **The
