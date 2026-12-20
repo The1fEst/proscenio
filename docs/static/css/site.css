@@ -50,6 +50,7 @@
   --rail-collapsed-width: 56px;
   --card-radius: 10px;
   --doc-padding: 24px;
+  --column-width: 980px;
 }
 
 :root[data-theme='light'] {
@@ -684,11 +685,8 @@ button {
   grid-column: 1 / -1;
 }
 
-.card-scroller:has(> .group, > .not-found, > .landing) {
-  scrollbar-gutter: stable both-edges;
-}
-
 .card-scroller {
+  scrollbar-gutter: stable both-edges;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -697,13 +695,19 @@ button {
   outline: 0;
 }
 
-.back-row {
+.back-row-bar {
   display: flex;
   flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
+.back-row {
+  display: flex;
   align-items: center;
   gap: 8px;
-  align-self: flex-start;
   margin: 10px;
+  margin-left: max(10px, calc((100% - var(--column-width)) / 2 - var(--doc-padding) + 10px));
   border-radius: 9999px;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -730,6 +734,8 @@ button {
 }
 
 .doc {
+  max-width: calc(var(--column-width) + 2 * var(--doc-padding));
+  margin-inline: auto;
   padding: 20px var(--doc-padding) 80px;
   line-height: 1.6;
   overflow-wrap: break-word;
@@ -1033,7 +1039,7 @@ pre {
 }
 
 .group {
-  max-width: calc(600px + 2 * var(--doc-padding));
+  max-width: calc(var(--column-width) + 2 * var(--doc-padding));
   margin: 0 auto;
   padding: 20px var(--doc-padding) 80px;
 }

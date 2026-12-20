@@ -6,10 +6,12 @@
 
 {%- block card %}
       {%- set group = get_page(path=group_path) %}
-      <a class="back-row" href="{{ group.permalink }}">
-        <span class="back-row-button">{{<symbol name="arrow_back" />}}</span>
-        <span class="back-row-title">{{ group_name }}</span>
-      </a>
+      <div class="back-row-bar">
+        <a class="back-row" href="{{ group.permalink }}">
+          <span class="back-row-button">{{<symbol name="arrow_back" />}}</span>
+          <span class="back-row-title">{{ group_name }}</span>
+        </a>
+      </div>
       <div class="card-scroller" id="content" tabindex="-1">
         <article class="doc">
           {{<doc_body html={page.content} base_url={config.base_url} />}}
