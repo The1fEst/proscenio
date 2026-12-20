@@ -35,23 +35,23 @@ function codeTheme(palette: Palette): PrismTheme {
 }
 
 const lightCode = codeTheme({
-  surface: '#f2ecee',
-  onSurface: '#1d1b1c',
-  outline: '#777475',
-  primary: '#675a68',
-  secondary: '#645c64',
-  tertiary: '#806f83',
+  surface: '#eeecfb',
+  onSurface: '#1a1b25',
+  outline: '#74768b',
+  primary: '#006685',
+  secondary: '#136682',
+  tertiary: '#525a92',
   error: '#ba1a1a',
   success: '#4f6354',
 });
 
 const darkCode = codeTheme({
-  surface: '#211f20',
-  onSurface: '#e7e1e3',
-  outline: '#949091',
-  primary: '#d1c2d2',
-  secondary: '#cec3cd',
-  tertiary: '#d5c0d7',
+  surface: '#1e1f29',
+  onSurface: '#e2e1ef',
+  outline: '#8d8fa6',
+  primary: '#6ad3ff',
+  secondary: '#8ccff0',
+  tertiary: '#bbc3ff',
   error: '#ffb4ab',
   success: '#b5ccba',
 });
