@@ -4,6 +4,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use material_colors::color::Rgb;
 use material_colors::hct::Hct;
+use material_colors::utils::math::sanitize_degrees_double;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -16,6 +17,8 @@ use crate::theming::material::Scheme;
 use crate::theming::material::roles::{ROLES, to_snake_case};
 use crate::theming::{colors, switchwall};
 
+pub const GROUP_TINT_COUNT: usize = 6;
+const GROUP_TINT_MIN_CHROMA: f64 = 16.0;
 const ACCENT_COLOR: &str = "/appearance/palette/accentColor";
 
 pub type SharedTheme = Rc<RefCell<Theme>>;
@@ -283,6 +286,18 @@ colors! {
     col_error_container_hover: "colErrorContainerHover",
     col_error_container_active: "colErrorContainerActive",
     col_on_error_container: "colOnErrorContainer",
+    col_group_tint0: "colGroupTint0",
+    col_on_group_tint0: "colOnGroupTint0",
+    col_group_tint1: "colGroupTint1",
+    col_on_group_tint1: "colOnGroupTint1",
+    col_group_tint2: "colGroupTint2",
+    col_on_group_tint2: "colOnGroupTint2",
+    col_group_tint3: "colGroupTint3",
+    col_on_group_tint3: "colOnGroupTint3",
+    col_group_tint4: "colGroupTint4",
+    col_on_group_tint4: "colOnGroupTint4",
+    col_group_tint5: "colGroupTint5",
+    col_on_group_tint5: "colOnGroupTint5",
 }
 
 impl Colors {
@@ -313,6 +328,7 @@ impl Colors {
         let col_primary = m3.primary;
         let col_primary_container = m3.primary_container;
         let col_on_primary_container = m3.on_primary_container;
+        let compute_group_tints = compute_group_tints(m3);
         Colors {
             col_subtext: m3.outline,
             col_layer0_base,
@@ -458,8 +474,65 @@ impl Colors {
             col_error_container_hover: mix(m3.error_container, m3.on_error_container, 0.90),
             col_error_container_active: mix(m3.error_container, m3.on_error_container, 0.70),
             col_on_error_container: m3.on_error_container,
+            col_group_tint0: compute_group_tints[0].0,
+            col_on_group_tint0: compute_group_tints[0].1,
+            col_group_tint1: compute_group_tints[1].0,
+            col_on_group_tint1: compute_group_tints[1].1,
+            col_group_tint2: compute_group_tints[2].0,
+            col_on_group_tint2: compute_group_tints[2].1,
+            col_group_tint3: compute_group_tints[3].0,
+            col_on_group_tint3: compute_group_tints[3].1,
+            col_group_tint4: compute_group_tints[4].0,
+            col_on_group_tint4: compute_group_tints[4].1,
+            col_group_tint5: compute_group_tints[5].0,
+            col_on_group_tint5: compute_group_tints[5].1,
         }
     }
+
+    pub fn group_tint(&self, group: usize) -> RGBA {
+        [
+            self.col_group_tint0,
+            self.col_group_tint1,
+            self.col_group_tint2,
+            self.col_group_tint3,
+            self.col_group_tint4,
+            self.col_group_tint5,
+        ][group % GROUP_TINT_COUNT]
+    }
+}
+
+fn to_hct(color: RGBA) -> Hct {
+    let channel = |value: f32| (value * 255.0).round() as u8;
+    Hct::new(Rgb::new(
+        channel(color.red()),
+        channel(color.green()),
+        channel(color.blue()),
+    ))
+}
+
+fn to_rgba(hct: Hct) -> RGBA {
+    let rgb: Rgb = hct.into();
+    RGBA::new(
+        rgb.red as f32 / 255.0,
+        rgb.green as f32 / 255.0,
+        rgb.blue as f32 / 255.0,
+        1.0,
+    )
+}
+
+fn compute_group_tints(m3: &M3) -> [(RGBA, RGBA); GROUP_TINT_COUNT] {
+    let container = to_hct(m3.primary_container);
+    let on_container = to_hct(m3.on_primary_container);
+    std::array::from_fn(|group| {
+        let rotate = |source: &Hct| {
+            let hue = sanitize_degrees_double(
+                source.get_hue() + 360.0 / GROUP_TINT_COUNT as f64 * group as f64,
+            );
+            let chroma = source.get_chroma().max(GROUP_TINT_MIN_CHROMA);
+            to_rgba(Hct::from(hue, chroma, source.get_tone()))
+        };
+        (rotate(&container), rotate(&on_container))
+    })
 }
 
 #[derive(Clone)]
@@ -989,6 +1062,31 @@ mod tests {
                 chosen_source,
                 "{accent:?} {is_shell_themed}"
             );
+        }
+    }
+
+    #[test]
+    fn group_tints_rotate_the_primary_container_hue_at_one_tone() {
+        for is_dark in [true, false] {
+            let mut m3 = M3::read(&Value::Null);
+            for (key, color) in
+                compute_m3_colors(Rgb::new(120, 40, 160), "scheme-tonal-spot", is_dark)
+            {
+                m3.set(&key, color);
+            }
+            let tints = compute_group_tints(&m3);
+            let container_tone = to_hct(m3.primary_container).get_tone();
+            let on_container_tone = to_hct(m3.on_primary_container).get_tone();
+            for (group, (container, on_container)) in tints.iter().enumerate() {
+                assert!((to_hct(*container).get_tone() - container_tone).abs() < 1.5);
+                assert!((to_hct(*on_container).get_tone() - on_container_tone).abs() < 1.5);
+                for other in &tints[group + 1..] {
+                    assert_ne!(container, &other.0);
+                }
+            }
+            let hue = to_hct(m3.primary_container).get_hue();
+            let rotated = to_hct(tints[3].0).get_hue();
+            assert!(((rotated - hue + 360.0) % 360.0 - 180.0).abs() < 12.0);
         }
     }
 

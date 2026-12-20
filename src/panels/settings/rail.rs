@@ -1,4 +1,3 @@
-use gtk4::gdk::RGBA;
 use gtk4::glib;
 use gtk4::graphene;
 use gtk4::gsk;
@@ -11,22 +10,23 @@ use crate::core::i18n::tr;
 use crate::core::{config, process};
 use crate::panels::settings::index::{Hit, Index};
 use crate::panels::settings::pages::PAGES;
-use crate::ui::anim::{self, EXPRESSIVE_EFFECTS, EXPRESSIVE_FAST, Tween};
-use crate::ui::theme::{SharedTheme, Theme, pixel_size, rounding, transparentize};
+use crate::panels::settings::segment::{self, Position, Segment};
+use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
+use crate::ui::theme::{GROUP_TINT_COUNT, SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::input::textfield::{Style, TextField};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::fixedwidth::FixedWidth;
-use crate::ui::widgets::layout::group::pointer_cursor;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
 const BASE: i32 = 56;
-const HIGHLIGHT_HEIGHT: i32 = 32;
-const GROUP_SPACING: i32 = 13;
-const SEPARATOR_MARGIN: i32 = 8;
-const LABEL_GAP: i32 = 20;
+const GROUP_SPACING: i32 = 12;
+const ICON_TILE_SIZE: i32 = 36;
+const ICON_TILE_RADIUS: f32 = 10.0;
+const LABEL_INSET: i32 = 6;
+const LABEL_GAP: i32 = 16;
 const MIN_WIDTH: i32 = 230;
 const SPACING: i32 = 10;
 const TOGGLE_SIZE: i32 = 40;
@@ -39,12 +39,9 @@ const FIELD_MARGIN: i32 = 4;
 const TAB_ICON: f64 = 24.0;
 const TAB_TEXT: i32 = 14;
 const WIDTH_MILLIS: f64 = 200.0;
-const HIGHLIGHT_MILLIS: f64 = 350.0;
-const FILL_MILLIS: f64 = 200.0;
 const COPY_NOTICE_DURATION: Duration = Duration::from_millis(1500);
 const EXPAND_ABOVE_WIDTH: i32 = 900;
 const RESULT_LIMIT: usize = 60;
-const RESULT_SPACING: i32 = 2;
 const RESULT_PADDING: i32 = 12;
 const RESULT_HEIGHT: i32 = 48;
 
@@ -62,23 +59,13 @@ const FAB: Look = Look {
 
 struct Tab {
     page: usize,
-    outer: gtk4::Box,
-    separator: gtk4::Widget,
-    button: gtk4::Overlay,
-    background: Paint,
+    segment: Rc<Segment>,
     icon: gtk4::Label,
     label: gtk4::Label,
     visual_width: i32,
-    fade: anim::Fade,
-    fill: Cell<Tween>,
     last_fill: Cell<f64>,
-    is_hovered: Cell<bool>,
-    is_down: Cell<bool>,
-    is_toggled: Cell<bool>,
     is_expanded: Cell<bool>,
-    is_ticking: Cell<bool>,
     tip: Rc<Tooltip>,
-    theme: SharedTheme,
 }
 
 pub struct Rail {
@@ -99,10 +86,9 @@ pub struct Rail {
     list: gtk4::Box,
     results_scroller: gtk4::ScrolledWindow,
     results: gtk4::Box,
+    result_segments: RefCell<Vec<Rc<Segment>>>,
     hits: RefCell<Vec<Hit>>,
     index: RefCell<Option<Index>>,
-    highlight: Paint,
-    highlight_y: Rc<anim::Motion>,
     tabs: Vec<Rc<Tab>>,
     current_page: Cell<usize>,
     should_reveal_current: Cell<bool>,
@@ -152,20 +138,14 @@ impl Rail {
         column.append(&search.root);
 
         let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        let highlight = Paint::new(|_, _, _| {});
-        let highlight_y = anim::Motion::new(&highlight, 0.0, HIGHLIGHT_MILLIS, EXPRESSIVE_FAST);
-        let stack = gtk4::Overlay::new();
-        stack.set_child(Some(&highlight));
-        stack.add_overlay(&list);
-        stack.set_measure_overlay(&list, true);
         let scroller = gtk4::ScrolledWindow::new();
         scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         scroller.set_vexpand(true);
-        scroller.set_child(Some(&stack));
+        scroller.set_child(Some(&list));
         crate::ui::widgets::input::flickable::follow_scroll_settings(&scroller);
         column.append(&scroller);
 
-        let results = gtk4::Box::new(gtk4::Orientation::Vertical, RESULT_SPACING);
+        let results = gtk4::Box::new(gtk4::Orientation::Vertical, segment::GAP);
         let results_scroller = gtk4::ScrolledWindow::new();
         results_scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
         results_scroller.set_vexpand(true);
@@ -176,7 +156,7 @@ impl Rail {
 
         let tabs: Vec<Rc<Tab>> = (0..PAGES.len()).map(|page| Tab::new(theme, page)).collect();
         for tab in &tabs {
-            list.append(&tab.outer);
+            list.append(&tab.segment.widget);
         }
         let widest = tabs.iter().map(|tab| tab.visual_width).max().unwrap_or(0);
 
@@ -211,10 +191,9 @@ impl Rail {
             list,
             results_scroller,
             results,
+            result_segments: RefCell::new(Vec::new()),
             hits: RefCell::new(Vec::new()),
             index: RefCell::new(None),
-            highlight: highlight.clone(),
-            highlight_y,
             tabs,
             current_page: Cell::new(0),
             should_reveal_current: Cell::new(false),
@@ -278,16 +257,8 @@ impl Rail {
                     }
                 }
             });
-            tab.button.add_controller(press_gesture);
+            tab.segment.widget.add_controller(press_gesture);
         }
-        highlight.set_draw({
-            let rail = Rc::downgrade(&rail);
-            move |snapshot, _, _| {
-                if let Some(rail) = rail.upgrade() {
-                    rail.draw_highlight(snapshot);
-                }
-            }
-        });
         rail.scroller.vadjustment().connect_changed({
             let rail = Rc::downgrade(&rail);
             move |_| {
@@ -325,9 +296,8 @@ impl Rail {
     pub fn set_current_page(&self, page: usize) {
         self.current_page.set(page);
         for tab in &self.tabs {
-            tab.set_toggled(tab.page == page);
+            tab.set_selected(tab.page == page);
         }
-        self.highlight.queue_draw();
         self.should_reveal_current.set(true);
         self.reveal_current();
     }
@@ -377,7 +347,6 @@ impl Rail {
             BASE
         };
         self.animate_width(target);
-        self.highlight.queue_draw();
     }
 
     fn animate_width(self: &Rc<Self>, target: i32) {
@@ -406,7 +375,6 @@ impl Rail {
             let tween = rail.width.get();
             let now = clock.frame_time();
             root.set_width(tween.value(now).round() as i32);
-            rail.highlight.queue_draw();
             if tween.is_running(now) {
                 return glib::ControlFlow::Continue;
             }
@@ -422,6 +390,7 @@ impl Rail {
         while let Some(child) = self.results.first_child() {
             self.results.remove(&child);
         }
+        self.result_segments.borrow_mut().clear();
         let hits = if is_searching {
             self.index
                 .borrow_mut()
@@ -436,19 +405,20 @@ impl Rail {
             empty_label.set_margin_top(RESULT_PADDING);
             self.results.append(&empty_label);
         }
-        for hit in hits.iter().take(RESULT_LIMIT) {
-            self.results.append(&self.result_row(hit));
+        let count = hits.len().min(RESULT_LIMIT);
+        for (index, hit) in hits.iter().take(count).enumerate() {
+            self.results
+                .append(&self.result_row(hit, Position::from_index(index, count)));
         }
         self.results_scroller.vadjustment().set_value(0.0);
         self.hits.replace(hits);
-        if !is_searching {
-            self.highlight.queue_draw();
-        }
     }
 
-    fn result_row(self: &Rc<Self>, hit: &Hit) -> RippleButton {
+    fn result_row(self: &Rc<Self>, hit: &Hit, position: Position) -> gtk4::Overlay {
         let lines = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         lines.set_valign(gtk4::Align::Center);
+        lines.set_margin_start(RESULT_PADDING);
+        lines.set_margin_end(RESULT_PADDING);
         let title = text::styled_sized(&hit.title, TAB_TEXT);
         text::set_color(&title, "colOnLayer1");
         title.set_xalign(0.0);
@@ -461,20 +431,42 @@ impl Rail {
             trail.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             lines.append(&Centered::filling_width(&trail));
         }
-        let button = RippleButton::new(&self.theme);
-        button.set_radius(rounding::SMALL as f64);
-        button.set_size_request(-1, RESULT_HEIGHT);
-        button.set_content(&lines, RESULT_PADDING, 0);
-        button.connect_clicked({
+        let segment = Segment::new(&self.theme, position, &lines);
+        segment.widget.set_size_request(-1, RESULT_HEIGHT);
+        let click = gtk4::GestureClick::new();
+        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        click.connect_released({
             let rail = Rc::downgrade(self);
             let hit = hit.clone();
-            move |_| {
-                if let Some(rail) = rail.upgrade() {
+            move |gesture, _, x, y| {
+                let is_inside = gesture.widget().is_some_and(|widget| widget.contains(x, y));
+                if let (true, Some(rail)) = (is_inside, rail.upgrade()) {
                     rail.choose(&hit);
                 }
             }
         });
-        button
+        segment.widget.add_controller(click);
+        segment.widget.set_focusable(true);
+        let key_controller = gtk4::EventControllerKey::new();
+        key_controller.connect_key_pressed({
+            let rail = Rc::downgrade(self);
+            let hit = hit.clone();
+            move |_, key, _, _| {
+                let is_activation = matches!(
+                    key,
+                    gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter | gtk4::gdk::Key::space
+                );
+                let Some(rail) = rail.upgrade().filter(|_| is_activation) else {
+                    return glib::Propagation::Proceed;
+                };
+                rail.choose(&hit);
+                glib::Propagation::Stop
+            }
+        });
+        segment.widget.add_controller(key_controller);
+        let widget = segment.widget.clone();
+        self.result_segments.borrow_mut().push(segment);
+        widget
     }
 
     fn copy_path(&self) {
@@ -501,55 +493,20 @@ impl Rail {
         }
         let tab = &self.tabs[self.current_page.get()];
         let adjustment = self.scroller.vadjustment();
-        let Some(bounds) = tab.button.compute_bounds(&self.list) else {
+        let Some(bounds) = tab.segment.widget.compute_bounds(&self.list) else {
             return;
         };
         if adjustment.page_size() <= 0.0 {
             return;
         }
         self.should_reveal_current.set(false);
-        let group_spacing = if tab.separator.is_visible() {
-            GROUP_SPACING as f64
-        } else {
-            0.0
-        };
-        let top = bounds.y() as f64 - group_spacing;
+        let top = bounds.y() as f64 - tab.segment.widget.margin_top() as f64;
         let bottom = (bounds.y() + bounds.height()) as f64;
         if top < adjustment.value() {
             adjustment.set_value(top);
         } else if bottom > adjustment.value() + adjustment.page_size() {
             adjustment.set_value(bottom - adjustment.page_size());
         }
-    }
-
-    fn draw_highlight(&self, snapshot: &gtk4::Snapshot) {
-        let tab = &self.tabs[self.current_page.get()];
-        let Some(bounds) = tab.button.compute_bounds(&self.list) else {
-            return;
-        };
-        let is_expanded = self.is_expanded.get();
-        let offset = if is_expanded {
-            0.0
-        } else {
-            ((BASE - HIGHLIGHT_HEIGHT) / 2) as f64
-        };
-        let target = bounds.y() as f64 + offset;
-        if (self.highlight_y.get() - target).abs() > f64::EPSILON && !self.highlight_y.is_running()
-        {
-            let motion = self.highlight_y.clone();
-            glib::idle_add_local_once(move || motion.to(target));
-        }
-        let height = if is_expanded { BASE } else { HIGHLIGHT_HEIGHT } as f32;
-        let width = if is_expanded {
-            (bounds.width() as i32).max(tab.visual_width)
-        } else {
-            BASE
-        } as f32;
-        let rect = graphene::Rect::new(0.0, self.highlight_y.get() as f32, width, height);
-        let theme = self.theme.borrow();
-        snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(rect, height.min(width) / 2.0));
-        snapshot.append_color(&theme.colors.col_secondary_container, &rect);
-        snapshot.pop();
     }
 }
 
@@ -560,62 +517,66 @@ fn expanded_width(widest: i32) -> i32 {
 impl Tab {
     fn new(theme: &SharedTheme, page: usize) -> Rc<Self> {
         let info = &PAGES[page];
-        let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        let separator = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-        separator.add_css_class("settings-rail-separator");
-        separator.set_size_request(-1, 1);
-        separator.set_margin_start(SEPARATOR_MARGIN);
-        separator.set_margin_end(SEPARATOR_MARGIN);
-        separator.set_margin_top((GROUP_SPACING - 1) / 2);
-        separator.set_margin_bottom(GROUP_SPACING - 1 - (GROUP_SPACING - 1) / 2);
-        separator.set_visible(info.starts_group);
-        outer.append(&separator);
+        let (group, position) = locate(page);
 
+        let tint = Paint::new({
+            let theme = theme.clone();
+            move |snapshot, width, height| {
+                let color = theme.borrow().colors.group_tint(group);
+                let rect = graphene::Rect::new(0.0, 0.0, width, height);
+                snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(rect, ICON_TILE_RADIUS));
+                snapshot.append_color(&color, &rect);
+                snapshot.pop();
+            }
+        });
+        tint.set_size_request(ICON_TILE_SIZE, ICON_TILE_SIZE);
         let icon = text::symbol(info.icon, TAB_ICON);
-        let icon_box = Centered::integral(&icon);
-        icon_box.set_size_request(BASE, HIGHLIGHT_HEIGHT);
-        icon_box.set_valign(gtk4::Align::Center);
+        text::set_color(
+            &icon,
+            &format!("colOnGroupTint{}", group % GROUP_TINT_COUNT),
+        );
+        let icon_tile = gtk4::Overlay::new();
+        icon_tile.set_child(Some(&tint));
+        icon_tile.add_overlay(&Centered::integral(&icon));
+        icon_tile.set_valign(gtk4::Align::Center);
+        icon_tile.set_margin_start((BASE - ICON_TILE_SIZE) / 2);
+        icon_tile.set_margin_end((BASE - ICON_TILE_SIZE) / 2);
+
         let name = tr(info.name);
         let label = text::styled_sized(&name, TAB_TEXT);
+        label.add_css_class("color-fade");
         text::set_color(&label, "colOnLayer1");
         label.set_valign(gtk4::Align::Center);
-        let visual_width = BASE + LABEL_GAP + label.measure(gtk4::Orientation::Horizontal, -1).1;
+        label.set_margin_start(LABEL_INSET);
+        let visual_width =
+            BASE + LABEL_INSET + label.measure(gtk4::Orientation::Horizontal, -1).1 + LABEL_GAP;
         let content = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         content.set_halign(gtk4::Align::Start);
-        content.append(&icon_box);
+        content.append(&icon_tile);
         content.append(&label);
 
-        let background = Paint::new(|_, _, _| {});
-        let button = gtk4::Overlay::new();
-        button.set_child(Some(&background));
-        button.add_overlay(&content);
-        button.set_measure_overlay(&content, true);
-        button.set_size_request(-1, BASE);
-        outer.append(&button);
-        pointer_cursor(button.upcast_ref());
+        let segment = Segment::new(theme, position, &content);
+        segment.widget.set_size_request(-1, BASE);
+        segment
+            .widget
+            .set_margin_top(match (page, info.starts_group) {
+                (0, _) => 0,
+                (_, true) => GROUP_SPACING,
+                (_, false) => segment::GAP,
+            });
 
-        let tip = Tooltip::new(&button, theme, tooltip::Kind::Styled);
+        let tip = Tooltip::new(&segment.widget, theme, tooltip::Kind::Styled);
         tip.set_text(&name);
 
         let tab = Rc::new(Tab {
             page,
-            outer,
-            separator: separator.upcast(),
-            button: button.clone(),
-            background: background.clone(),
+            segment: segment.clone(),
             icon,
             label,
             visual_width,
-            fade: anim::Fade::new(),
-            fill: Cell::new(Tween::new(0.0, FILL_MILLIS, EXPRESSIVE_EFFECTS)),
             last_fill: Cell::new(f64::NAN),
-            is_hovered: Cell::new(false),
-            is_down: Cell::new(false),
-            is_toggled: Cell::new(false),
             is_expanded: Cell::new(true),
-            is_ticking: Cell::new(false),
             tip,
-            theme: theme.clone(),
         });
 
         let motion_controller = gtk4::EventControllerMotion::new();
@@ -623,9 +584,7 @@ impl Tab {
             let tab = Rc::downgrade(&tab);
             move |_, _, _| {
                 if let Some(tab) = tab.upgrade() {
-                    tab.is_hovered.set(true);
                     tab.tip.show(!tab.is_expanded.get());
-                    tab.restyle(true);
                 }
             }
         });
@@ -633,60 +592,32 @@ impl Tab {
             let tab = Rc::downgrade(&tab);
             move |_| {
                 if let Some(tab) = tab.upgrade() {
-                    tab.is_hovered.set(false);
                     tab.tip.show(false);
-                    tab.restyle(true);
                 }
             }
         });
-        button.add_controller(motion_controller);
-        let click = gtk4::GestureClick::new();
-        click.connect_pressed({
+        segment.widget.add_controller(motion_controller);
+        segment.connect_fill({
             let tab = Rc::downgrade(&tab);
-            move |_, _, _, _| {
+            move |fill| {
                 if let Some(tab) = tab.upgrade() {
-                    tab.is_down.set(true);
-                    tab.restyle(true);
+                    tab.paint_fill(fill);
                 }
             }
         });
-        click.connect_released({
-            let tab = Rc::downgrade(&tab);
-            move |_, _, _, _| {
-                if let Some(tab) = tab.upgrade() {
-                    tab.is_down.set(false);
-                    tab.restyle(true);
-                }
-            }
-        });
-        click.connect_cancel({
-            let tab = Rc::downgrade(&tab);
-            move |_, _| {
-                if let Some(tab) = tab.upgrade() {
-                    tab.is_down.set(false);
-                    tab.restyle(true);
-                }
-            }
-        });
-        button.add_controller(click);
-
-        background.set_draw({
-            let tab = Rc::downgrade(&tab);
-            move |snapshot, width, height| {
-                if let Some(tab) = tab.upgrade() {
-                    tab.draw(snapshot, width, height);
-                }
-            }
-        });
-        tab.restyle(false);
         tab
     }
 
-    fn set_toggled(self: &Rc<Self>, is_toggled: bool) {
-        if self.is_toggled.replace(is_toggled) == is_toggled {
-            return;
-        }
-        self.restyle(true);
+    fn set_selected(&self, is_selected: bool) {
+        self.segment.set_selected(is_selected);
+        text::set_color(
+            &self.label,
+            if is_selected {
+                "m3onSecondaryContainer"
+            } else {
+                "colOnLayer1"
+            },
+        );
     }
 
     fn set_expanded(&self, is_expanded: bool) {
@@ -695,95 +626,60 @@ impl Tab {
         if is_expanded {
             self.tip.show(false);
         }
-        self.background.queue_draw();
     }
 
-    fn restyle(self: &Rc<Self>, should_animate: bool) {
-        let is_toggled = self.is_toggled.get();
-        self.icon.add_css_class("color-fade");
-        text::set_color(
-            &self.icon,
-            if is_toggled {
-                "m3onSecondaryContainer"
-            } else {
-                "colOnLayer1"
-            },
-        );
-        let target = self.target(&self.theme.borrow());
-        let now = self
-            .background
-            .frame_clock()
-            .map(|clock| clock.frame_time())
-            .unwrap_or_else(glib::monotonic_time);
-        let should_animate = should_animate && self.background.is_mapped();
-        self.fade.retarget(target, now, should_animate);
-        let mut fill = self.fill.get();
-        if should_animate {
-            fill.retarget(if is_toggled { 1.0 } else { 0.0 }, now);
-        } else {
-            fill.jump(if is_toggled { 1.0 } else { 0.0 });
-        }
-        self.fill.set(fill);
-        self.paint_fill(now);
-        self.background.queue_draw();
-        if self.is_ticking.replace(true) {
-            return;
-        }
-        let tab = Rc::downgrade(self);
-        self.background.add_tick_callback(move |background, clock| {
-            let Some(tab) = tab.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            let now = clock.frame_time();
-            background.queue_draw();
-            tab.paint_fill(now);
-            if tab.fade.is_running(now) || tab.fill.get().is_running(now) {
-                return glib::ControlFlow::Continue;
-            }
-            tab.is_ticking.set(false);
-            glib::ControlFlow::Break
-        });
-    }
-
-    fn paint_fill(&self, now: i64) {
-        let fill = (self.fill.get().value(now) * 10.0).round() / 10.0;
+    fn paint_fill(&self, fill: f64) {
+        let fill = (fill * 10.0).round() / 10.0;
         if self.last_fill.replace(fill) == fill {
             return;
         }
         text::set_symbol_font_weighted(&self.icon, TAB_ICON, fill, 400.0);
     }
+}
 
-    fn target(&self, theme: &Theme) -> RGBA {
-        if self.is_toggled.get() {
-            return transparentize(theme.colors.col_secondary_container, 1.0);
-        }
-        if self.is_down.get() {
-            return theme.colors.col_layer1_active;
-        }
-        if self.is_hovered.get() {
-            return theme.colors.col_layer1_hover;
-        }
-        transparentize(theme.colors.col_layer1_hover, 1.0)
-    }
+fn locate(page: usize) -> (usize, Position) {
+    let group = PAGES[..=page]
+        .iter()
+        .filter(|entry| entry.starts_group)
+        .count();
+    let start = PAGES[..=page]
+        .iter()
+        .rposition(|entry| entry.starts_group)
+        .unwrap_or(0);
+    let end = PAGES[page + 1..]
+        .iter()
+        .position(|entry| entry.starts_group)
+        .map_or(PAGES.len(), |offset| page + 1 + offset);
+    (group, Position::from_index(page - start, end - start))
+}
 
-    fn draw(&self, snapshot: &gtk4::Snapshot, width: f32, height: f32) {
-        let now = self
-            .background
-            .frame_clock()
-            .map(|clock| clock.frame_time())
-            .unwrap_or_else(glib::monotonic_time);
-        let Some(color) = self.fade.value(now) else {
-            return;
-        };
-        let rect = if self.is_expanded.get() {
-            graphene::Rect::new(0.0, 0.0, width.max(self.visual_width as f32), height)
-        } else {
-            let top = ((height - HIGHLIGHT_HEIGHT as f32) / 2.0).round();
-            graphene::Rect::new(0.0, top, BASE as f32, HIGHLIGHT_HEIGHT as f32)
-        };
-        let radius = rect.width().min(rect.height()) / 2.0;
-        snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(rect, radius));
-        snapshot.append_color(&color, &rect);
-        snapshot.pop();
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_split_into_groups_with_ends_marked() {
+        let mut groups: Vec<Vec<Position>> = Vec::new();
+        for page in 0..PAGES.len() {
+            let (group, position) = locate(page);
+            if group == groups.len() {
+                groups.push(Vec::new());
+            }
+            assert_eq!(group, groups.len() - 1);
+            groups[group].push(position);
+        }
+        for group in &groups {
+            assert_eq!(
+                *group,
+                (0..group.len())
+                    .map(|index| Position::from_index(index, group.len()))
+                    .collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(
+            groups.len(),
+            PAGES.iter().filter(|entry| entry.starts_group).count() + 1
+        );
+        assert!(groups.len() <= GROUP_TINT_COUNT);
     }
 }

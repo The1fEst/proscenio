@@ -154,6 +154,7 @@ A few more complete the set:
 | `colScrim` | `scrim` at 50 % alpha |
 | `colShadow` | `shadow` at 30 % alpha |
 | `colOutline`, `colOutlineVariant` | `outline`, `outline_variant` |
+| `colGroupTint0` to `colGroupTint5`, `colOnGroupTint0` to `colOnGroupTint5` | `primary_container` and `on_primary_container` with the hue turned by 60 degrees times the number and the chroma raised to at least 16, at the same tone |
 
 The media controls tint part of this set toward the album art: `Theme::adapted` gives the accent
 colors the art color's hue and saturation at their own lightness, then mixes the layer, ink and
@@ -249,7 +250,7 @@ previous run first.
 | Curve (`src/ui/anim.rs`) | Control points | Usual duration | Used for |
 |---|---|---|---|
 | `EXPRESSIVE_EFFECTS` | 0.34, 0.80, 0.34, 1.00 | 200 ms | Color and opacity fades, radius changes, icon fill, tooltips |
-| `EXPRESSIVE_FAST` | 0.42, 1.67, 0.21, 0.90 | 350 ms | Small moves: switch knobs, highlights in navigation rails |
+| `EXPRESSIVE_FAST` | 0.42, 1.67, 0.21, 0.90 | 350 ms | Small moves: switch knobs, the corner morph of navigation rail tiles |
 | `EXPRESSIVE_DEFAULT` | 0.38, 1.21, 0.22, 1.00 | 500 ms; 400 ms for a press | Moving and resizing whole elements, the bounce of a pressed group button |
 | `EMPHASIZED_DECEL` | 0.05, 0.7, 0.1, 1 | 400 ms | Things arriving: revealed rows, incoming notifications, progress values |
 | `EMPHASIZED` | two segments, below | 300 ms | Resizing |

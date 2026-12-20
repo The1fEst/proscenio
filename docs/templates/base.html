@@ -89,13 +89,16 @@
       </form>
       <div class="rail-results" id="search-results" aria-live="polite" hidden></div>
       <ul class="rail-tabs">
+        {%- set_global group_index = -1 %}
         {%- for group in config.extra.groups %}
         {%- set link = get_url(path="@/" ~ group.path) %}
-        {%- if group.starts_group %}
-        <li class="rail-separator" aria-hidden="true"></li>
-        {%- endif %}
+        {%- set_global is_first = loop.first or group.starts_group %}
+        {%- if is_first %}{% set_global group_index = group_index + 1 %}{% endif %}
+        {%- set_global is_last = loop.last %}
+        {%- if not loop.last %}{% set_global is_last = config.extra.groups[loop.index].starts_group | default(value=false) %}{% endif %}
+        {%- if is_first and is_last %}{% set_global position = "only" %}{% elif is_first %}{% set_global position = "first" %}{% elif is_last %}{% set_global position = "last" %}{% else %}{% set_global position = "middle" %}{% endif %}
         <li>
-          <a class="rail-tab" href="{{ link }}"{% if group.path == current_path %} aria-current="page"{% elif group.path == group_path %} aria-current="true"{% endif %}>
+          <a class="rail-tab" data-group="{{ group_index }}" data-position="{{ position }}" href="{{ link }}"{% if group.path == current_path %} aria-current="page"{% elif group.path == group_path %} aria-current="true"{% endif %}>
             {{<symbol name={group.icon} class="rail-tab-icon" />}}<span class="rail-tab-label">{{ group.name }}</span>
           </a>
         </li>

@@ -7,6 +7,7 @@ pub mod pages;
 mod rail;
 #[cfg(test)]
 mod scan;
+mod segment;
 #[cfg(test)]
 mod sources;
 

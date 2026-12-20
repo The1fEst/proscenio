@@ -49,7 +49,6 @@ path = "docs/_index.md"
 name = "Start here"
 icon = "rocket_launch"
 path = "docs/start-here.md"
-starts_group = true
 
 [[extra.groups.sections]]
 pages = [

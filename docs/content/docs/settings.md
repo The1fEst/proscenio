@@ -58,10 +58,16 @@ From the top:
 - **Config file** opens `~/.config/proscenio/config.toml` with `xdg-open`. A right click copies the
   file's path instead.
 - **The search field**, shown while the rail is expanded, finds pages and settings (see below).
-- **The pages**, in groups divided by a thin line: Quick; Wi-Fi, Network, Bluetooth; Displays, Sound,
-  Power, Multitasking, Appearance; Apps, Notifications, Search; Mouse & Touchpad, Keyboard, Devices;
-  Accessibility, Privacy & Security, System. A press selects a page, and the list scrolls to keep the
-  current one in view.
+- **The pages**, as a segmented list: each page is a tile with a 2 px gap to the next, and the groups
+  are set apart by a 12 px gap: Quick; Wi-Fi, Network, Bluetooth; Displays, Sound, Power,
+  Multitasking, Appearance; Apps, Notifications, Search; Mouse & Touchpad, Keyboard, Devices;
+  Accessibility, Privacy & Security, System. The tiles are `surface container` colored. The outer
+  corners of a group have a 16 px radius and the corners between tiles 4 px; a hovered tile rounds
+  to 12 px, a pressed or selected one to 16 px. The selected tile is filled with the secondary
+  container color. Each page's icon sits in a 36 px rounded tile tinted by its group: the primary
+  container color for the first group, and the same color with its hue turned by 60 degrees for each
+  group after it. A press selects a page, and the list scrolls to keep the current one in view.
+  Search results use the same tiles.
 
 ### Finding a setting
 

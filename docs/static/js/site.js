@@ -90,8 +90,6 @@ const card = document.querySelector(".card");
 const titleBarTitle = document.querySelector(".title-bar-title");
 const fab = document.querySelector(".fab");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const PILL_DURATION_MS = 350;
-const PILL_EASING = "cubic-bezier(0.42, 1.67, 0.21, 0.9)";
 let scroller = document.querySelector(".card-scroller");
 let hasUserInteracted = false;
 let saveTimer = 0;
@@ -137,25 +135,13 @@ function restoreScroll() {
   else scroller.scrollTop = 0;
 }
 
-function movePill(nextTabs) {
+function syncCurrentTab(nextTabs) {
   const tabs = [...rail.querySelectorAll(".rail-tab")];
-  const oldTab = tabs.find((tab) => tab.hasAttribute("aria-current"));
-  const oldTop = oldTab?.getBoundingClientRect().top;
-  railTabs.classList.add("no-transition");
   tabs.forEach((tab, index) => {
     const ariaCurrent = nextTabs[index]?.getAttribute("aria-current");
     if (ariaCurrent) tab.setAttribute("aria-current", ariaCurrent);
     else tab.removeAttribute("aria-current");
   });
-  const newTab = tabs.find((tab) => tab.hasAttribute("aria-current"));
-  const newTop = newTab?.getBoundingClientRect().top;
-  railTabs.classList.remove("no-transition");
-  if (!oldTab || !newTab || oldTab === newTab || reducedMotion.matches) return;
-  const offset = oldTop - newTop;
-  newTab.animate(
-    { translate: [`0 ${offset}px`, "0 0"] },
-    { duration: PILL_DURATION_MS, easing: PILL_EASING, pseudoElement: "::before" },
-  );
 }
 
 function showDocument(page) {
@@ -166,7 +152,7 @@ function showDocument(page) {
   const editUrl = page.querySelector(".fab")?.getAttribute("href");
   if (editUrl) fab.setAttribute("href", editUrl);
   else fab.removeAttribute("href");
-  movePill([...page.querySelectorAll(".rail-tab")]);
+  syncCurrentTab([...page.querySelectorAll(".rail-tab")]);
   card.replaceChildren(...page.querySelector(".card").childNodes);
   scroller = card.querySelector(".card-scroller");
   shownPath = location.pathname;
@@ -336,6 +322,12 @@ function rank(section, terms, query) {
   return score;
 }
 
+function getListPosition(index, count) {
+  if (count === 1) return "only";
+  if (index === 0) return "first";
+  return index === count - 1 ? "last" : "middle";
+}
+
 function showResults(query) {
   if (!sections) return;
   const isSearching = query.trim() !== "";
@@ -359,9 +351,10 @@ function showResults(query) {
     searchResults.append(emptyState);
     return;
   }
-  for (const hit of hits) {
+  hits.forEach((hit, index) => {
     const link = document.createElement("a");
     link.className = "search-result";
+    link.dataset.position = getListPosition(index, hits.length);
     link.href = hit.url;
     const title = document.createElement("span");
     title.className = "search-result-title";
@@ -374,7 +367,7 @@ function showResults(query) {
       link.append(trail);
     }
     searchResults.append(link);
-  }
+  });
 }
 
 function openResult(url) {
