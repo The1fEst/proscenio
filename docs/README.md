@@ -9,35 +9,52 @@ Published at **https://the1fest.github.io/proscenio/**.
 
 | Path | Holds |
 |---|---|
-| `docs/` | The written pages, as plain CommonMark |
-| `src/` | The landing page and the theme |
-| `static/img/` | The logo |
-| `sidebars.ts` | The order the pages appear in |
+| `content/docs/` | The written pages, as CommonMark with TOML front matter |
+| `content/_index.md` | The landing page's feature cards |
+| `config.toml` | The site settings, the rail's groups, the order of the pages and their icons |
+| `templates/` | The page layouts |
+| `static/css/site.css`, `static/js/site.js` | The theme, the rail and the search |
+| `static/img/` | The logo and the screenshots |
 
 ## Running it
 
+The site is built with [Zola](https://www.getzola.org/) 0.23.
+
 ```bash
-npm install
-npm start
+zola serve
 ```
 
-Node 20 or newer. `npm run build` produces the static site in `build/`, and `npm run serve` shows what
-was built. `npm run typecheck` checks the TypeScript.
+`zola build` produces the static site in `public/`, and `zola check --skip-external-links` checks it
+without writing it.
 
 ## Writing a page
 
-Pages are CommonMark (`markdown.format` is `md`, not MDX) with front matter for the title, the
-sidebar label and the description. Add a new page to `sidebars.ts`; nothing is picked up on its own.
-
-Links between pages are relative and keep the `.md` suffix, so they work both on the site and when
-reading the file on GitHub:
+Pages are CommonMark with front matter for the title and the description:
 
 ```markdown
-See [The sidebar](sidebar.md) and [IPC](ipc.md).
++++
+title = "The sidebar"
+description = "The panel on the right edge of the screen."
++++
 ```
 
-The build runs with `onBrokenLinks: 'throw'` and `onBrokenAnchors: 'throw'`, so a link that does not
-resolve fails it.
+Add a new page to its group in `config.toml`, with a Material Symbols icon name; the rail, the group
+page and the icon font are built from that list.
+
+Links between pages go through Zola's `@/` paths, so a link to a missing page or heading fails the
+build:
+
+```markdown
+See [The sidebar](@/docs/sidebar.md) and [IPC targets](@/docs/ipc.md#targets).
+```
+
+A note or a warning is a component:
+
+```markdown
+{% <admonition kind="note"> %}
+The text of the note.
+{% </admonition> %}
+```
 
 A page describes proscenio as it is: what the user sees, the setting that changes it, and how it
 works, checked against the source. Name the config key in `~/.config/proscenio/config.toml` where a
