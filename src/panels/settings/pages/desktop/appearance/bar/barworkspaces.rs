@@ -57,7 +57,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         "view_column",
         &tr("Workspaces shown"),
         "/bar/workspaces/shown",
-        10,
+        5,
         (1, 30),
         1,
     );

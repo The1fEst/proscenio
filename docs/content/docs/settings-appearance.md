@@ -444,7 +444,7 @@ A link row opens this subpage.
 | Show app icons | `bar.workspaces.showAppIcons` | off | |
 | Tint app icons | `bar.workspaces.monochromeIcons` | off | |
 | Nerd Font for workspace numbers | `bar.workspaces.useNerdFont` | off | |
-| Workspaces shown | `bar.workspaces.shown` | 10 | 1–30 |
+| Workspaces shown | `bar.workspaces.shown` | 5 | 1–30 |
 
 **Number style** stores the labels themselves in `bar.workspaces.numberMap`: Normal is an empty
 list, Han chars is 一 to 二十, and Roman is I to XX.

@@ -247,7 +247,7 @@ impl Config {
             workspaces_shown: bar
                 .pointer("/workspaces/shown")
                 .and_then(Value::as_i64)
-                .unwrap_or(10) as i32,
+                .unwrap_or(5) as i32,
             workspaces_show_app_icons: flag(&workspaces, "showAppIcons", false),
             workspaces_always_show_numbers: flag(&workspaces, "alwaysShowNumbers", false),
             workspaces_monochrome_icons: flag(&workspaces, "monochromeIcons", false),
@@ -664,6 +664,7 @@ mod tests {
         assert_eq!((config.corner_width, config.corner_height), (2, 2));
         assert!(config.corner_visualize);
         assert_eq!(config.corner_vertical_offset, 0);
+        assert_eq!(config.workspaces_shown, 5);
         assert!(!config.workspaces_show_app_icons);
         assert!(!config.workspaces_monochrome_icons);
         assert!(!config.tray_monochrome_icons);

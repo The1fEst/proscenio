@@ -128,15 +128,15 @@ The wallpaper moves along one axis. Its position along that axis is a fraction f
 | Widget movement | `widgetsFactor` | `1.2` | How far the widgets slide compared to the wallpaper. |
 
 **The workspace fraction.** Workspaces are counted in groups of `bar.workspaces.shown` (default
-10, the number of workspaces the bar shows). Let `last` be the higher of the active workspace and
+5, the number of workspaces the bar shows). Let `last` be the higher of the active workspace and
 the highest workspace that holds a window on this monitor; special workspaces do not count. The
 wallpaper then spans `ceil(last / shown) × shown` workspaces, and workspace `n` sits at
 `(n − 1) / (total − 1)`. With windows only on workspaces 1 to 4, workspace 1 is at the left end
-and workspace 10 at the right; once a window exists on workspace 11 or beyond, the span becomes 20
+and workspace 5 at the right; once a window exists on workspace 6 or beyond, the span becomes 10
 workspaces.
 
 **The sidebar nudge.** While the sidebar is open, `workspaceZoom / shown / 2` is added to the
-horizontal fraction: 0.0535 of the travel with the defaults.
+horizontal fraction: 0.107 of the travel with the defaults.
 
 The wallpaper slides to a new position over 600 ms with an ease-out cubic curve. It re-places
 itself when the sidebar opens or closes and each time the shell reads Hyprland's

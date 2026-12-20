@@ -13,19 +13,19 @@ Each bar follows the active workspace of its own screen.
 
 ## Which workspaces it shows
 
-The row has `bar.workspaces.shown` cells (10 by default). It shows the block of that many IDs that
-holds the screen's active workspace: with 10 cells, workspaces 1 to 10 while workspace 3 is active, 11
-to 20 while workspace 13 is. Moving into another block brings in the whole next block.
+The row has `bar.workspaces.shown` cells (5 by default). It shows the block of that many IDs that
+holds the screen's active workspace: with 5 cells, workspaces 1 to 5 while workspace 3 is active, 11
+to 15 while workspace 13 is. Moving into another block brings in the whole next block.
 
-Each cell is 26 px wide, so the default row is 260 px. On a [vertical bar](@/docs/bar.md) the cells stack
+Each cell is 26 px wide, so the default row is 130 px. On a [vertical bar](@/docs/bar.md) the cells stack
 into a column.
 
 ## A block of workspaces per display
 
 The same number sets Hyprland's workspace groups: each display keeps one block of
-`bar.workspaces.shown` workspaces, so its bar shows its own block. With the default of 10 and two
-displays, the main display holds workspaces 1 to 10 and starts on 1, the other display 11 to 20 and
-starts on 11.
+`bar.workspaces.shown` workspaces, so its bar shows its own block. With the default of 5 and two
+displays, the main display holds workspaces 1 to 5 and starts on 1, the other display 6 to 10 and
+starts on 6.
 
 The shell writes the rules that pin each block to its display to
 `~/.config/hypr/settings/appearance.lua`, and the Super + number, Super + Alt + number and
@@ -254,7 +254,7 @@ window](@/docs/settings-appearance.md), stored under `[bar.workspaces]` in
 | Show app icons | `showAppIcons` | `true` |
 | Tint app icons | `monochromeIcons` | `true` |
 | Nerd Font for workspace numbers | `useNerdFont` | `false` |
-| Workspaces shown | `shown` | `10`, from 1 to 30 |
+| Workspaces shown | `shown` | `5`, from 1 to 30 |
 | Number style | `numberMap` | `[]` |
 | Show games in the bar, on **Apps → Games** | `showGames` | `false` |
 
