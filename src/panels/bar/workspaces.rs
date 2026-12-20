@@ -38,7 +38,7 @@ const SPECIAL_TEXT_SIZE: f64 = BUTTON * 0.5;
 const SPECIAL_VERTICAL_SHARE: f64 = 1.35;
 const BLUR_MAX: f64 = 32.0;
 const BAND_OPACITY: f64 = 0.6;
-const GAMES_ICON: &str = "sports_esports";
+const GAMES_ICON: &str = "joystick";
 
 #[derive(Default)]
 struct State {
@@ -660,7 +660,7 @@ fn draw_games_icon(
         ),
     );
     let layout = pangocairo::functions::create_layout(cr);
-    layout.set_font_description(Some(&text::symbol_font(ICON_SIZE as f64, fill, 400.0)));
+    layout.set_font_description(Some(&text::symbol_font(ICON_SIZE as f64, 1.0, 400.0)));
     layout.set_text(GAMES_ICON);
     let (text_width, text_height) = layout.pixel_size();
     let (x, y, width, height) = look.place_games_cell(center, BUTTON);
