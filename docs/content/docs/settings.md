@@ -64,9 +64,8 @@ From the top:
   Accessibility, Privacy & Security, System. The tiles are `surface container` colored. The outer
   corners of a group have a 16 px radius and the corners between tiles 4 px; a hovered tile rounds
   to 12 px, a pressed or selected one to 16 px. The selected tile is filled with the secondary
-  container color. Each page's icon sits in a 36 px rounded tile tinted by its group: the primary
-  container color for the first group, and the same color with its hue turned by 60 degrees for each
-  group after it. A press selects a page, and the list scrolls to keep the current one in view.
+  container color. Each page's icon sits in a 36 px rounded tile in the primary
+  container color. A press selects a page, and the list scrolls to keep the current one in view.
   Search results use the same tiles.
 
 ### Finding a setting

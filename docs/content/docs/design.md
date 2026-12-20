@@ -154,7 +154,6 @@ A few more complete the set:
 | `colScrim` | `scrim` at 50 % alpha |
 | `colShadow` | `shadow` at 30 % alpha |
 | `colOutline`, `colOutlineVariant` | `outline`, `outline_variant` |
-| `colGroupTint0` to `colGroupTint5`, `colOnGroupTint0` to `colOnGroupTint5` | `primary_container` and `on_primary_container` with the hue turned by 60 degrees times the number and the chroma raised to at least 16, at the same tone |
 
 The media controls tint part of this set toward the album art: `Theme::adapted` gives the accent
 colors the art color's hue and saturation at their own lightness, then mixes the layer, ink and

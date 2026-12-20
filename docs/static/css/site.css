@@ -33,14 +33,6 @@
   --md-sys-color-error: light-dark(#ba1a1a, #ffb4ab);
   --md-sys-color-error-container: light-dark(#ffdad6, #93000a);
   --md-sys-color-on-error-container: light-dark(#93000a, #ffdad6);
-  --rail-tint-0: light-dark(#bee9ff, #004d65);
-  --rail-on-tint-0: light-dark(#004d65, #bee9ff);
-  --rail-tint-1: light-dark(#e3dfff, #454171);
-  --rail-on-tint-1: light-dark(#454171, #e3dfff);
-  --rail-tint-2: light-dark(#ffd8e9, #693651);
-  --rail-on-tint-2: light-dark(#693651, #ffd8e9);
-  --rail-tint-3: light-dark(#ffdcc9, #6c3a19);
-  --rail-on-tint-3: light-dark(#6c3a19, #ffdcc9);
   --md-sys-color-success: light-dark(#4f6354, #b5ccba);
   --md-sys-color-success-container: light-dark(#d1e8d5, #374b3e);
   --md-sys-color-on-success-container: light-dark(#0c1f13, #d1e9d6);
@@ -603,27 +595,6 @@ button {
   opacity: var(--state-pressed-opacity);
 }
 
-.rail-tab,
-.rail-tab[data-group='0'] {
-  --rail-tint: var(--rail-tint-0);
-  --rail-on-tint: var(--rail-on-tint-0);
-}
-
-.rail-tab[data-group='1'] {
-  --rail-tint: var(--rail-tint-1);
-  --rail-on-tint: var(--rail-on-tint-1);
-}
-
-.rail-tab[data-group='2'] {
-  --rail-tint: var(--rail-tint-2);
-  --rail-on-tint: var(--rail-on-tint-2);
-}
-
-.rail-tab[data-group='3'] {
-  --rail-tint: var(--rail-tint-3);
-  --rail-on-tint: var(--rail-on-tint-3);
-}
-
 .rail-tab-icon {
   position: relative;
   display: flex;
@@ -633,8 +604,8 @@ button {
   height: 36px;
   margin: 0 10px;
   border-radius: 10px;
-  background-color: var(--rail-tint);
-  color: var(--rail-on-tint);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
   transition: font-variation-settings 200ms var(--easing-expressive-effects);
 }
 

@@ -12,7 +12,7 @@ use crate::panels::settings::index::{Hit, Index};
 use crate::panels::settings::pages::PAGES;
 use crate::panels::settings::segment::{self, Position, Segment};
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
-use crate::ui::theme::{GROUP_TINT_COUNT, SharedTheme, pixel_size, rounding};
+use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
@@ -517,12 +517,12 @@ fn expanded_width(widest: i32) -> i32 {
 impl Tab {
     fn new(theme: &SharedTheme, page: usize) -> Rc<Self> {
         let info = &PAGES[page];
-        let (group, position) = locate(page);
+        let position = locate(page);
 
         let tint = Paint::new({
             let theme = theme.clone();
             move |snapshot, width, height| {
-                let color = theme.borrow().colors.group_tint(group);
+                let color = theme.borrow().colors.col_primary_container;
                 let rect = graphene::Rect::new(0.0, 0.0, width, height);
                 snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(rect, ICON_TILE_RADIUS));
                 snapshot.append_color(&color, &rect);
@@ -531,10 +531,7 @@ impl Tab {
         });
         tint.set_size_request(ICON_TILE_SIZE, ICON_TILE_SIZE);
         let icon = text::symbol(info.icon, TAB_ICON);
-        text::set_color(
-            &icon,
-            &format!("colOnGroupTint{}", group % GROUP_TINT_COUNT),
-        );
+        text::set_color(&icon, "colOnPrimaryContainer");
         let icon_tile = gtk4::Overlay::new();
         icon_tile.set_child(Some(&tint));
         icon_tile.add_overlay(&Centered::integral(&icon));
@@ -637,11 +634,7 @@ impl Tab {
     }
 }
 
-fn locate(page: usize) -> (usize, Position) {
-    let group = PAGES[..=page]
-        .iter()
-        .filter(|entry| entry.starts_group)
-        .count();
+fn locate(page: usize) -> Position {
     let start = PAGES[..=page]
         .iter()
         .rposition(|entry| entry.starts_group)
@@ -650,7 +643,7 @@ fn locate(page: usize) -> (usize, Position) {
         .iter()
         .position(|entry| entry.starts_group)
         .map_or(PAGES.len(), |offset| page + 1 + offset);
-    (group, Position::from_index(page - start, end - start))
+    Position::from_index(page - start, end - start)
 }
 
 #[cfg(test)]
@@ -660,13 +653,11 @@ mod tests {
     #[test]
     fn pages_split_into_groups_with_ends_marked() {
         let mut groups: Vec<Vec<Position>> = Vec::new();
-        for page in 0..PAGES.len() {
-            let (group, position) = locate(page);
-            if group == groups.len() {
+        for (page, info) in PAGES.iter().enumerate() {
+            if page == 0 || info.starts_group {
                 groups.push(Vec::new());
             }
-            assert_eq!(group, groups.len() - 1);
-            groups[group].push(position);
+            groups.last_mut().unwrap().push(locate(page));
         }
         for group in &groups {
             assert_eq!(
@@ -680,6 +671,5 @@ mod tests {
             groups.len(),
             PAGES.iter().filter(|entry| entry.starts_group).count() + 1
         );
-        assert!(groups.len() <= GROUP_TINT_COUNT);
     }
 }
