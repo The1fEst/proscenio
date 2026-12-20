@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn the_keyring_guide_is_a_documentation_page() {
-        let page = format!("docs/{KEYRING_GUIDE}.md");
+        let page = format!("docs/content/{KEYRING_GUIDE}.md");
         assert!(
             Path::new(env!("CARGO_MANIFEST_DIR")).join(&page).is_file(),
             "{page}"
