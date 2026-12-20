@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "关闭快捷键不会关闭的应用",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "只有关闭快捷键会跳过这些应用。程序坞、概览和标题栏仍可关闭它们",
   "Hide the on-screen display over games": "在游戏上方隐藏屏幕显示",
+  "Indicators to hide": "要隐藏的指示器",
   "Hide notifications over games": "在游戏上方隐藏通知",
   "Hide privacy indicators": "隐藏隐私指示器",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "全屏窗口遮住栏时，圆点会显示在栏所在的位置。栏中的指示块保持不变",

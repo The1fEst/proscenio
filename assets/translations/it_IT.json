@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "App che la scorciatoia di chiusura lascia aperte",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Solo la scorciatoia di chiusura le salta. Il dock, la panoramica e la barra del titolo le chiudono comunque",
   "Hide the on-screen display over games": "Nascondi i popup di sistema sopra i giochi",
+  "Indicators to hide": "Indicatori da nascondere",
   "Hide notifications over games": "Nascondi le notifiche sopra i giochi",
   "Hide privacy indicators": "Nascondi gli indicatori di privacy",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "I puntini compaiono dove si trova la barra mentre una finestra a schermo intero la copre. I chip nella barra restano",

@@ -21,7 +21,27 @@ pub const OSD_KEYBOARD_LAYOUT: &str = "/osd/keyboardLayout";
 pub const OSD_MICROPHONE: &str = "/osd/microphone";
 pub const OSD_AUDIO_OUTPUT: &str = "/osd/audioOutput";
 pub const OSD_POWER_PROFILE: &str = "/osd/powerProfile";
-pub const GAMES_HIDE_OSD: &str = "/games/hideOsd";
+pub const LEGACY_GAMES_HIDE_OSD: &str = "/games/hideOsd";
+pub const GAMES_HIDE_OSD_VOLUME: &str = "/games/hideOsdIndicators/volume";
+pub const GAMES_HIDE_OSD_BRIGHTNESS: &str = "/games/hideOsdIndicators/brightness";
+pub const GAMES_HIDE_OSD_KEYBOARD_BACKLIGHT: &str = "/games/hideOsdIndicators/keyboardBacklight";
+pub const GAMES_HIDE_OSD_CAPS_LOCK: &str = "/games/hideOsdIndicators/capsLock";
+pub const GAMES_HIDE_OSD_NUM_LOCK: &str = "/games/hideOsdIndicators/numLock";
+pub const GAMES_HIDE_OSD_KEYBOARD_LAYOUT: &str = "/games/hideOsdIndicators/keyboardLayout";
+pub const GAMES_HIDE_OSD_MICROPHONE: &str = "/games/hideOsdIndicators/microphone";
+pub const GAMES_HIDE_OSD_AUDIO_OUTPUT: &str = "/games/hideOsdIndicators/audioOutput";
+pub const GAMES_HIDE_OSD_POWER_PROFILE: &str = "/games/hideOsdIndicators/powerProfile";
+pub const GAMES_HIDE_OSD_ALL: [&str; 9] = [
+    GAMES_HIDE_OSD_VOLUME,
+    GAMES_HIDE_OSD_BRIGHTNESS,
+    GAMES_HIDE_OSD_KEYBOARD_BACKLIGHT,
+    GAMES_HIDE_OSD_CAPS_LOCK,
+    GAMES_HIDE_OSD_NUM_LOCK,
+    GAMES_HIDE_OSD_KEYBOARD_LAYOUT,
+    GAMES_HIDE_OSD_MICROPHONE,
+    GAMES_HIDE_OSD_AUDIO_OUTPUT,
+    GAMES_HIDE_OSD_POWER_PROFILE,
+];
 pub const GAMES_KEEP_SCREEN_ON: &str = "/games/keepScreenOn";
 pub const GAMES_HIDE_NOTIFICATIONS: &str = "/games/hideNotifications";
 pub const PRIVACY_DOTS_HIDE_SCOPE: &str = "/bar/hidePrivacyDots";
@@ -504,6 +524,36 @@ pub fn value_bool(pointer: &str, default: bool) -> bool {
         .unwrap_or(default)
 }
 
+fn is_osd_hidden_in(root: &Value, pointer: &str) -> bool {
+    root.pointer(pointer)
+        .and_then(Value::as_bool)
+        .or_else(|| root.pointer(LEGACY_GAMES_HIDE_OSD).and_then(Value::as_bool))
+        .unwrap_or(false)
+}
+
+pub fn is_osd_hidden_over_games(pointer: &str) -> bool {
+    root().is_some_and(|root| is_osd_hidden_in(&root, pointer))
+}
+
+fn are_all_osd_hidden_in(root: &Value) -> bool {
+    GAMES_HIDE_OSD_ALL
+        .iter()
+        .all(|pointer| is_osd_hidden_in(root, pointer))
+}
+
+pub fn are_all_osd_hidden_over_games() -> bool {
+    root().is_some_and(|root| are_all_osd_hidden_in(&root))
+}
+
+pub fn set_all_osd_hidden_over_games(is_hidden: bool) {
+    let mut entries: Vec<(&str, Value)> = GAMES_HIDE_OSD_ALL
+        .iter()
+        .map(|pointer| (*pointer, Value::Bool(is_hidden)))
+        .collect();
+    entries.push((LEGACY_GAMES_HIDE_OSD, Value::Null));
+    store_values(&entries);
+}
+
 pub fn value_i64(pointer: &str, default: i64) -> i64 {
     value(pointer)
         .and_then(|value| value.as_i64())
@@ -570,14 +620,22 @@ pub fn reset_renderer() {
 }
 
 pub fn store_value(pointer: &str, value: Value) {
-    let text = match std::fs::read_to_string(config_path()) {
+    store_values(&[(pointer, value)]);
+}
+
+fn store_values(entries: &[(&str, Value)]) {
+    let mut text = match std::fs::read_to_string(config_path()) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(_) => return,
     };
-    if let Some(text) = with_value(&text, pointer, &value) {
-        write(&text);
+    for (pointer, value) in entries {
+        let Some(edited_text) = with_value(&text, pointer, value) else {
+            return;
+        };
+        text = edited_text;
     }
+    write(&text);
 }
 
 pub fn replace_root(root: &Value) {
@@ -701,6 +759,50 @@ pub fn is_twelve_hour(time_format: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_indicator_is_hidden_over_games_by_its_own_key_else_by_the_old_key() {
+        for (root, expected) in [
+            (json!({}), false),
+            (json!({"games": {"hideOsd": false}}), false),
+            (json!({"games": {"hideOsd": true}}), true),
+            (
+                json!({"games": {"hideOsd": true, "hideOsdIndicators": {"volume": false}}}),
+                false,
+            ),
+            (
+                json!({"games": {"hideOsd": false, "hideOsdIndicators": {"volume": true}}}),
+                true,
+            ),
+        ] {
+            assert_eq!(
+                is_osd_hidden_in(&root, GAMES_HIDE_OSD_VOLUME),
+                expected,
+                "{root}"
+            );
+        }
+        let root = json!({"games": {"hideOsd": true, "hideOsdIndicators": {"volume": false}}});
+        assert!(is_osd_hidden_in(&root, GAMES_HIDE_OSD_CAPS_LOCK));
+    }
+
+    #[test]
+    fn the_general_state_is_on_only_when_every_indicator_is_hidden() {
+        let mut indicators = serde_json::Map::new();
+        for pointer in GAMES_HIDE_OSD_ALL {
+            let name = pointer.rsplit('/').next().unwrap();
+            indicators.insert(name.to_owned(), json!(true));
+        }
+        let mut root = json!({"games": {"hideOsdIndicators": indicators}});
+        assert!(are_all_osd_hidden_in(&root));
+        root["games"]["hideOsdIndicators"]["numLock"] = json!(false);
+        assert!(!are_all_osd_hidden_in(&root));
+        assert!(!are_all_osd_hidden_in(&json!({})));
+        assert!(are_all_osd_hidden_in(&json!({"games": {"hideOsd": true}})));
+        let partial = json!({"games": {"hideOsd": true, "hideOsdIndicators": {"numLock": false}}});
+        assert!(!are_all_osd_hidden_in(&partial));
+        let all_off = json!({"games": {"hideOsd": false}});
+        assert!(!are_all_osd_hidden_in(&all_off));
+    }
 
     #[test]
     fn a_time_format_with_an_am_pm_marker_is_twelve_hour() {

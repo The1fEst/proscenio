@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Kapatma kısayolunun açık bıraktığı uygulamalar",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Bunları yalnızca kapatma kısayolu atlar. Dock, genel bakış ve başlık çubuğu yine de kapatır",
   "Hide the on-screen display over games": "Oyunların üzerinde ekran üstü gösterimi gizle",
+  "Indicators to hide": "Gizlenecek göstergeler",
   "Hide notifications over games": "Oyunların üzerinde bildirimleri gizle",
   "Hide privacy indicators": "Gizlilik göstergelerini gizle",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Noktalar, tam ekran bir pencere çubuğu kapatırken çubuğun bulunduğu yerde görünür. Çubuktaki çipler kalır",

@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "אפליקציות שקיצור הסגירה משאיר פתוחות",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "רק קיצור הסגירה מדלג עליהן. הדוק, סקירת החלונות ופס הכותרת עדיין סוגרים אותן",
   "Hide the on-screen display over games": "הסתר את תצוגת המסך מעל משחקים",
+  "Indicators to hide": "חיוויים להסתרה",
   "Hide notifications over games": "הסתר התראות מעל משחקים",
   "Hide privacy indicators": "הסתר מחווני פרטיות",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "הנקודות מופיעות במקום שבו הסרגל נמצא כל עוד חלון במסך מלא מכסה אותו. השבבים בסרגל נשארים",

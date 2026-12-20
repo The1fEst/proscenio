@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Aplikasi yang dibiarkan terbuka oleh pintasan tutup",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Hanya pintasan tutup yang melewatinya. Dock, ikhtisar, dan bilah judul tetap menutupnya",
   "Hide the on-screen display over games": "Sembunyikan tampilan di layar di atas game",
+  "Indicators to hide": "Indikator yang disembunyikan",
   "Hide notifications over games": "Sembunyikan notifikasi di atas game",
   "Hide privacy indicators": "Sembunyikan indikator privasi",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Titik muncul di tempat bilah berada saat jendela layar penuh menutupinya. Chip di bilah tetap tampil",

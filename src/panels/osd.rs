@@ -74,6 +74,20 @@ impl Indicator {
         }
     }
 
+    fn hide_over_games_switch(self) -> &'static str {
+        match self {
+            Indicator::Volume => config::GAMES_HIDE_OSD_VOLUME,
+            Indicator::Brightness | Indicator::Gamma => config::GAMES_HIDE_OSD_BRIGHTNESS,
+            Indicator::KeyboardBacklight => config::GAMES_HIDE_OSD_KEYBOARD_BACKLIGHT,
+            Indicator::CapsLock => config::GAMES_HIDE_OSD_CAPS_LOCK,
+            Indicator::NumLock => config::GAMES_HIDE_OSD_NUM_LOCK,
+            Indicator::KeyboardLayout => config::GAMES_HIDE_OSD_KEYBOARD_LAYOUT,
+            Indicator::Microphone => config::GAMES_HIDE_OSD_MICROPHONE,
+            Indicator::AudioOutput => config::GAMES_HIDE_OSD_AUDIO_OUTPUT,
+            Indicator::PowerProfile => config::GAMES_HIDE_OSD_POWER_PROFILE,
+        }
+    }
+
     fn is_enabled(self) -> bool {
         self.switch()
             .is_none_or(|switch| config::value_bool(switch, true))
@@ -508,15 +522,14 @@ impl Osd {
                 move || osd.close_over_game()
             })
             .detach();
-        osd.games_watch
-            .replace(Some(watch::config(config::GAMES_HIDE_OSD, {
-                let osd = Rc::downgrade(&osd);
-                move || {
-                    if let Some(osd) = osd.upgrade() {
-                        osd.close_over_game();
-                    }
+        osd.games_watch.replace(Some(watch::config("/games", {
+            let osd = Rc::downgrade(&osd);
+            move || {
+                if let Some(osd) = osd.upgrade() {
+                    osd.close_over_game();
                 }
-            })));
+            }
+        })));
         services
             .states
             .on_osd_close({
@@ -552,7 +565,7 @@ impl Osd {
 
     fn is_hidden_over_game(&self, connector: &str) -> bool {
         is_hidden_by_game(
-            config::value_bool(config::GAMES_HIDE_OSD, false),
+            config::is_osd_hidden_over_games(self.current_indicator.get().hide_over_games_switch()),
             &self.services.games,
             connector,
         )
@@ -682,6 +695,15 @@ impl Osd {
 
     fn present(self: &Rc<Self>) {
         let indicator = self.current_indicator.get();
+        let shown_connector = self
+            .popup
+            .borrow()
+            .as_ref()
+            .map(|popup| popup.connector.clone());
+        if shown_connector.is_some_and(|connector| self.is_hidden_over_game(&connector)) {
+            self.hide();
+            return;
+        }
         let reading = self.read_indicator(indicator);
         if self.popup.borrow().is_none() {
             let Some(monitor) = focused_monitor() else {
@@ -983,6 +1005,33 @@ mod tests {
         for kind in [Indicator::Volume, Indicator::Brightness, Indicator::Gamma] {
             assert_eq!(kind.switch(), None, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn each_indicator_hides_over_games_by_one_key_and_gamma_follows_brightness() {
+        let kinds = [
+            Indicator::Volume,
+            Indicator::Brightness,
+            Indicator::KeyboardBacklight,
+            Indicator::CapsLock,
+            Indicator::NumLock,
+            Indicator::KeyboardLayout,
+            Indicator::Microphone,
+            Indicator::AudioOutput,
+            Indicator::PowerProfile,
+        ];
+        let mut keys: Vec<_> = kinds
+            .iter()
+            .map(|kind| kind.hide_over_games_switch())
+            .collect();
+        keys.sort_unstable();
+        let mut all = config::GAMES_HIDE_OSD_ALL;
+        all.sort_unstable();
+        assert_eq!(keys, all);
+        assert_eq!(
+            Indicator::Gamma.hide_over_games_switch(),
+            Indicator::Brightness.hide_over_games_switch()
+        );
     }
 
     #[test]

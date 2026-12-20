@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Ứng dụng mà phím tắt đóng để mở",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Chỉ phím tắt đóng bỏ qua chúng. Dock, tổng quan và thanh tiêu đề vẫn đóng được",
   "Hide the on-screen display over games": "Ẩn hiển thị trên màn hình khi có trò chơi",
+  "Indicators to hide": "Chỉ báo cần ẩn",
   "Hide notifications over games": "Ẩn thông báo khi có trò chơi",
   "Hide privacy indicators": "Ẩn chỉ báo quyền riêng tư",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Các chấm hiện ở vị trí của thanh khi một cửa sổ toàn màn hình che nó. Các chip trên thanh vẫn giữ nguyên",

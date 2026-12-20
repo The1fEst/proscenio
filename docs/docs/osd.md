@@ -92,10 +92,25 @@ It stays for `osd.timeout` milliseconds (default 1000), counted again from every
 setting is *Stays on screen for (ms)* on the **Notifications** page of the settings app, under
 *On-screen display* (see [System settings](settings-system.md)).
 
-With **Hide the on-screen display over games** (`games.hideOsd`, off by default) on, the indicator
-does not show on a monitor that has a [game on screen](settings-apps.md#games), and one that is
-showing there closes when the game appears. The `osdVolume` shortcuts and IPC functions show nothing
-there either. The volume, brightness and the other values still change.
+Each indicator has its own switch under **Indicators to hide** on the
+[Games](settings-apps.md#games) page, and an indicator whose switch is on does not show on a monitor
+that has a [game on screen](settings-apps.md#games); one that is showing there closes when the game
+appears. The `osdVolume` shortcuts and IPC functions follow the switch of the indicator they would
+show. The volume, brightness and the other values still change. Gamma follows the Brightness switch.
+
+| Indicator | Key |
+|---|---|
+| Volume | `games.hideOsdIndicators.volume` |
+| Brightness and gamma | `games.hideOsdIndicators.brightness` |
+| Keyboard brightness | `games.hideOsdIndicators.keyboardBacklight` |
+| Caps Lock | `games.hideOsdIndicators.capsLock` |
+| Num Lock | `games.hideOsdIndicators.numLock` |
+| Keyboard layout | `games.hideOsdIndicators.keyboardLayout` |
+| Microphone | `games.hideOsdIndicators.microphone` |
+| Audio output | `games.hideOsdIndicators.audioOutput` |
+| Power profile | `games.hideOsdIndicators.powerProfile` |
+
+A key that is not set takes the value of `games.hideOsd`, off by default.
 
 It closes early when:
 

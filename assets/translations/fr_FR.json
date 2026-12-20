@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Applications que le raccourci de fermeture laisse ouvertes",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Seul le raccourci de fermeture les ignore. Le dock, l'aperçu et la barre de titre les ferment toujours",
   "Hide the on-screen display over games": "Masquer l'affichage à l'écran sur les jeux",
+  "Indicators to hide": "Indicateurs à masquer",
   "Hide notifications over games": "Masquer les notifications sur les jeux",
   "Hide privacy indicators": "Masquer les indicateurs de confidentialité",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Les points s'affichent à l'emplacement de la barre tant qu'une fenêtre plein écran la recouvre. Les pastilles de la barre restent",

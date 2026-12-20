@@ -1,4 +1,5 @@
 pub mod classlist;
+pub mod osdindicators;
 
 use gtk4::prelude::*;
 use serde_json::Value;
@@ -99,6 +100,7 @@ struct Rows {
     content_switch: Rc<ConfigSwitch>,
     bar_switch: Rc<ConfigSwitch>,
     hide_osd_switch: Rc<ConfigSwitch>,
+    osd_indicators_button: RippleButton,
     hide_notifications_switch: Rc<ConfigSwitch>,
     keep_screen_on_switch: Rc<ConfigSwitch>,
     privacy_dots_section: gtk4::Box,
@@ -134,6 +136,9 @@ impl Rows {
         self.content_switch.set_enabled(is_enabled);
         self.bar_switch.set_enabled(is_enabled);
         self.hide_osd_switch.set_enabled(is_enabled);
+        self.osd_indicators_button.set_sensitive(is_enabled);
+        self.osd_indicators_button
+            .set_opacity(if is_enabled { 1.0 } else { DISABLED_OPACITY });
         self.hide_notifications_switch.set_enabled(is_enabled);
         self.keep_screen_on_switch.set_enabled(is_enabled);
         let root = Page::subsection_root(&self.privacy_dots_section);
@@ -220,12 +225,20 @@ pub fn build(context: &Context) -> Rc<Page> {
         "/bar/workspaces/showGames",
         false,
     );
-    let hide_osd_switch = page.config_switch(
+    let hide_osd_switch = page.switch(
         &games_section,
         "volume_off",
         &tr("Hide the on-screen display over games"),
-        config::GAMES_HIDE_OSD,
-        false,
+        config::set_all_osd_hidden_over_games,
+    );
+    hide_osd_switch.bind(config::are_all_osd_hidden_over_games);
+    page.refresh_on("/games", &hide_osd_switch);
+    let (osd_indicators_button, _) = page.link_row_with_button(
+        &games_section,
+        "",
+        &tr("Indicators to hide"),
+        "",
+        context.subpage_opener("osdindicators"),
     );
     let hide_notifications_switch = page.config_switch(
         &games_section,
@@ -287,6 +300,7 @@ pub fn build(context: &Context) -> Rc<Page> {
         content_switch,
         bar_switch,
         hide_osd_switch,
+        osd_indicators_button,
         hide_notifications_switch,
         keep_screen_on_switch,
         privacy_dots_section,

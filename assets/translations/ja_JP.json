@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "閉じるショートカットで閉じないアプリ",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "スキップされるのは閉じるショートカットだけです。ドック、概要、タイトルバーからは引き続き閉じられます",
   "Hide the on-screen display over games": "ゲームの上では画面表示を隠す",
+  "Indicators to hide": "隠すインジケーター",
   "Hide notifications over games": "ゲームの上では通知を隠す",
   "Hide privacy indicators": "プライバシーインジケーターを隠す",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "全画面ウィンドウがバーを覆っている間、バーのある位置にドットが表示されます。バーのチップはそのまま残ります",

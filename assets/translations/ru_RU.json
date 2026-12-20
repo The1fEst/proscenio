@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Приложения, которые не закрываются сочетанием клавиш",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Не действует только сочетание клавиш. Док, обзор и кнопка в заголовке окна закрывают их как обычно",
   "Hide the on-screen display over games": "Скрывать экранное отображение поверх игр",
+  "Indicators to hide": "Скрываемые индикаторы",
   "Hide notifications over games": "Скрывать уведомления поверх игр",
   "Hide privacy indicators": "Скрывать индикаторы приватности",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Точки показываются там, где находится панель, пока её закрывает полноэкранное окно. Значки в панели остаются",

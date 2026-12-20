@@ -338,7 +338,7 @@ pub struct Subpage {
     pub parent: &'static str,
 }
 
-pub const SUBPAGES: [Subpage; 58] = [
+pub const SUBPAGES: [Subpage; 59] = [
     Subpage {
         id: "volumelevels",
         title: "Volume Levels",
@@ -382,6 +382,11 @@ pub const SUBPAGES: [Subpage; 58] = [
     Subpage {
         id: "closekept",
         title: "Apps the close shortcut leaves open",
+        parent: "games",
+    },
+    Subpage {
+        id: "osdindicators",
+        title: "Indicators to hide",
         parent: "games",
     },
     Subpage {
@@ -751,6 +756,7 @@ pub fn build(id: &str, subpage: Option<&str>, context: &Context) -> Rc<Page> {
         "games" => games::build(context),
         "gamesincluded" => games::classlist::build(context, ClassList::Games),
         "gamesexcluded" => games::classlist::build(context, ClassList::Excluded),
+        "osdindicators" => games::osdindicators::build(context),
         "closekept" => games::classlist::build(context, ClassList::CloseShortcutKept),
         "shortcuts" => input::keyboard::shortcuts::build(context),
         "updates" => administration::system::updates::build(context),

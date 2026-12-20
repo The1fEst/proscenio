@@ -1782,6 +1782,7 @@
   "Apps the close shortcut leaves open": "Apps, die die Schließtaste offen lässt",
   "Only the close shortcut skips these. The dock, the overview and the title bar still close them": "Nur die Schließtaste überspringt diese. Das Dock, die Übersicht und die Titelleiste schließen sie weiterhin",
   "Hide the on-screen display over games": "Bildschirmanzeige über Spielen ausblenden",
+  "Indicators to hide": "Anzeigen zum Ausblenden",
   "Hide notifications over games": "Benachrichtigungen über Spielen ausblenden",
   "Hide privacy indicators": "Datenschutzanzeigen ausblenden",
   "The dots show where the bar sits while a fullscreen window covers it. The chips in the bar stay": "Die Punkte erscheinen dort, wo die Leiste sitzt, solange ein Vollbildfenster sie verdeckt. Die Chips in der Leiste bleiben",
