@@ -39,6 +39,7 @@ hl.window_rule({
 local terminal = hl.dsp.exec_cmd("proscenio ipc call terminal open")
 hl.bind("SUPER + Return", terminal, { description = "App: Terminal" })
 hl.bind("SUPER + T", terminal, { description = "App: Terminal" })
+hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("missioncenter"), { description = "App: Task manager" })
 
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Window: Close" })
 hl.bind("SUPER + W", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Toggle floating" })

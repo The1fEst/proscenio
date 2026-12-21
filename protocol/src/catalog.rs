@@ -116,6 +116,7 @@ pub const GROUPS: &[Group] = &[
             Feature::new("Events in the calendar panel", &["evolution-data-server"]),
             Feature::new("Math results in the launcher", &["libqalculate"]),
             Feature::new("Flatpak apps in the updates", &["flatpak"]),
+            Feature::new("The task manager on Ctrl+Shift+Esc", &["mission-center"]),
         ],
     },
 ];

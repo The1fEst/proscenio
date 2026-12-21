@@ -197,6 +197,7 @@ A `hyprland.lua` that [loads the defaults](@/docs/installing.md#hyprlands-config
 | Keys | Does |
 |---|---|
 | Super + Return, Super + T | Opens the terminal of [**Terminal**](@/docs/settings-apps.md#terminal), through `proscenio ipc call terminal open` |
+| Ctrl + Shift + Esc | Opens the task manager, `missioncenter` |
 | Super + Q | Closes the window |
 | Super + W | Toggles floating |
 | Super + D | Toggles fullscreen |

@@ -1768,6 +1768,7 @@
   "Events in the calendar panel": "カレンダーパネルの予定",
   "Math results in the launcher": "ランチャーの計算結果",
   "Flatpak apps in the updates": "アップデートに含まれる Flatpak アプリ",
+  "The task manager on Ctrl+Shift+Esc": "Ctrl+Shift+Esc のタスクマネージャー",
   "Could not check the packages": "パッケージを確認できませんでした",
   "The system may be out of date. Update it first, then install again.": "システムが最新でない可能性があります。先に更新してから、もう一度インストールしてください。",
   "Games": "ゲーム",

@@ -1768,6 +1768,7 @@
   "Events in the calendar panel": "日历面板中的事件",
   "Math results in the launcher": "启动器中的计算结果",
   "Flatpak apps in the updates": "更新中的 Flatpak 应用",
+  "The task manager on Ctrl+Shift+Esc": "Ctrl+Shift+Esc 打开任务管理器",
   "Could not check the packages": "无法检查软件包",
   "The system may be out of date. Update it first, then install again.": "系统可能已过时。请先更新系统，然后重新安装。",
   "Games": "游戏",
