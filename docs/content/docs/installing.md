@@ -189,7 +189,9 @@ defaults.
 
 The shell does this only while `defaults.lua` and `bindlibrary.lua` are both installed.
 
-The [default config](@/docs/hyprland.md#default-config) is `defaults.lua` in the package.
+The [default config](@/docs/hyprland.md#default-config) is `defaults.lua` in the package, and it loads
+`shell.lua`, the shell's own [layer rules and binds](@/docs/hyprland.md#shell-rules-and-binds). A config of
+your own loads `shell.lua` itself.
 
 `binds.lua` also holds the Super + number, Super + Alt + number and Ctrl + Super + arrow binds of the
 [workspace groups](@/docs/hyprland.md#workspace-groups), so the config binds none of those keys, the

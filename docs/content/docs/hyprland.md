@@ -182,12 +182,13 @@ files at start writes nothing while any of them cannot be read.
 
 ### Default config
 
-The package installs `/usr/share/proscenio/hyprland/defaults.lua` and `bindlibrary.lua` next to it.
+The package installs `/usr/share/proscenio/hyprland/defaults.lua`, `bindlibrary.lua` and `shell.lua`.
 A `hyprland.lua` that [loads the defaults](@/docs/installing.md#hyprlands-config) gets, before the files of
 `~/.config/hypr/settings/`:
 
 - the bind library, which defines `rebind`, `alsobind`, `unbind` and the `shortcut` function that the
   changed-shortcut lines of `binds.lua` call;
+- `shell.lua`, the rules and binds the shell needs from Hyprland (see [Shell rules and binds](#shell-rules-and-binds));
 - a monitor rule that uses each display's preferred mode and scale, gaps of 4 and 8, a border of 2,
   rounding of 10, the dwindle layout, the `us` layout, natural scrolling on touchpads, a
   three-finger horizontal swipe between workspaces, a rule that ignores maximize requests, and no
@@ -201,17 +202,42 @@ A `hyprland.lua` that [loads the defaults](@/docs/installing.md#hyprlands-config
 | Super + Q | Closes the window |
 | Super + W | Toggles floating |
 | Super + D | Toggles fullscreen |
-| Super + F | With the [title bar plugin](@/docs/title-bars.md#fullscreen-toggle) loaded: stretches a floating window over the work area and puts it back, and switches the workspace of a tiled window to `monocle` and back. Without it: toggles Hyprland's maximized state of the window |
 | Super + J | Toggles the dwindle split |
 | Super + P | Pins the window |
 | Super + arrows | Focuses the window in that direction |
-| Super + Shift + arrows | Moves the window in that direction |
+| Super + Shift + Up, Super + Shift + Down | Moves the window in that direction |
 | Super + left mouse button, dragging | Moves the window |
 | Super + right mouse button, dragging | Resizes the window |
 
 The [default keys](@/docs/shortcuts.md#default-keys) of the shell and the workspace number keys come from
 `binds.lua` as before. A change in the settings window is written to `settings/` and wins over these
 defaults.
+
+### Shell rules and binds
+
+`/usr/share/proscenio/hyprland/shell.lua` holds what the shell needs from Hyprland whatever the rest
+of the config is:
+
+- layer rules for the `proscenio:*` namespaces: blur behind every shell surface and its popups, the
+  opening animation of the bar, dock, cheatsheet, on-screen keyboard, notification popups, screen corners,
+  reload popup and right sidebar, no animation for the action center, overview, overlay, polkit prompt,
+  region selector, screenshot and session screen, and the alpha threshold of the popups, media controls,
+  volume mixer, overlay and session screen;
+- a window rule, `float-proscenio-settings`, that floats and centers the [settings window](@/docs/settings.md);
+- Super + F: with the [title bar plugin](@/docs/title-bars.md#fullscreen-toggle) loaded, stretches a
+  floating window over the work area and puts it back, and switches the workspace of a tiled window to
+  `monocle` and back; without it, toggles Hyprland's maximized state of the window;
+- Super + Shift + Left and Super + Shift + Right: cycle to the previous or next window, repeating while held.
+  In a `monocle` workspace they use the layout's `cycleprev` and `cyclenext`, which raise the window they focus.
+
+The default config loads the file. A config of your own loads it the same way, before its own rules so
+they can override it:
+
+```lua
+if io.open("/usr/share/proscenio/hyprland/shell.lua") then
+    dofile("/usr/share/proscenio/hyprland/shell.lua")
+end
+```
 
 ### Options
 

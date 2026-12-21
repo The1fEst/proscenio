@@ -1,4 +1,5 @@
 dofile("/usr/share/proscenio/hyprland/bindlibrary.lua")
+dofile("/usr/share/proscenio/hyprland/shell.lua")
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
@@ -44,20 +45,15 @@ hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("missioncenter"), { description
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Window: Close" })
 hl.bind("SUPER + W", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Toggle floating" })
 hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Window: Fullscreen" })
-hl.bind("SUPER + F", function()
-    if hl.plugin and hl.plugin.proscenio_hyprland then
-        hl.plugin.proscenio_hyprland.toggle_fullscreen()
-    else
-        hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
-    end
-end, { description = "Window: Maximize" })
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"), { description = "Window: Toggle split" })
 hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Window: Pin" })
 
 for _, direction in ipairs({ "left", "right", "up", "down" }) do
     local key = direction:sub(1, 1):upper() .. direction:sub(2)
     hl.bind("SUPER + " .. key, hl.dsp.focus({ direction = direction }), { description = "Window: Focus " .. direction })
-    hl.bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ direction = direction }), { description = "Window: Move " .. direction })
+    if direction == "up" or direction == "down" then
+        hl.bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ direction = direction }), { description = "Window: Move " .. direction })
+    end
 end
 
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Window: Drag" })
