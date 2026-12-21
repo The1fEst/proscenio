@@ -35,6 +35,13 @@ hl.window_rule({
     center = true,
 })
 
+hl.window_rule({
+    name = "float-proscenio-welcome",
+    match = { title = "^proscenio Welcome$" },
+    float = true,
+    center = true,
+})
+
 hl.bind("SUPER + F", function()
     if hl.plugin and hl.plugin.proscenio_hyprland then
         hl.plugin.proscenio_hyprland.toggle_fullscreen()
