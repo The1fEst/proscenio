@@ -70,6 +70,7 @@ source "$INSTALLER/answers.sh"
 source "$INSTALLER/computer.sh"
 source "$INSTALLER/conversion.sh"
 source "$INSTALLER/cachyos.sh"
+source "$INSTALLER/omarchy.sh"
 source "$INSTALLER/easy-anti-cheat.sh"
 
 STEP=
@@ -113,10 +114,50 @@ check_computer() {
   elif is_opened_by_tpm; then
     has_usable_tpm || fail "The TPM 2 could not open a test volume. Nothing was changed."
   fi
+  if is_omarchy_kernel; then
+    check_omarchy_packages
+    return
+  fi
   rank_mirrors
   if is_cachyos_kernel; then
     check_cachyos_packages
   fi
+}
+
+trust_signing_keys() {
+  local owner=$1
+  local source=$2
+  local keys=()
+  local attempt
+  shift 2
+  while (($#)) && [[ $1 != -- ]]; do
+    keys+=("$1")
+    shift
+  done
+  shift
+  systemctl start pacman-init.service || true
+  for attempt in {1..3}; do
+    if timeout 60 pacman-key "$@"; then
+      pacman-key --lsign-key "${keys[@]}" ||
+        fail "The signing key of $owner could not be trusted. Nothing was changed. Choose another kernel."
+      return
+    fi
+  done
+  fail "The signing key of $owner could not be read from $source in $attempt attempts." \
+    "Nothing was changed. Try again or choose another kernel."
+}
+
+check_repository_packages() {
+  local owner=$1
+  local names packages
+  local options=(--config "$2" --dbpath "$3")
+  pacman "${options[@]}" -Sy ||
+    fail "The repositories of $owner could not be read. Nothing was changed. Try again or choose another kernel."
+  names=$(list_packages)
+  mapfile -t packages <<<"$names"
+  pacman "${options[@]}" -S --print --noconfirm "${packages[@]}" >/dev/null ||
+    fail "The packages of $owner and Arch Linux do not fit together at the moment. Nothing was changed." \
+      "Try again later or choose another kernel."
 }
 
 fetch_rate_mirrors() {
@@ -559,7 +600,7 @@ list_nvidia_packages() {
   case $KERNEL in
     linux) echo nvidia-open ;;
     linux-lts) echo nvidia-open-lts ;;
-    linux-cachyos*) echo "$KERNEL-nvidia-open" ;;
+    linux-cachyos* | linux-omarchy*) echo "$KERNEL-nvidia-open" ;;
     *) echo "nvidia-open-dkms $KERNEL-headers" ;;
   esac
   echo nvidia-utils libva-nvidia-driver
@@ -593,6 +634,8 @@ list_packages() {
   fi
   if is_cachyos_kernel; then
     packages+=("${CACHYOS_PACKAGES[@]}")
+  elif is_omarchy_kernel; then
+    packages+=("${OMARCHY_PACKAGES[@]}")
   fi
   if is_eac_kernel; then
     packages+=("${EAC_PACKAGES[@]}")
@@ -605,6 +648,8 @@ install_base() {
   local pacman_config=/etc/pacman.conf
   if is_cachyos_kernel; then
     pacman_config=$CACHYOS_PACMAN_CONFIG
+  elif is_omarchy_kernel; then
+    pacman_config=$OMARCHY_PACMAN_CONFIG
   fi
   names=$(list_packages)
   mapfile -t packages <<<"$names"
@@ -621,6 +666,10 @@ install_base() {
     fi
     add_cachyos_repositories "$TARGET/etc/pacman.conf" "$(find_cpu_level)"
     run_in_target pacman-key --populate cachyos
+  elif is_omarchy_kernel; then
+    write_omarchy_mirror_list "$TARGET/etc/pacman.d/mirrorlist"
+    add_omarchy_repository "$TARGET/etc/pacman.conf"
+    run_in_target pacman-key --populate omarchy
   fi
 }
 

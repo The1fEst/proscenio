@@ -106,6 +106,14 @@ write_cachyos_mirror_lists() {
   echo "  write the mirror lists of CachyOS to $1" >&2
 }
 
+add_omarchy_repository() {
+  echo "  add the Omarchy repository to ${1#"$TARGET"}" >&2
+}
+
+write_omarchy_mirror_list() {
+  echo "  write the mirror of Omarchy to ${1#"$TARGET"}" >&2
+}
+
 rank_mirrors() {
   echo "  rank the mirrors of the ISO" >&2
   if is_cachyos_kernel; then
@@ -172,6 +180,12 @@ check_computer() {
   fi
   if is_eac_kernel; then
     check_eac_requirements
+  fi
+  if is_omarchy_kernel; then
+    OMARCHY_DIRECTORY=$SCRATCH/omarchy
+    OMARCHY_PACMAN_CONFIG=$OMARCHY_DIRECTORY/pacman.conf
+    check_omarchy_packages
+    return
   fi
   rank_mirrors
   if is_cachyos_kernel; then

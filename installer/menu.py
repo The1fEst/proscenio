@@ -170,6 +170,11 @@ class InstallerApp(App[ExitAction]):
         kernel = self.answers.kernel
         if not self.is_conversion and not kernel.can_hibernate:
             return f"{text}The kernel {kernel.name} cannot hibernate, so the file only has to relieve the memory."
+        if not self.is_conversion and self.answers.has_secure_boot and not kernel.can_hibernate_with_secure_boot:
+            return (
+                f"{text}The kernel {kernel.name} cannot hibernate with Secure Boot on, so the file only has to "
+                "relieve the memory."
+            )
         return (
             f"{text}To hibernate it has to hold the memory in use, with an NVIDIA card its video memory too."
         )
@@ -186,6 +191,9 @@ class InstallerApp(App[ExitAction]):
                 "and the boot loader, but nothing signs the initramfs and the boot entry. "
                 f"{self.answers.encryption.unsigned_boot_risk}"
             )
+        kernel = self.answers.kernel
+        if not self.is_conversion and not kernel.can_hibernate_with_secure_boot:
+            reason = f"{reason} With it the kernel {kernel.name} cannot hibernate."
         if self.has_enrolled_keys:
             return f"{reason}\n\nThe firmware has the keys of this system, so its boot files stay signed."
         if not self.has_secure_boot_tools:

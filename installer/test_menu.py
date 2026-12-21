@@ -206,7 +206,7 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             await self.open_item(pilot, "Host name")
             await pilot.press("ctrl+u", *"pc", "enter")
             await self.open_item(pilot, "Kernel")
-            await pilot.press("end", "enter", "end", "enter")
+            await pilot.press("end", "up", "enter", "end", "enter")
             self.assertEqual(app.answers.kernel.name, "linux-cachyos-lts")
             await self.open_item(pilot, "Kernel")
             for _ in range(2):
@@ -351,7 +351,7 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
         async with app.run_test(size=(80, 25)) as pilot:
             self.assertFalse(app.answers.has_secure_boot)
             await self.open_item(pilot, "Kernel")
-            await pilot.press("end", "enter", "down", "enter")
+            await pilot.press("end", "up", "enter", "down", "enter")
             self.assertEqual(app.answers.kernel.name, "linux-cachyos-eac")
             self.assertTrue(app.answers.has_secure_boot)
             await self.open_item(pilot, "Secure Boot")
@@ -362,11 +362,27 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             await pilot.press("home", "enter")
             self.assertFalse(app.answers.has_secure_boot)
 
+    async def test_omarchy_kernel_cannot_hibernate_with_secure_boot(self) -> None:
+        app = self.create_app()
+        async with app.run_test(size=(80, 25)) as pilot:
+            await self.open_item(pilot, "Kernel")
+            await pilot.press("end", "enter", "enter")
+            self.assertEqual(app.answers.kernel.name, "linux-omarchy")
+            await self.open_item(pilot, "Swap")
+            self.assertNotIn("linux-omarchy cannot", self.read_screen(app))
+            await pilot.press("escape")
+            await self.open_item(pilot, "Secure Boot")
+            self.assertIn("hibernate", self.read_screen(app))
+            await pilot.press("home", "enter")
+            self.assertTrue(app.answers.has_secure_boot)
+            await self.open_item(pilot, "Swap")
+            self.assertIn("linux-omarchy cannot", self.read_screen(app))
+
     async def test_eac_kernel_needs_a_tpm(self) -> None:
         app = self.create_app(replace(COMPUTER, has_tpm=False))
         async with app.run_test(size=(80, 25)) as pilot:
             await self.open_item(pilot, "Kernel")
-            await pilot.press("end", "enter", "down", "enter")
+            await pilot.press("end", "up", "enter", "down", "enter")
             await pilot.pause()
             self.assertEqual(app.answers.kernel.name, "linux")
             self.assertIn("It cannot be chosen", self.read_screen(app))

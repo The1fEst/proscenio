@@ -42,6 +42,9 @@ disk.img1 : start=        2048, size=      409600, type=C12A7328-F81F-11D2-BA4B-
 """
 
 
+PACMAN_INCLUDES_MIRROR_LIST = (
+    Path("/etc/pacman.conf").is_file() and "Include = /etc/pacman.d/mirrorlist" in Path("/etc/pacman.conf").read_text()
+)
 UNSTUBBED_COMMANDS = ("systemctl", "pacman", "pacman-key", "pacstrap", "mount", "umount", "arch-chroot")
 
 
@@ -84,6 +87,7 @@ class AnswersTest(unittest.TestCase):
         ("is_kernel", "linux-lts"),
         ("is_kernel", "linux-cachyos-lts"),
         ("is_kernel", "linux-cachyos-eac"),
+        ("is_kernel", "linux-omarchy-muqss"),
         ("is_dotfiles", "none"),
         ("is_dotfiles", "hypr-dots"),
     ]
@@ -293,6 +297,9 @@ list_packages
             ("linux-cachyos", {"linux-cachyos-nvidia-open"}),
             ("linux-cachyos-lts", {"linux-cachyos-lts-nvidia-open"}),
             ("linux-cachyos-eac", {"linux-cachyos-eac-nvidia-open"}),
+            ("linux-omarchy", {"linux-omarchy-nvidia-open"}),
+            ("linux-omarchy-eevdf", {"linux-omarchy-eevdf-nvidia-open"}),
+            ("linux-omarchy-muqss", {"linux-omarchy-muqss-nvidia-open"}),
         ):
             with self.subTest(kernel=kernel):
                 packages = run_bash(script, kernel).stdout.split()
@@ -446,16 +453,23 @@ cat "$1"/cachyos{,-v3,-v4}-mirrorlist
         )
         self.assertEqual(lines[2:], self.OLD_SERVERS + self.build_cachyos_lists(self.OLD_SERVERS))
 
-    def test_mirrors_are_ranked_before_the_packages_of_cachyos_are_checked(self) -> None:
+    def test_kernel_decides_about_ranking_and_checking_packages(self) -> None:
         script = """
-KERNEL=linux-cachyos ENCRYPTION=password
+KERNEL=$1 ENCRYPTION=password
 claim_computer() { :; }
 check_network() { :; }
 rank_mirrors() { echo ranked; }
-check_cachyos_packages() { echo checked; }
+check_cachyos_packages() { echo "checked CachyOS"; }
+check_omarchy_packages() { echo "checked Omarchy"; }
 check_computer
 """
-        self.assertEqual(run_bash(script).stdout.splitlines(), ["ranked", "checked"])
+        for kernel, lines in (
+            ("linux-cachyos", ["ranked", "checked CachyOS"]),
+            ("linux-omarchy", ["checked Omarchy"]),
+            ("linux", ["ranked"]),
+        ):
+            with self.subTest(kernel=kernel):
+                self.assertEqual(run_bash(script, kernel).stdout.splitlines(), lines)
 
 
 class PackageInstallationTest(unittest.TestCase):
@@ -492,6 +506,34 @@ install_base
             with self.subTest(kernel=kernel, has_ranked_mirrors=has_ranked_mirrors):
                 result = self.install(kernel, has_ranked_mirrors, 0)
                 self.assertEqual("lists /mnt/etc/pacman.d" in result.stdout, is_written, result.stderr)
+
+    def test_omarchy_repository_goes_to_the_new_system(self) -> None:
+        script = """
+TARGET=/mnt KERNEL=$1 PACSTRAP_ATTEMPTS=1
+list_packages() { echo base; }
+systemctl() { :; }
+pacman() { :; }
+pacstrap() { echo "pacstrap $*"; }
+write_omarchy_mirror_list() { echo "mirror list $1"; }
+add_omarchy_repository() { echo "repository $1"; }
+run_in_target() { echo "$*"; }
+install_base
+"""
+        for kernel, lines in (
+            (
+                "linux-omarchy",
+                [
+                    "pacstrap -C /run/install-arch/omarchy/pacman.conf -K /mnt base",
+                    "mirror list /mnt/etc/pacman.d/mirrorlist",
+                    "repository /mnt/etc/pacman.conf",
+                    "pacman-key --populate omarchy",
+                ],
+            ),
+            ("linux", ["pacstrap -C /etc/pacman.conf -K /mnt base"]),
+        ):
+            with self.subTest(kernel=kernel):
+                result = run_bash(script, kernel)
+                self.assertEqual(result.stdout.splitlines(), lines, result.stderr)
 
 
 class CachyosTest(unittest.TestCase):
@@ -596,6 +638,109 @@ echo checked
             result = run_bash(script, directory, "nothing")
             self.assertEqual(result.stdout.splitlines()[-1], "checked", result.stderr)
             self.assertIn(f"--recv-keys {key}\n", result.stdout)
+
+
+class OmarchyTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("pacman-conf"), "needs pacman")
+    def test_pacman_reads_the_repository(self) -> None:
+        script = """
+add_omarchy_repository "$1"
+pacman-conf --config "$1" --repo-list | xargs
+pacman-conf --config "$1" --repo omarchy Server
+pacman-conf --config "$1" --repo omarchy SigLevel | xargs
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "pacman.conf"
+            config.write_text(CachyosTest.PACMAN_CONFIG.format(directory=directory))
+            Path(directory, "mirrorlist").write_text("Server = https://example.org/$repo\n")
+            result = run_bash(script, str(config))
+            self.assertEqual(
+                result.stdout.splitlines(),
+                [
+                    "omarchy core extra",
+                    "https://pkgs.omarchy.org/stable/x86_64",
+                    "PackageRequired PackageTrustedOnly DatabaseOptional DatabaseTrustedOnly",
+                ],
+                result.stderr,
+            )
+
+    def test_unexpected_pacman_config_is_refused(self) -> None:
+        with tempfile.NamedTemporaryFile("w+") as file:
+            file.write("[options]\nArchitecture = auto\n")
+            file.flush()
+            result = run_bash('add_omarchy_repository "$1"', file.name)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(Path(file.name).read_text(), "[options]\nArchitecture = auto\n")
+
+    @unittest.skipUnless(PACMAN_INCLUDES_MIRROR_LIST, "needs the mirror list of pacman")
+    def test_packages_are_checked_against_the_snapshot(self) -> None:
+        script = """
+OMARCHY_DIRECTORY=$1/omarchy OMARCHY_PACMAN_CONFIG=$1/omarchy/pacman.conf MIRROR_LIST=/etc/pacman.d/mirrorlist
+trust_signing_keys() { :; }
+check_repository_packages() { :; }
+check_omarchy_packages
+cat "$OMARCHY_PACMAN_CONFIG"
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_bash(script, directory)
+            lines = result.stdout.splitlines()
+            self.assertIn(f"Include = {directory}/omarchy/mirrorlist", lines, result.stderr)
+            self.assertNotIn("Include = /etc/pacman.d/mirrorlist", lines)
+            self.assertEqual(
+                Path(directory, "omarchy/mirrorlist").read_text(),
+                "Server = https://stable-mirror.omarchy.org/$repo/os/$arch\n",
+            )
+
+    def test_pacman_config_without_the_mirror_list_is_refused(self) -> None:
+        script = """
+OMARCHY_DIRECTORY=$1/omarchy OMARCHY_PACMAN_CONFIG=$1/omarchy/pacman.conf MIRROR_LIST=$1/mirrorlist
+trust_signing_keys() { :; }
+check_repository_packages() { echo checked; }
+check_omarchy_packages
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_bash(script, directory)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"/etc/pacman.conf does not include {directory}/mirrorlist", result.stderr)
+            self.assertNotIn("checked", result.stdout)
+
+    @unittest.skipUnless(PACMAN_INCLUDES_MIRROR_LIST, "needs the mirror list of pacman")
+    def test_failures_are_found_before_the_disk_is_touched(self) -> None:
+        script = """
+OMARCHY_DIRECTORY=$1/omarchy OMARCHY_PACMAN_CONFIG=$1/omarchy/pacman.conf KERNEL=linux-omarchy
+MIRROR_LIST=/etc/pacman.d/mirrorlist
+failing_command=$2
+claim_computer() { :; }
+check_network() { :; }
+has_usable_tpm() { :; }
+rank_mirrors() { :; }
+systemctl() { :; }
+add_omarchy_repository() { :; }
+timeout() { shift; "$@"; }
+pacman-key() { echo "pacman-key $*"; [[ "$*" != *"$failing_command"* ]]; }
+pacman() { echo "pacman $*" >&2; [[ "$*" != *"$failing_command"* ]]; }
+check_computer
+echo checked
+"""
+        ed25519_key = "40DFB630FF42BCFFB047046CF0134EE680CAC571"
+        rsa_key = "0C370F6E842C95CE724A651F8421F6BC798B6132"
+        for failing_command, message in (
+            ("--recv-keys", "The signing key of Omarchy could not be read"),
+            (f"--lsign-key {ed25519_key} {rsa_key}", "The signing key of Omarchy could not be trusted"),
+            ("-Sy", "The repositories of Omarchy could not be read"),
+            ("-S --print", "The packages of Omarchy and Arch Linux do not fit together"),
+        ):
+            with self.subTest(failing_command=failing_command), tempfile.TemporaryDirectory() as directory:
+                result = run_bash(script, directory, failing_command)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("checked", result.stdout)
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_bash(script, directory, "nothing")
+            self.assertEqual(result.stdout.splitlines()[-1], "checked", result.stderr)
+            self.assertIn("pacman-key --recv-keys pkgs@omarchy.org\n", result.stdout)
+            self.assertIn(f"pacman-key --lsign-key {ed25519_key} {rsa_key}\n", result.stdout)
+            self.assertIn(f"--config {directory}/omarchy/pacman.conf", result.stderr)
 
 
 class BootOptionTest(unittest.TestCase):
@@ -928,6 +1073,7 @@ class DryRunTest(unittest.TestCase):
     def install_in_dry_run(self, **changed_answers: str) -> subprocess.CompletedProcess:
         disk = next(path.name for path in Path("/sys/block").iterdir() if (path / "device").exists())
         overrides = f"""
+MIRROR_LIST=/etc/pacman.d/mirrorlist
 find_disks() {{ echo {disk}; }}
 read_disk_bytes() {{ echo $((200 * GIB)); }}
 check_network() {{ :; }}
@@ -1021,6 +1167,24 @@ is_time_zone() {{ :; }}
         self.assertRegex(result.stdout, "add the CachyOS repositories for .* to /etc/pacman.conf")
         self.assertIn("pacman-key --populate cachyos", result.stdout)
         self.assertNotIn("achy", self.install_in_dry_run().stdout)
+
+    @unittest.skipUnless(PACMAN_INCLUDES_MIRROR_LIST, "needs the mirror list of pacman")
+    def test_omarchy_repository_is_added(self) -> None:
+        result = self.install_in_dry_run(KERNEL="linux-omarchy", VIDEO_DRIVERS="nvidia")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("pacman-key --recv-keys pkgs@omarchy.org", result.stdout)
+        self.assertIn(
+            "pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571 0C370F6E842C95CE724A651F8421F6BC798B6132",
+            result.stdout,
+        )
+        self.assertIn("write the mirror of Omarchy to /etc/pacman.d/mirrorlist", result.stdout)
+        self.assertNotIn("rank the mirrors", result.stdout)
+        self.assertIn("pacstrap -C /run/install-arch/omarchy/pacman.conf -K /mnt", result.stdout)
+        self.assertIn(" omarchy-keyring", result.stdout)
+        self.assertIn(" linux-omarchy-nvidia-open ", result.stdout)
+        self.assertIn("add the Omarchy repository to /etc/pacman.conf", result.stdout)
+        self.assertIn("pacman-key --populate omarchy", result.stdout)
+        self.assertNotIn("omarchy", self.install_in_dry_run().stdout)
 
     def test_eac_kernel_keeps_the_signatures_of_cachyos(self) -> None:
         result = self.install_in_dry_run(KERNEL="linux-cachyos-eac")

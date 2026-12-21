@@ -1,5 +1,8 @@
 SUPPORTED_ENCRYPTIONS=(home tpm password none)
-SUPPORTED_KERNELS=(linux linux-lts linux-zen linux-hardened linux-cachyos linux-cachyos-eac linux-cachyos-lts)
+SUPPORTED_KERNELS=(
+  linux linux-lts linux-zen linux-hardened linux-cachyos linux-cachyos-eac linux-cachyos-lts linux-omarchy
+  linux-omarchy-eevdf linux-omarchy-muqss
+)
 SUPPORTED_VIDEO_DRIVERS=(amd intel nvidia nouveau virtual)
 SUPPORTED_APPLICATIONS=(bluetooth print firewall)
 SUPPORTED_FONTS=(ttf-liberation ttf-dejavu)
@@ -73,7 +76,9 @@ The answers file has one NAME=value per line. The value is taken as it is, witho
   TIME_ZONE           [UTC]
   HOST_NAME           [arch]
   KERNEL              one of linux linux-lts linux-zen linux-hardened linux-cachyos linux-cachyos-eac
-                      linux-cachyos-lts; the last three also add the repositories of CachyOS, and
+                      linux-cachyos-lts linux-omarchy linux-omarchy-eevdf linux-omarchy-muqss; the
+                      linux-cachyos ones also add the repositories of CachyOS, the linux-omarchy ones
+                      move the system to Omarchy's repository and its snapshot of Arch Linux, and
                       linux-cachyos-eac needs a TPM 2 and SECURE_BOOT=yes [linux]
   VIDEO_DRIVERS       one or more of amd intel nvidia nouveau virtual [detected]
   APPLICATIONS        none or more of bluetooth print firewall, separated by spaces: Bluetooth on,

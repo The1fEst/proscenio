@@ -744,9 +744,11 @@ class KernelEditor(ChoiceEditor):
             for kernel in rules.KERNELS
         }
         cachyos_entries = tuple(entry for kernel, entry in entries.items() if kernel.is_from_cachyos)
+        omarchy_entries = tuple(entry for kernel, entry in entries.items() if kernel.is_from_omarchy)
         return [
-            *(entry for kernel, entry in entries.items() if not kernel.is_from_cachyos),
+            *(entry for kernel, entry in entries.items() if not (kernel.is_from_cachyos or kernel.is_from_omarchy)),
             Entry("CachyOS kernels", rules.CACHYOS_EXPLANATION, entries=cachyos_entries),
+            Entry("Omarchy kernels", rules.OMARCHY_EXPLANATION, entries=omarchy_entries),
         ]
 
     def find_refusal(self, kernel: rules.Kernel) -> str:

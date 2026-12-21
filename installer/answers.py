@@ -106,11 +106,16 @@ class Kernel:
     name: str
     explanation: str
     can_hibernate: bool = True
+    can_hibernate_with_secure_boot: bool = True
     is_for_anti_cheat: bool = False
 
     @property
     def is_from_cachyos(self) -> bool:
         return self.name.startswith("linux-cachyos")
+
+    @property
+    def is_from_omarchy(self) -> bool:
+        return self.name.startswith("linux-omarchy")
 
 
 KERNELS = (
@@ -141,10 +146,31 @@ KERNELS = (
         is_for_anti_cheat=True,
     ),
     Kernel("linux-cachyos-lts", "The long-term kernel with the patches of CachyOS. It changes little between updates."),
+    Kernel(
+        "linux-omarchy",
+        "The current kernel with the patches of Omarchy, the BORE CPU scheduler and the ADIOS I/O scheduler.",
+        can_hibernate_with_secure_boot=False,
+    ),
+    Kernel(
+        "linux-omarchy-eevdf",
+        "The kernel of Omarchy with EEVDF, the CPU scheduler of Linux itself, in place of BORE.",
+        can_hibernate_with_secure_boot=False,
+    ),
+    Kernel(
+        "linux-omarchy-muqss",
+        "The kernel of Omarchy with the MuQSS CPU scheduler in place of BORE, and without sched_ext.",
+        can_hibernate_with_secure_boot=False,
+    ),
 )
 CACHYOS_EXPLANATION = (
     "Kernels tuned for speed on a desktop and in games. They add the repositories of CachyOS to the system, which "
     "then also installs many other programs from there, built for this CPU. The driver for NVIDIA comes ready built."
+)
+OMARCHY_EXPLANATION = (
+    "Kernels tuned for a desktop that answers quickly. They put the whole system on Omarchy: its repository, with "
+    "its builds of Hyprland, Mesa, greetd and the NVIDIA driver, and its snapshot of Arch Linux, which updates then "
+    "follow instead of the current Arch Linux. The driver for NVIDIA comes ready built. With Secure Boot on, they "
+    "lock the kernel down: they cannot hibernate and load only the kernel modules of Omarchy."
 )
 
 

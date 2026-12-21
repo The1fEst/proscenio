@@ -29,7 +29,8 @@ name another repository and branch, for both; the shell's own update later build
 beside it and still builds the shell from those two. The log is `/var/log/install-arch.log`, on the ISO
 and in the new system. An installation from the menu goes on when the connection to the terminal is lost.
 
-Before the disk is touched it ranks the mirrors with `rate-mirrors`, and `pacstrap` is tried three times.
+Before the disk is touched it ranks the mirrors with `rate-mirrors`, except with a [kernel of Omarchy](#kernels),
+and `pacstrap` is tried three times.
 
 It installs to a whole disk or into the largest free space of a GPT disk, where it leaves the existing
 partitions as they are. Either needs 41 GiB, 31 GiB without a home partition. The system beside it starts
@@ -46,7 +47,7 @@ fails, it removes the partitions it added.
 | Desktop | proscenio and the packages its features use, see [The desktop](#the-desktop) |
 | Login | the proscenio [login screen](@/docs/login-screen.md) on greetd |
 | Applications | [what the menu offers](#applications), such as printing and the firewall |
-| Hibernation | works, except with `linux-hardened` and `linux-cachyos-eac`, when the swap file holds the memory in use, with an NVIDIA card also its video memory |
+| Hibernation | works when the swap file holds the memory in use, with an NVIDIA card also its video memory; not with `linux-hardened`, `linux-cachyos-eac`, or a kernel of Omarchy with Secure Boot on |
 | Users | the user is in `wheel` and uses sudo with a password; root is locked unless it gets a password |
 
 A Wi-Fi hotspot needs two more rules, with the name of the Wi-Fi device for `wlan0`:
@@ -132,6 +133,9 @@ Sound (PipeWire) and `noto-fonts` are always installed.
 | `linux-cachyos` | a desktop and games, with the patches of CachyOS | `linux-cachyos-nvidia-open` |
 | `linux-cachyos-eac` | games with [Easy Anti-Cheat](#easy-anti-cheat) | `linux-cachyos-eac-nvidia-open` |
 | `linux-cachyos-lts` | the same patches on the long-term kernel | `linux-cachyos-lts-nvidia-open` |
+| `linux-omarchy` | a desktop that answers quickly, with the patches of Omarchy, the BORE CPU scheduler and the ADIOS I/O scheduler | `linux-omarchy-nvidia-open` |
+| `linux-omarchy-eevdf` | the same patches with EEVDF, the CPU scheduler of Linux itself | `linux-omarchy-eevdf-nvidia-open` |
+| `linux-omarchy-muqss` | the same patches with the MuQSS CPU scheduler, without sched_ext | `linux-omarchy-muqss-nvidia-open` |
 
 `linux-hardened` is built without hibernation and lets only root create user namespaces, which the sandboxes
 of Flatpak and Steam need. `kernel.unprivileged_userns_clone=1` in a file in `/etc/sysctl.d` allows them.
@@ -150,6 +154,27 @@ The packages have to be signed. The key that the installer trusts for them is
 `882DCFE48E2051D48E2562ABF3B607488DB35A47`. `Architecture` in
 `/etc/pacman.conf` names the architectures of these repositories. A disk moved to a computer with an older CPU
 does not start there.
+
+With a kernel of Omarchy the whole system comes from Omarchy, as on Omarchy itself:
+
+| Repository | Server |
+|---|---|
+| `[omarchy]`, above `[core]` | `https://pkgs.omarchy.org/stable/$arch` |
+| `[core]`, `[extra]`, and `[multilib]` once it is turned on | `https://stable-mirror.omarchy.org/$repo/os/$arch`, Omarchy's snapshot of Arch Linux |
+
+The snapshot server is the only line of `/etc/pacman.d/mirrorlist` in the new system, and the mirrors are not
+ranked. On the ISO, the check before the disk is touched and `pacstrap` use these repositories through
+`/run/install-arch/omarchy/pacman.conf`. Updates come from the snapshot, not from the current Arch Linux.
+Omarchy's builds replace those of Arch Linux, among them `hyprland`, `aquamarine`, `mesa`, `libinput`, `greetd`
+and `nvidia-utils`, and are built against the snapshot, so Arch Linux's own mirrors in the mirror list do not
+fit them.
+
+The packages have to be signed. The installer reads the keys of `pkgs@omarchy.org` from its Web Key Directory,
+trusts the two that `omarchy-keyring` lists, `40DFB630FF42BCFFB047046CF0134EE680CAC571` and
+`0C370F6E842C95CE724A651F8421F6BC798B6132`, and then installs `omarchy-keyring`.
+
+With Secure Boot on, the kernels of Omarchy lock themselves down: they load only kernel modules signed by
+Omarchy, so no DKMS, and cannot hibernate.
 
 ## Easy Anti-Cheat
 

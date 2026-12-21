@@ -61,34 +61,13 @@ write_cachyos_mirror_lists() {
   done
 }
 
-trust_cachyos_key() {
-  local attempt
-  systemctl start pacman-init.service || true
-  for attempt in {1..3}; do
-    if timeout 60 pacman-key --keyserver "$CACHYOS_KEY_SERVER" --recv-keys "$CACHYOS_KEY"; then
-      pacman-key --lsign-key "$CACHYOS_KEY" ||
-        fail "The signing key of CachyOS could not be trusted. Nothing was changed. Choose another kernel."
-      return
-    fi
-  done
-  fail "The signing key of CachyOS could not be read from $CACHYOS_KEY_SERVER in $attempt attempts." \
-    "Nothing was changed. Try again or choose another kernel."
-}
-
 check_cachyos_packages() {
-  local names packages
-  local options=(--config "$CACHYOS_PACMAN_CONFIG" --dbpath "$CACHYOS_DIRECTORY/database")
-  trust_cachyos_key
+  trust_signing_keys CachyOS "$CACHYOS_KEY_SERVER" "$CACHYOS_KEY" -- \
+    --keyserver "$CACHYOS_KEY_SERVER" --recv-keys "$CACHYOS_KEY"
   rm -rf "$CACHYOS_DIRECTORY"
   mkdir -p "$CACHYOS_DIRECTORY/database"
   cp /etc/pacman.conf "$CACHYOS_PACMAN_CONFIG"
   add_cachyos_repositories "$CACHYOS_PACMAN_CONFIG" "$(find_cpu_level)"
   write_cachyos_mirror_lists /etc/pacman.d
-  pacman "${options[@]}" -Sy ||
-    fail "The repositories of CachyOS could not be read. Nothing was changed. Try again or choose another kernel."
-  names=$(list_packages)
-  mapfile -t packages <<<"$names"
-  pacman "${options[@]}" -S --print --noconfirm "${packages[@]}" >/dev/null ||
-    fail "The packages of CachyOS and Arch Linux do not fit together at the moment. Nothing was changed." \
-      "Try again later or choose another kernel."
+  check_repository_packages CachyOS "$CACHYOS_PACMAN_CONFIG" "$CACHYOS_DIRECTORY/database"
 }
