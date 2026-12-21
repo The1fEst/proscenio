@@ -239,6 +239,10 @@ The shell's package depends on `hyprpm`, which brings `cmake`, `cpio`, `meson`, 
 `hyprwayland-scanner` and the Hyprland headers' other build needs, on `git`, which fetches the
 plugin and the Hyprland source, and on `gcc`, `make` and `pkgconf`, which build both.
 
+The [installer](@/docs/installer.md#the-desktop) runs `hyprpm update`, `hyprpm add` and `hyprpm enable`
+as the **Install** button below does, so a new installation starts with the plugin enabled. On other
+systems the button installs it.
+
 Until `proscenio_hyprland` is enabled in `hyprpm`, **Appearance › Windows › Title bars** in the
 [settings](@/docs/settings-appearance.md#windows) shows **Title bars and the fullscreen toggle come from the
 proscenio_hyprland Hyprland plugin, which is not enabled in hyprpm. Install builds and enables it.**

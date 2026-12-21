@@ -72,6 +72,16 @@ The installer builds the shell in the new system, as the new user:
    proscenio login screen** of [Optional features](@/docs/settings-system.md#optional-features), the same way
    that page does, except that `i2c-dev` loads from the first start.
 4. `systemctl --user enable oo7-daemon.service`.
+5. The Hyprland plugin `proscenio_hyprland`, which draws the [title bars](@/docs/title-bars.md#installing):
+   `hyprpm update`, `hyprpm add https://github.com/The1fEst/proscenio` and `hyprpm enable proscenio_hyprland`,
+   the commands of its **Install** button on a system without the repository. The plugin comes from the default
+   branch of that repository, whatever `PROSCENIO_URL` and `PROSCENIO_BRANCH` are. The first command that fails
+   ends the step. `hyprpm` runs its root steps with `sudo`. No Hyprland runs during the installation, so the
+   commands run with `XDG_RUNTIME_DIR` set to a new folder in `/var/tmp`, removed afterward, and
+   `HYPRLAND_INSTANCE_SIGNATURE` set to `install-arch`, whose socket answers `j/version` with the output of
+   `Hyprland --version-json`, other `j/` queries with `[]` and commands with nothing. The shell loads the plugin
+   at the first login. When the step fails, the installation goes on without the plugin, and its last message
+   says that **Appearance › Windows › Title bars** in the settings installs it.
 
 `pacstrap` installs, besides the base system and the kernel, the packages of most optional features
 of the shell: `bluez`, `bluez-utils`, `cava`, `ddcutil`, `efibootmgr`, `evolution-data-server`,

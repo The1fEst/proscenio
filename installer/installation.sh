@@ -12,6 +12,8 @@ PACKAGE_HELPER=/usr/lib/proscenio/proscenio-packages
 SETUP_PACKAGES=(ddcutil oo7 greetd)
 KEYRING_SERVICE=oo7-daemon.service
 HYPRLAND_DEFAULTS=/usr/share/proscenio/hyprland/defaults.lua
+PLUGIN_REPOSITORY_URL=https://github.com/The1fEst/proscenio
+PLUGIN_NAME=proscenio_hyprland
 DESKTOP_PACKAGES=(
   bluez bluez-utils cava ddcutil efibootmgr evolution-data-server ffmpeg geoclue grim hypridle hyprlock hyprpicker
   imagemagick kdialog kitty libjpeg-turbo libqalculate noto-fonts oo7 pipewire pipewire-pulse power-profiles-daemon
@@ -720,6 +722,15 @@ install_shell() {
   run_as_user env BUILDDIR="$package/build" makepkg -D "$package" -Afsi --noconfirm
 }
 
+install_hyprland_plugin() {
+  if run_as_user bash -s "$PLUGIN_REPOSITORY_URL" "$PLUGIN_NAME" <"$INSTALLER/hyprland-plugin.sh"; then
+    return
+  fi
+  echo "The Hyprland plugin $PLUGIN_NAME could not be installed."
+  NOTES+=("Title bars come from the Hyprland plugin $PLUGIN_NAME, which could not be installed, see $LOG.
+Settings › Appearance › Windows › Title bars installs it.")
+}
+
 install_hypr_dots() {
   local clone=/home/$USER_NAME/.local/share/hypr-dots
   run_as_user git clone --branch "$HYPR_DOTS_BRANCH" "$HYPR_DOTS_URL" "$clone"
@@ -742,6 +753,7 @@ RULE
   install_shell
   run_in_target "$PACKAGE_HELPER" set-up "$USER_NAME" "${SETUP_PACKAGES[@]}"
   run_as_user systemctl --user enable "$KEYRING_SERVICE"
+  install_hyprland_plugin
   if [[ $DOTFILES == hypr-dots ]]; then
     install_hypr_dots
   else

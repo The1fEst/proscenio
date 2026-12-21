@@ -665,6 +665,8 @@ configure_services
                 for unit in ("bluetooth.service", "avahi-daemon.service", "cups.path", "cups.socket", "ufw.service"):
                     self.assertEqual(unit in result.stdout, unit in units, result.stdout)
 
+    PLUGIN_COMMAND = "ann: bash -s https://github.com/The1fEst/proscenio proscenio_hyprland"
+
     def test_desktop_comes_from_the_shell_and_the_chosen_dotfiles(self) -> None:
         script = """
 TARGET=$1 DOTFILES=$2 APPLICATIONS=$3 USER_NAME=ann KEYBOARD_LAYOUTS=us KEYBOARD_VARIANTS=
@@ -702,11 +704,100 @@ install_desktop
                     lines.index("ann: env BUILDDIR=/home/ann/.cache/proscenio/package/build makepkg -D /home/ann/.cache/proscenio/package -Afsi --noconfirm"),
                     lines.index("root: /usr/lib/proscenio/proscenio-packages set-up ann ddcutil oo7 greetd"),
                 )
+                self.assertLess(
+                    lines.index("ann: env BUILDDIR=/home/ann/.cache/proscenio/package/build makepkg -D /home/ann/.cache/proscenio/package -Afsi --noconfirm"),
+                    lines.index(self.PLUGIN_COMMAND),
+                )
+
+    def test_failed_plugin_leaves_a_note(self) -> None:
+        script = """
+TARGET=$1 DOTFILES=none APPLICATIONS= USER_NAME=ann KEYBOARD_LAYOUTS=us KEYBOARD_VARIANTS=
+exec </dev/null
+mkdir -p "$TARGET/etc/sudoers.d"
+run_in_target() { :; }
+run_as_user() {
+  echo "ann: $*"
+  cat >/dev/null
+  [[ $1 != sudo && $1 != bash ]]
+}
+install_desktop
+ls "$TARGET/etc/sudoers.d"
+printf 'note: %s\n' "${NOTES[@]}"
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_bash(script, directory)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertIn(self.PLUGIN_COMMAND, lines)
+        self.assertIn("The Hyprland plugin proscenio_hyprland could not be installed.", lines)
+        self.assertIn("note: Title bars come from the Hyprland plugin proscenio_hyprland, which could not be installed, see /var/log/install-arch.log.", lines)
+        self.assertNotIn("zz-install-arch", lines)
 
     def test_unexpected_files_are_refused(self) -> None:
         for hosts, ufw in (("passwd: files\n", "ENABLED=no\n"), ("hosts: files dns\n", "LOGLEVEL=low\n")):
             with self.subTest(hosts=hosts):
                 self.assertEqual(self.configure(hosts, ufw)[0].returncode, 1)
+
+
+class HyprlandPluginTest(unittest.TestCase):
+    HYPRLAND = """#!/bin/sh
+[ "$FAILING_COMMAND" != Hyprland ] || exit 1
+echo '{"abiHash": "abc"}'
+"""
+    HYPRPM = """#!/usr/bin/env python3
+import os
+import socket
+import sys
+
+replies = []
+for request in (b"j/version", b"j/plugins list", b"/plugin load x"):
+    client = socket.socket(socket.AF_UNIX)
+    client.connect(f"{os.environ['XDG_RUNTIME_DIR']}/hypr/{os.environ['HYPRLAND_INSTANCE_SIGNATURE']}/.socket.sock")
+    client.sendall(request)
+    replies.append(b"".join(iter(lambda: client.recv(8192), b"")).decode())
+    client.close()
+print(" ".join(sys.argv[1:]), *replies, repr(sys.stdin.read()), sep="|")
+sys.exit(os.environ["FAILING_COMMAND"] == sys.argv[1])
+"""
+    REPLIES = '{"abiHash": "abc"}|[]||\'\''
+
+    def test_hyprpm_reads_the_installed_version_from_a_stand_in(self) -> None:
+        commands = [
+            f"update|{self.REPLIES}",
+            f"add https://example.org/plugin|{self.REPLIES}",
+            f"enable example_plugin|{self.REPLIES}",
+        ]
+        for failing_command, expected_code, expected_commands in (
+            ("", 0, commands),
+            ("add", 1, commands[:2]),
+            ("Hyprland", 1, []),
+        ):
+            with self.subTest(failing_command=failing_command), tempfile.TemporaryDirectory() as directory:
+                tools = Path(directory, "tools")
+                tools.mkdir()
+                temporary_directory = Path(directory, "tmp")
+                temporary_directory.mkdir()
+                (tools / "Hyprland").write_text(self.HYPRLAND)
+                (tools / "hyprpm").write_text(self.HYPRPM)
+                for tool in tools.iterdir():
+                    tool.chmod(0o755)
+                with open(DIRECTORY / "hyprland-plugin.sh") as script:
+                    result = subprocess.run(
+                        ["bash", "-s", "https://example.org/plugin", "example_plugin"],
+                        stdin=script,
+                        capture_output=True,
+                        text=True,
+                        env=os.environ
+                        | {
+                            "PATH": f"{tools}:{os.environ['PATH']}",
+                            "TMPDIR": str(temporary_directory),
+                            "FAILING_COMMAND": failing_command,
+                        },
+                        timeout=30,
+                    )
+                self.assertEqual(result.returncode, expected_code, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), expected_commands)
+                self.assertEqual(list(temporary_directory.iterdir()), [])
 
 
 class EasyAntiCheatTest(unittest.TestCase):
@@ -876,6 +967,7 @@ is_time_zone() {{ :; }}
                 self.assertNotIn(RECOVERY_KEY, result.stdout + result.stderr)
                 self.assertNotRegex(result.stdout, "ufw (enable|allow)")
                 self.assertNotIn("command not found", result.stdout + result.stderr)
+                self.assertIn("  bash -s https://github.com/The1fEst/proscenio proscenio_hyprland\n", result.stdout)
 
     def test_applications_decide_about_what_is_installed(self) -> None:
         for applications, fonts in (("bluetooth print firewall", ""), ("", "ttf-dejavu"), ("firewall", "")):
