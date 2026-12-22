@@ -363,7 +363,7 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(app.answers.has_secure_boot)
 
     async def test_omarchy_kernel_cannot_hibernate_with_secure_boot(self) -> None:
-        app = self.create_app()
+        app = self.create_app(replace(COMPUTER, is_in_setup_mode=False))
         async with app.run_test(size=(80, 25)) as pilot:
             await self.open_item(pilot, "Kernel")
             await pilot.press("end", "enter", "enter")
