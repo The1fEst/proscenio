@@ -1,3 +1,4 @@
+pub mod appvolume;
 pub mod audio;
 pub mod audiodevices;
 pub mod cameras;

@@ -39,8 +39,17 @@ pub struct Stream {
     pub icon: String,
     pub node: String,
     pub pid: Option<u32>,
+    pub binary: String,
+    pub client: Option<u32>,
     pub volume: f64,
     pub is_muted: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Client {
+    pub pid: Option<u32>,
+    pub socket_pid: Option<u32>,
+    pub flatpak_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -398,6 +407,7 @@ impl Audio {
         let describe = |proplist: &libpulse_binding::proplist::Proplist,
                         name: Option<String>,
                         index: u32,
+                        client: Option<u32>,
                         volume: &ChannelVolumes,
                         is_muted: bool| Stream {
             index,
@@ -414,6 +424,10 @@ impl Audio {
             pid: proplist
                 .get_str("application.process.id")
                 .and_then(|pid| pid.parse().ok()),
+            binary: proplist
+                .get_str("application.process.binary")
+                .unwrap_or_default(),
+            client,
             volume: volume.avg().0 as f64 / Volume::NORMAL.0 as f64,
             is_muted,
         };
@@ -426,6 +440,7 @@ impl Audio {
                     &info.proplist,
                     info.name.as_ref().map(|name| name.to_string()),
                     info.index,
+                    info.client,
                     &info.volume,
                     info.mute,
                 )),
@@ -438,6 +453,7 @@ impl Audio {
                     &info.proplist,
                     info.name.as_ref().map(|name| name.to_string()),
                     info.index,
+                    info.client,
                     &info.volume,
                     info.mute,
                 )),
@@ -445,6 +461,34 @@ impl Audio {
                 ListResult::Error => {}
             });
         }
+    }
+
+    pub fn read_clients(&self, on_clients: impl Fn(HashMap<u32, Client>) + 'static) {
+        let Some(introspect) = self.introspector() else {
+            return;
+        };
+        let clients = Rc::new(RefCell::new(HashMap::new()));
+        introspect.get_client_info_list(move |result| match result {
+            ListResult::Item(info) => {
+                let client = describe_client(|key| info.proplist.get_str(key));
+                clients.borrow_mut().insert(info.index, client);
+            }
+            ListResult::End => on_clients(clients.take()),
+            ListResult::Error => {}
+        });
+    }
+
+    pub fn set_sink_input_volume(
+        &self,
+        index: u32,
+        part: f64,
+        on_done: impl FnMut(bool) + 'static,
+    ) {
+        let volume = build_uniform_volume(part.max(0.0));
+        let Some(mut introspect) = self.introspector() else {
+            return;
+        };
+        introspect.set_sink_input_volume(index, &volume, Some(Box::new(on_done)));
     }
 
     pub fn set_stream_volume(&self, is_sink: bool, index: u32, part: f64) {
@@ -852,17 +896,70 @@ fn part(volume: ChannelVolumes) -> f64 {
 }
 
 fn channels(part: f64) -> ChannelVolumes {
+    build_uniform_volume(part.clamp(0.0, 1.0))
+}
+
+fn build_uniform_volume(part: f64) -> ChannelVolumes {
     let mut volume = ChannelVolumes::default();
-    volume.set(
-        2,
-        Volume((part.clamp(0.0, 1.0) * Volume::NORMAL.0 as f64).round() as u32),
-    );
+    volume.set(2, Volume((part * Volume::NORMAL.0 as f64).round() as u32));
     volume
+}
+
+pub fn choose_volume_step(level: f64) -> f64 {
+    if level < 0.1 { 0.01 } else { 0.02 }
+}
+
+fn describe_client(property: impl Fn(&str) -> Option<String>) -> Client {
+    let read_pid = |key| property(key).and_then(|pid| pid.parse().ok());
+    // pipewire-pulse connects on its clients' behalf, so their socket pid is its own.
+    let is_relayed = property("client.api").as_deref() == Some("pipewire-pulse");
+    Client {
+        pid: read_pid("application.process.id"),
+        socket_pid: read_pid("pipewire.sec.pid").filter(|_| !is_relayed),
+        flatpak_id: property("pipewire.access.portal.app_id").filter(|id| !id.is_empty()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clients_socket_pid_counts_only_when_it_connects_by_itself() {
+        let describe = |properties: &[(&str, &str)]| {
+            describe_client(|key| {
+                properties
+                    .iter()
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, value)| value.to_string())
+            })
+        };
+        assert_eq!(
+            describe(&[
+                ("pipewire.sec.pid", "418169"),
+                ("application.process.id", "7")
+            ]),
+            Client {
+                pid: Some(7),
+                socket_pid: Some(418169),
+                flatpak_id: None,
+            }
+        );
+        assert_eq!(
+            describe(&[
+                ("client.api", "pipewire-pulse"),
+                ("pipewire.sec.pid", "1424"),
+                ("application.process.id", "2"),
+                ("pipewire.access.portal.app_id", "org.mozilla.firefox"),
+            ]),
+            Client {
+                pid: Some(2),
+                socket_pid: None,
+                flatpak_id: Some("org.mozilla.firefox".to_owned()),
+            }
+        );
+        assert_eq!(describe(&[]), Client::default());
+    }
 
     #[test]
     fn only_a_running_stream_on_a_real_source_is_a_microphone_recorder() {

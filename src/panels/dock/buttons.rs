@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use super::menuitems::{MenuItem, build_items};
 use super::taskbar::{DotStyle, SEPARATOR, Window, choose_dot_styles, targets};
+use super::volumeindicator::VolumeIndicator;
 use super::{Dock, ELEVATION, GAPS_OUT, MOVE_MILLIS, Metrics, ROW_PADDING, refresh_docks};
 use crate::platform::hyprland::hypr;
 use crate::platform::hyprland::windowfocus::focus_window;
@@ -39,6 +40,7 @@ pub(super) struct AppButton {
     dots: gtk4::Box,
     pub(super) x: Cell<Tween>,
     pub(super) is_placed: Cell<bool>,
+    pub(super) volume_indicator: VolumeIndicator,
 }
 
 impl AppButton {
@@ -130,6 +132,7 @@ impl Dock {
         button.set_background_size(background as f32, background as f32);
         let dots = gtk4::Box::new(gtk4::Orientation::Horizontal, DOT_SPACING);
         let is_separator = id == SEPARATOR;
+        let volume_indicator = VolumeIndicator::new(&self.theme);
         if is_separator {
             button.set_size_request(1, self.metrics.button_height());
             button.set_sensitive(false);
@@ -138,7 +141,8 @@ impl Dock {
             button.set_content(&holder, 0, 0);
         } else {
             button.set_size_request(background, self.metrics.button_height());
-            button.set_content(&self.icon(id, &dots), 0, 0);
+            let icon = self.icon(id, &dots, volume_indicator.widget());
+            button.set_content(&icon, 0, 0);
         }
         let entry = Rc::new(AppButton {
             id: id.to_owned(),
@@ -149,6 +153,7 @@ impl Dock {
             dots,
             x: Cell::new(Tween::new(0.0, MOVE_MILLIS, EXPRESSIVE_EFFECTS)),
             is_placed: Cell::new(false),
+            volume_indicator,
         });
         self.apps.put(&button, 0.0, 0.0);
         if is_separator {
@@ -293,6 +298,7 @@ impl Dock {
             }
         });
         button.add_controller(drag);
+        self.add_volume_scroll(&entry);
         entry
     }
 
@@ -329,7 +335,7 @@ impl Dock {
         image
     }
 
-    fn icon(&self, id: &str, dots: &gtk4::Box) -> gtk4::Widget {
+    fn icon(&self, id: &str, dots: &gtk4::Box, volume_plate: &Paint) -> gtk4::Widget {
         let class = id.to_owned();
         let icon_size = self.metrics.icon_size;
         let image =
@@ -339,6 +345,7 @@ impl Dock {
         let content = gtk4::Overlay::new();
         content.set_child(Some(&image));
         content.add_overlay(dots);
+        content.add_overlay(volume_plate);
         content.connect_get_child_position({
             let dots = dots.clone().upcast::<gtk4::Widget>();
             move |content, child| {

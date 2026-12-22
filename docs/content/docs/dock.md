@@ -49,6 +49,7 @@ The list comes from `dock.pinnedApps` and from Hyprland's list of windows:
 |---|---|
 | Click | Launches the app when it has no windows; otherwise focuses its windows one after another, starting from the first each time the pointer comes back to the button |
 | Middle-click | Launches another instance |
+| Scroll | Changes the volume of the app's sound; see [Volume](#volume) |
 | Right-click | Opens the [context menu](#context-menu) |
 | Drag | Moves the button; see below |
 | Hover | Opens the window previews, when the app has windows |
@@ -74,6 +75,29 @@ An entry of `dock.pinnedApps` is a window class or a desktop entry ID. Windows j
 class equals it, ignoring case. To launch it, the dock looks for the desktop entry `<id>.desktop`,
 ignoring case, then for an entry whose `StartupWMClass` is the ID. The app starts in a transient
 systemd scope of its own, so it keeps running when the shell restarts.
+
+## Volume
+
+Scrolling over an app button changes the playback volume of the app's streams, with the bar's
+step: 1% below 10%, else 2%. Up is louder and stops at 100%; a stream already above 100% keeps its
+level on the way up. Each stream of the app moves from its own level, and mute does not change.
+
+While you scroll, a plate over the app's icon shows the loudest stream's volume: a speaker symbol,
+the percentage and a level bar. It goes away after the
+[on-screen display's](@/docs/osd.md) timeout, counted from the last notch. When all the app's streams
+are muted, the symbol is crossed out and the bar is empty. A running app without a stream shows a
+crossed-out speaker and a dash; a pinned app that is not running shows nothing.
+
+A stream belongs to the app whose window is owned by the stream's process or by its nearest parent
+process that has a window. A player without a window that runs in a terminal is therefore the
+terminal's. Window classes that share one process, such as a browser and its web apps, share its
+streams. A stream with no such window is matched by name instead. So is a Flatpak app's PulseAudio
+stream, whose process ID means nothing outside the sandbox:
+
+- a Flatpak stream by its app ID, against the window class, the desktop entry ID and
+  `StartupWMClass`;
+- any other stream by its name, node name, icon name or binary, against those and the desktop
+  entry's `Name`, `Icon` and program. Whole names are compared, ignoring case and punctuation.
 
 ## Context menu
 
@@ -225,7 +249,9 @@ The dock is drawn on the `top` layer. Its layer namespaces, for Hyprland layer r
 | `proscenio:dockReserve` | An invisible surface that keeps a pinned dock's space under a fullscreen window |
 
 The code is in `src/panels/dock/`. `mod.rs` holds the dock window, `buttons.rs` the app buttons,
-`taskbar.rs` the grouping of windows into apps, `arrangement.rs` the drag to reorder, `preview.rs`
+`taskbar.rs` the grouping of windows into apps, `volume.rs` the scroll over an app's button,
+`volumeindicator.rs` the volume plate over its icon, `arrangement.rs` the drag to reorder, `preview.rs`
 the previews, `menuitems.rs` the rows of the context menus, `contextmenu.rs` their popup, `trashbutton.rs` the trash
 button and `trashdialog.rs` its confirmation. `src/platform/system/trash.rs` counts, watches and empties
 the trash.
+`src/services/media/appvolume.rs` matches streams to apps and changes their volume.

@@ -6,6 +6,8 @@ pub mod preview;
 mod taskbar;
 mod trashbutton;
 mod trashdialog;
+mod volume;
+mod volumeindicator;
 
 use gtk4::gdk;
 use gtk4::glib;
@@ -22,6 +24,7 @@ use crate::core::watch;
 use crate::panels::dock::preview::Preview;
 use crate::services::Services;
 use crate::services::hyprland::urgentwindows::UrgentWindows;
+use crate::services::media::audio::Audio;
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::reserve::Reserve;
 use crate::ui::theme::{SharedTheme, rounding};
@@ -125,6 +128,7 @@ struct Dock {
     is_covered: Cell<bool>,
     reserve: Reserve,
     urgent_windows: UrgentWindows,
+    audio: Option<Audio>,
     is_attention_shown: Cell<bool>,
     attention_timer: Cell<Option<glib::SourceId>>,
 }
@@ -267,6 +271,7 @@ pub fn open(
         is_covered: Cell::new(services.fullscreen.covers(&connector)),
         reserve: Reserve::new(app, monitor, Edge::Bottom, RESERVE_NAMESPACE),
         urgent_windows: services.urgent_windows.clone(),
+        audio: services.audio.clone(),
         is_attention_shown: Cell::new(false),
         attention_timer: Cell::new(None),
     });

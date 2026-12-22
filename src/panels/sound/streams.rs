@@ -6,6 +6,7 @@ use crate::core::i18n::tr;
 use crate::core::process;
 use crate::panels::settings::content::inputs::new_slider;
 use crate::platform::system::appicon;
+use crate::services::media::appvolume::normalize_alphanumeric;
 use crate::services::media::audio::{Audio, Stream};
 use crate::services::media::mpris::{Mpris, Track};
 use crate::ui::theme::SharedTheme;
@@ -243,13 +244,6 @@ fn has_digit_beside_letter(text: &str) -> bool {
     })
 }
 
-fn normalize_alphanumeric(text: &str) -> String {
-    text.chars()
-        .filter(|character| character.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
-}
-
 fn to_generic_key(text: &str) -> String {
     normalize_alphanumeric(text)
         .trim_end_matches(|character: char| character.is_ascii_digit())
@@ -297,6 +291,8 @@ mod tests {
             icon: String::new(),
             node: String::new(),
             pid: None,
+            binary: String::new(),
+            client: None,
             volume: 1.0,
             is_muted: false,
         }

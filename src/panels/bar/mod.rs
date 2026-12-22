@@ -31,6 +31,7 @@ use crate::core::i18n::tr;
 use crate::core::scope::Scope;
 use crate::panels::notifications::indicator;
 use crate::services::Services;
+use crate::services::media::audio::choose_volume_step;
 use crate::services::session::states::{Osd, States};
 use crate::ui::theme::{self, SharedTheme, rounding, transparentize};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
@@ -655,7 +656,7 @@ fn scroll_volume(area: &impl IsA<gtk4::Widget>, services: &Services) {
     let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
     wheel.connect_scroll(move |_, _, delta| {
         let level = audio.sink_volume.get();
-        let step = if level < 0.1 { 0.01 } else { 0.02 };
+        let step = choose_volume_step(level);
         audio.set_sink_volume(if delta < 0.0 {
             (level + step).min(1.0)
         } else {
