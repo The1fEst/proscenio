@@ -19,6 +19,7 @@ use crate::ui::anim;
 use crate::ui::theme::{SharedTheme, mix, transparentize};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
+use crate::ui::widgets::input::scrollsteps::{self, ITEM_STEP_PIXELS};
 
 const BUTTON: f64 = 26.0;
 const ACTIVE_MARGIN: f64 = 2.0;
@@ -285,15 +286,11 @@ pub fn build(
     });
     area.add_controller(pointer_controller);
 
-    let scroll = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    scroll.connect_scroll(|_, _, dy| {
-        if dy > 0.0 {
-            focus("\"r+1\"");
-        } else if dy < 0.0 {
-            focus("\"r-1\"");
-        }
-        gtk4::glib::Propagation::Stop
-    });
+    let scroll = scrollsteps::build(
+        ITEM_STEP_PIXELS,
+        gtk4::glib::Propagation::Stop,
+        |step_count| focus(&format!("\"r{step_count:+}\"")),
+    );
     area.add_controller(scroll);
 
     scope.keep(services.hypr.subscribe({

@@ -14,6 +14,7 @@ use crate::services::session::states::Osd;
 use crate::ui::theme::{SharedTheme, rounding};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::RippleButton;
+use crate::ui::widgets::input::scrollsteps::{self, VALUE_STEP_PIXELS};
 use crate::ui::widgets::overlay::popup;
 
 use super::{
@@ -116,15 +117,11 @@ fn top_section(
     watch_moved_away(&area, &services.states, Osd::Brightness);
 
     let light = services.light.clone();
-    let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    wheel.connect_scroll(move |_, _, delta| {
-        if delta < 0.0 {
-            light.raise();
-        } else {
-            light.lower();
-        }
-        gtk4::glib::Propagation::Stop
-    });
+    let wheel = scrollsteps::build(
+        VALUE_STEP_PIXELS,
+        gtk4::glib::Propagation::Stop,
+        move |step_count| light.change_by(-step_count),
+    );
     area.add_controller(wheel);
 
     let left_sidebar_click = gtk4::GestureClick::new();

@@ -1,6 +1,7 @@
 pub mod controls;
 pub mod flickable;
 pub mod ripple;
+pub mod scrollsteps;
 pub mod selection;
 pub mod slider;
 pub mod spinbox;

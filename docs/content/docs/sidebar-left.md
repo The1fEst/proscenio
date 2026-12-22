@@ -71,8 +71,8 @@ shared screens, and follows changes while it stays open.
 ## Tabs
 
 Each note is a tab in the row at the top. The row scrolls sideways when the tabs do not fit, and the
-mouse wheel scrolls it. The **+** button after the tabs, or Ctrl+N, adds an empty note and switches
-to it. There is always at least one tab.
+mouse wheel scrolls it, and a touchpad drags it along with the fingers. The **+** button after the tabs,
+or Ctrl+N, adds an empty note and switches to it. There is always at least one tab.
 
 - **Title.** A tab shows the first line of its note that is not blank, trimmed and cut to 60
   characters, or **Untitled** for an empty note. It follows the text as it changes.

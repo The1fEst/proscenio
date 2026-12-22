@@ -41,10 +41,11 @@ two bottom ones with *Place at bottom*. They work wherever the bar is.
   not again while the pointer stays.
 - **Left corners** open the [left sidebar](@/docs/sidebar-left.md). A click toggles it. They have no hover
   trigger.
-- **Scrolling** over a region, with *Value scroll* on, changes brightness on the left and volume on
-  the right. Scrolling up raises the value. Brightness moves in steps of 5%; volume moves in steps
-  of 1% below 10% and 2% above. The matching [on-screen display](@/docs/osd.md) closes once the pointer
-  leaves the region or moves more than 20 pixels away from where the scroll happened.
+- **Scrolling** over a region, with *Value scroll* on, changes brightness on the left and volume on the
+  right. Scrolling up raises the value. Brightness moves in steps of 5%; volume moves in steps of 1%
+  below 10% and 2% above. A step is a wheel notch or 15 px of scrolling on a touchpad. The matching
+  [on-screen display](@/docs/osd.md) closes once the pointer leaves the region or moves more than 20
+  pixels away from where the scroll happened.
 
 The vertical offset decides which way into the corner counts: with a non-zero offset, sliding along
 the top edge into the corner does not open the sidebar, while coming up along the side edge does.

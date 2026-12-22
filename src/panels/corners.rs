@@ -13,6 +13,7 @@ use crate::panels::leftsidebar::LeftSidebar;
 use crate::panels::sidebar::Sidebar;
 use crate::services::Services;
 use crate::services::session::states::Osd;
+use crate::ui::widgets::input::scrollsteps::{self, VALUE_STEP_PIXELS};
 
 const NAMESPACE: &str = "proscenio:screenCorners";
 const EDGE_REACH: f64 = 2.0;
@@ -250,30 +251,16 @@ fn connect_reach(
     if !config.corner_value_scroll {
         return;
     }
-    let scroll_controller =
-        gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    scroll_controller.connect_scroll({
-        let services = services.clone();
-        move |_, _, delta| {
-            if corner.is_left() {
-                if delta < 0.0 {
-                    services.light.raise();
-                } else {
-                    services.light.lower();
-                }
-            } else if let Some(audio) = &services.audio {
-                let level = audio.sink_volume.get();
-                let step = if level < 0.1 { 0.01 } else { 0.02 };
-                audio.set_sink_volume(if delta < 0.0 {
-                    (level + step).min(1.0)
-                } else {
-                    level - step
-                });
-            }
-            glib::Propagation::Stop
-        }
-    });
-    overlay.add_controller(scroll_controller);
+    if corner.is_left() {
+        let light = services.light.clone();
+        overlay.add_controller(scrollsteps::build(
+            VALUE_STEP_PIXELS,
+            glib::Propagation::Stop,
+            move |step_count| light.change_by(-step_count),
+        ));
+    } else {
+        crate::panels::bar::scroll_volume(overlay, services);
+    }
     let kind = if corner.is_left() {
         Osd::Brightness
     } else {

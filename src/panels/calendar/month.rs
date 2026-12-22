@@ -11,6 +11,7 @@ use crate::services::session::agenda::{Agenda, Window};
 use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
+use crate::ui::widgets::input::scrollsteps::{self, ITEM_STEP_PIXELS};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
@@ -323,19 +324,12 @@ pub fn build(
         }
     });
 
-    let scroll_controller =
-        gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    scroll_controller.connect_scroll({
+    let scroll_controller = scrollsteps::build(ITEM_STEP_PIXELS, glib::Propagation::Proceed, {
         let month = Rc::downgrade(&month);
-        move |_, _, delta| {
-            let Some(month) = month.upgrade() else {
-                return glib::Propagation::Proceed;
-            };
-            if delta == 0.0 {
-                return glib::Propagation::Proceed;
+        move |step_count| {
+            if let Some(month) = month.upgrade() {
+                month.step(step_count);
             }
-            month.step(if delta < 0.0 { -1 } else { 1 });
-            glib::Propagation::Stop
         }
     });
     column.add_controller(scroll_controller);

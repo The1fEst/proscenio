@@ -21,6 +21,9 @@ keyboard layout button and the button that opens the [sidebar](@/docs/sidebar.md
 | Clock group | nothing | the clock opens the calendar; anywhere else toggles the sidebar |
 | Right region, from the center groups to the screen edge | volume | toggles the sidebar |
 
+A wheel notch is one step. On a touchpad, a step of brightness or volume takes 15 px of scrolling,
+and a step to another workspace or keyboard layout takes 90 px.
+
 Almost every option lives on **Appearance → Bar** in the [settings window](@/docs/settings-appearance.md),
 which writes `~/.config/proscenio/config.toml`. A change under `[bar]` rebuilds the bar on every
 screen at once. The last section of this page lists every key.

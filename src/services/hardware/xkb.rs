@@ -123,14 +123,10 @@ impl Xkb {
     }
 
     pub fn cycle_layout(&self) {
-        self.switch_to_neighbor(true);
+        self.cycle_layout_by(1);
     }
 
-    pub fn cycle_layout_backward(&self) {
-        self.switch_to_neighbor(false);
-    }
-
-    fn switch_to_neighbor(&self, is_forward: bool) {
+    pub fn cycle_layout_by(&self, offset: i32) {
         let codes = self.layout_codes.borrow().clone();
         if codes.len() <= 1 {
             return;
@@ -138,7 +134,12 @@ impl Xkb {
         let current_index = codes
             .iter()
             .position(|code| *code == *self.current_code.borrow());
-        self.apply_layout_index(find_neighbor_index(codes.len(), current_index, is_forward) as i32);
+        let index = (0..offset.unsigned_abs()).fold(current_index, |index, _| {
+            Some(find_neighbor_index(codes.len(), index, offset > 0))
+        });
+        if let Some(index) = index {
+            self.apply_layout_index(index as i32);
+        }
     }
 
     fn apply_layout_index(&self, index: i32) {

@@ -35,6 +35,7 @@ use crate::services::media::audio::choose_volume_step;
 use crate::services::session::states::{Osd, States};
 use crate::ui::theme::{self, SharedTheme, rounding, transparentize};
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
+use crate::ui::widgets::input::scrollsteps::{self, VALUE_STEP_PIXELS};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::scrollhint;
 use strip::Strip;
@@ -241,20 +242,18 @@ fn left_section(
     watch_hint(&area, &hint);
     watch_moved_away(&area, &services.states, Osd::Brightness);
 
-    let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    wheel.connect_scroll(move |_, _, delta| {
-        if delta < 0.0 {
-            light.raise();
-        } else {
-            light.lower();
-        }
-        hint.set_icon(if light.gamma.get() == 100.0 {
-            "light_mode"
-        } else {
-            "wb_twilight"
-        });
-        gtk4::glib::Propagation::Stop
-    });
+    let wheel = scrollsteps::build(
+        VALUE_STEP_PIXELS,
+        gtk4::glib::Propagation::Stop,
+        move |step_count| {
+            light.change_by(-step_count);
+            hint.set_icon(if light.gamma.get() == 100.0 {
+                "light_mode"
+            } else {
+                "wb_twilight"
+            });
+        },
+    );
     area.add_controller(wheel);
 
     let left_sidebar_click = gtk4::GestureClick::new();
@@ -649,21 +648,25 @@ fn horizontal_separator() -> gtk4::Widget {
     line.upcast()
 }
 
-fn scroll_volume(area: &impl IsA<gtk4::Widget>, services: &Services) {
+pub fn scroll_volume(area: &impl IsA<gtk4::Widget>, services: &Services) {
     let Some(audio) = services.audio.clone() else {
         return;
     };
-    let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    wheel.connect_scroll(move |_, _, delta| {
-        let level = audio.sink_volume.get();
-        let step = choose_volume_step(level);
-        audio.set_sink_volume(if delta < 0.0 {
-            (level + step).min(1.0)
-        } else {
-            level - step
-        });
-        gtk4::glib::Propagation::Stop
-    });
+    let wheel = scrollsteps::build(
+        VALUE_STEP_PIXELS,
+        gtk4::glib::Propagation::Stop,
+        move |step_count| {
+            let level = (0..step_count.unsigned_abs()).fold(audio.sink_volume.get(), |level, _| {
+                let step = choose_volume_step(level);
+                if step_count < 0 {
+                    (level + step).min(1.0)
+                } else {
+                    level - step
+                }
+            });
+            audio.set_sink_volume(level);
+        },
+    );
     area.as_ref().add_controller(wheel);
 }
 

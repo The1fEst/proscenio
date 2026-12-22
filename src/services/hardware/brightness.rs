@@ -356,6 +356,16 @@ impl Light {
         hypr::focused_monitor()
     }
 
+    pub fn change_by(&self, step_count: i32) {
+        for _ in 0..step_count.unsigned_abs() {
+            if step_count > 0 {
+                self.raise();
+            } else {
+                self.lower();
+            }
+        }
+    }
+
     pub fn raise(&self) {
         if self.gamma.get() != 100.0 {
             self.set_gamma(self.gamma.get() + 5.0);

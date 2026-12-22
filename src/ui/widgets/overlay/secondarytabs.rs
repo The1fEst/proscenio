@@ -10,6 +10,7 @@ use crate::ui::anim::{Ease, Tween};
 use crate::ui::theme::{SharedTheme, pixel_size, rounding, transparentize};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
+use crate::ui::widgets::input::scrollsteps::{self, ITEM_STEP_PIXELS};
 use crate::ui::widgets::layout::centered::Centered;
 
 const HEIGHT: i32 = 42;
@@ -149,19 +150,12 @@ impl SecondaryTabs {
             });
         }
 
-        let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-        wheel.connect_scroll({
+        let wheel = scrollsteps::build(ITEM_STEP_PIXELS, glib::Propagation::Stop, {
             let bar = Rc::downgrade(&bar);
-            move |_, _, delta| {
-                let Some(bar) = bar.upgrade() else {
-                    return glib::Propagation::Proceed;
-                };
-                if delta > 0.0 {
-                    bar.step(1);
-                } else if delta < 0.0 {
-                    bar.step(-1);
+            move |step_count| {
+                if let Some(bar) = bar.upgrade() {
+                    bar.step(step_count);
                 }
-                glib::Propagation::Stop
             }
         });
         bar.widget.add_controller(wheel);

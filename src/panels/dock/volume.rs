@@ -4,6 +4,7 @@ use std::rc::Rc;
 use super::Dock;
 use super::buttons::AppButton;
 use crate::services::media::appvolume::AppVolumeStepper;
+use crate::ui::widgets::input::scrollsteps::{self, VALUE_STEP_PIXELS};
 
 impl Dock {
     pub(super) fn add_volume_scroll(&self, entry: &Rc<AppButton>) {
@@ -20,13 +21,15 @@ impl Dock {
                 }
             }
         });
-        let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-        wheel.connect_scroll(move |_, _, delta| {
-            if delta != 0.0 {
-                stepper.step(delta < 0.0);
-            }
-            gtk4::glib::Propagation::Stop
-        });
+        let wheel = scrollsteps::build(
+            VALUE_STEP_PIXELS,
+            gtk4::glib::Propagation::Stop,
+            move |step_count| {
+                for _ in 0..step_count.unsigned_abs() {
+                    stepper.step(step_count < 0);
+                }
+            },
+        );
         entry.button.add_controller(wheel);
     }
 }

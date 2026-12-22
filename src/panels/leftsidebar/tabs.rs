@@ -56,12 +56,17 @@ impl Tabs {
         let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
         wheel.connect_scroll({
             let scroll = scroll.downgrade();
-            move |_, _, delta| {
+            move |controller, _, delta| {
                 let Some(scroll) = scroll.upgrade() else {
                     return glib::Propagation::Proceed;
                 };
                 let adjustment = scroll.hadjustment();
-                adjustment.set_value(adjustment.value() + delta * WHEEL_STEP);
+                let offset = if controller.unit() == gtk4::gdk::ScrollUnit::Surface {
+                    delta
+                } else {
+                    delta * WHEEL_STEP
+                };
+                adjustment.set_value(adjustment.value() + offset);
                 glib::Propagation::Stop
             }
         });

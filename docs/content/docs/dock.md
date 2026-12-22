@@ -78,13 +78,14 @@ systemd scope of its own, so it keeps running when the shell restarts.
 
 ## Volume
 
-Scrolling over an app button changes the playback volume of the app's streams, with the bar's
-step: 1% below 10%, else 2%. Up is louder and stops at 100%; a stream already above 100% keeps its
-level on the way up. Each stream of the app moves from its own level, and mute does not change.
+Scrolling over an app button changes the playback volume of the app's streams, with the bar's step: 1%
+below 10%, else 2%. A wheel notch is one step, as is 15 px of scrolling on a touchpad. Up is louder and
+stops at 100%; a stream already above 100% keeps its level on the way up. Each stream of the app moves
+from its own level, and mute does not change.
 
 While you scroll, a plate over the app's icon shows the loudest stream's volume: a speaker symbol,
 the percentage and a level bar. It goes away after the
-[on-screen display's](@/docs/osd.md) timeout, counted from the last notch. When all the app's streams
+[on-screen display's](@/docs/osd.md) timeout, counted from the last step. When all the app's streams
 are muted, the symbol is crossed out and the bar is empty. A running app without a stream shows a
 crossed-out speaker and a dash; a pinned app that is not running shows nothing.
 

@@ -10,6 +10,7 @@ use crate::ui::theme::{SharedTheme, transparentize};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
+use crate::ui::widgets::input::scrollsteps::{self, ITEM_STEP_PIXELS};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::tooltip::{self, Tooltip};
 
@@ -179,21 +180,14 @@ impl TabBar {
             }
         });
 
-        let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-        wheel.connect_scroll({
+        let wheel = scrollsteps::build(ITEM_STEP_PIXELS, glib::Propagation::Stop, {
             let bar = Rc::downgrade(&bar);
-            move |_, _, dy| {
-                let Some(bar) = bar.upgrade() else {
-                    return glib::Propagation::Proceed;
-                };
-                let count = bar.buttons.borrow().len();
-                let current = bar.current.get();
-                if dy > 0.0 && current + 1 < count {
-                    bar.select(current + 1);
-                } else if dy < 0.0 && current > 0 {
-                    bar.select(current - 1);
+            move |step_count| {
+                if let Some(bar) = bar.upgrade() {
+                    let last_index = bar.buttons.borrow().len().saturating_sub(1);
+                    let index = bar.current.get().saturating_add_signed(step_count as isize);
+                    bar.select(index.min(last_index));
                 }
-                glib::Propagation::Stop
             }
         });
         bar.widget.add_controller(wheel);

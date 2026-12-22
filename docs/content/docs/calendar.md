@@ -41,7 +41,8 @@ returns to the current month and the timer to its first tab.
 
 A month grid of six weeks, starting on Monday, with today filled in the primary color and the days
 of the neighboring months dimmed. The header shows the month and year; the two chevrons, the mouse
-wheel and Page Up / Page Down move a month at a time. When the grid is away from the current month,
+wheel and Page Up / Page Down move a month at a time; on a touchpad, 90 px of scrolling moves one
+month. When the grid is away from the current month,
 the title starts with `•`, and clicking it jumps back to today's month.
 
 ### Events

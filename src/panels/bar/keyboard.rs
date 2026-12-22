@@ -7,6 +7,7 @@ use crate::services::hardware::xkb::Xkb;
 use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::ripple::RippleButton;
+use crate::ui::widgets::input::scrollsteps::{self, ITEM_STEP_PIXELS};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::overlay::tooltip;
 
@@ -61,17 +62,9 @@ pub fn build(
         move |_| settings.open(Some(SETTINGS_PAGE))
     });
 
-    let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
-    wheel.connect_scroll({
+    let wheel = scrollsteps::build(ITEM_STEP_PIXELS, gtk4::glib::Propagation::Stop, {
         let xkb = xkb.clone();
-        move |_, _, delta| {
-            if delta > 0.0 {
-                xkb.cycle_layout();
-            } else if delta < 0.0 {
-                xkb.cycle_layout_backward();
-            }
-            gtk4::glib::Propagation::Stop
-        }
+        move |step_count| xkb.cycle_layout_by(step_count)
     });
     button.add_controller(wheel);
 

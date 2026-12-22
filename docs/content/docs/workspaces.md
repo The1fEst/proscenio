@@ -223,6 +223,8 @@ picker is open.
 | Wheel down | the next workspace on this monitor, empty ones included (`r+1`) |
 | Wheel up | the previous one (`r-1`) |
 
+On a touchpad, 90 px of scrolling moves one workspace.
+
 The shell sends these to Hyprland's socket in its Lua dispatch syntax:
 
 ```text
