@@ -1,5 +1,12 @@
+use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use super::parse_percent;
 use crate::platform::dbus::ipc::Ipc;
+use crate::platform::hyprland::hypr;
+use crate::services::media::appvolume::AppVolumeStepper;
 use crate::services::media::audio::Audio;
 
 const STEP: f64 = 0.02;
@@ -25,6 +32,38 @@ fn step_volume(audio: &Audio, should_raise: bool) {
     }
 }
 
+fn find_window_class(window: &Value) -> Option<String> {
+    let class = window.get("class").and_then(Value::as_str)?;
+    (!class.is_empty()).then(|| class.to_lowercase())
+}
+
+fn register_focused_steps(ipc: &Ipc, audio: &Option<Audio>) {
+    let steppers: Rc<RefCell<HashMap<String, Rc<AppVolumeStepper>>>> = Rc::default();
+    for (name, is_raise) in [("incrementFocused", true), ("decrementFocused", false)] {
+        let (audio, steppers) = (audio.clone(), steppers.clone());
+        ipc.add("audio", name, move || {
+            let Some(audio) = &audio else {
+                return;
+            };
+            let window = hypr::json("activewindow");
+            let Some(class) = window.as_ref().and_then(find_window_class) else {
+                return;
+            };
+            let stepper = steppers
+                .borrow_mut()
+                .entry(class.clone())
+                .or_insert_with(|| {
+                    let service = audio.clone();
+                    AppVolumeStepper::new(audio.clone(), class, move |app_volume| {
+                        service.announce_app_volume(&app_volume);
+                    })
+                })
+                .clone();
+            stepper.step(is_raise);
+        });
+    }
+}
+
 pub fn register(ipc: &Ipc, audio: &Option<Audio>) {
     let add = |name: &'static str, act: fn(&Audio)| {
         let audio = audio.clone();
@@ -36,6 +75,7 @@ pub fn register(ipc: &Ipc, audio: &Option<Audio>) {
     };
     add("increment", |audio| step_volume(audio, true));
     add("decrement", |audio| step_volume(audio, false));
+    register_focused_steps(ipc, audio);
     add("toggleMute", |audio| audio.toggle_sink_mute());
     add("toggleMicrophoneMute", |audio| audio.toggle_source_mute());
     ipc.add_with("audio", "setVolume", &["percent: string"], {
@@ -51,6 +91,20 @@ pub fn register(ipc: &Ipc, audio: &Option<Audio>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_window_with_a_class_names_an_app() {
+        for (window, expected) in [
+            (
+                serde_json::json!({"class": "Brave-Origin"}),
+                Some("brave-origin"),
+            ),
+            (serde_json::json!({"class": ""}), None),
+            (serde_json::json!({}), None),
+        ] {
+            assert_eq!(find_window_class(&window).as_deref(), expected, "{window}");
+        }
+    }
 
     #[test]
     fn a_step_is_finer_below_10_percent_and_stops_at_the_ends() {

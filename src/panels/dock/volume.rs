@@ -12,11 +12,11 @@ impl Dock {
         };
         let stepper = AppVolumeStepper::new(audio, entry.id.clone(), {
             let entry = Rc::downgrade(entry);
-            move |level| {
+            move |app_volume| {
                 if let Some(button) = entry.upgrade()
-                    && (level.is_some() || !button.windows.borrow().is_empty())
+                    && (app_volume.level.is_some() || !button.windows.borrow().is_empty())
                 {
-                    button.volume_indicator.show(level);
+                    button.volume_indicator.show(app_volume.level);
                 }
             }
         });

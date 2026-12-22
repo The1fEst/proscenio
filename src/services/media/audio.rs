@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
+use super::appvolume::AppVolume;
 use crate::core::i18n::tr;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::{assets, config, process, watch};
@@ -79,6 +80,7 @@ pub struct Audio {
     output_listeners: Rc<Listeners<Output>>,
     microphone_listeners: Rc<Listeners>,
     protection_listeners: Rc<Listeners<String>>,
+    app_volume_listeners: Rc<Listeners<AppVolume>>,
     recorders: Rc<RefCell<Vec<Recorder>>>,
     recorder_listeners: Rc<Listeners>,
     last_sink_name: Rc<RefCell<String>>,
@@ -108,6 +110,7 @@ impl Audio {
             output_listeners: Rc::default(),
             microphone_listeners: Rc::default(),
             protection_listeners: Rc::default(),
+            app_volume_listeners: Rc::default(),
             recorders: Rc::default(),
             recorder_listeners: Rc::default(),
             last_sink_name: Rc::new(RefCell::new(String::new())),
@@ -155,6 +158,14 @@ impl Audio {
     pub fn on_protection(&self, listener: impl Fn(&str) + 'static) -> Subscription {
         self.protection_listeners
             .add_with(move |reason: &String| listener(reason))
+    }
+
+    pub fn on_app_volume(&self, listener: impl Fn(&AppVolume) + 'static) -> Subscription {
+        self.app_volume_listeners.add_with(listener)
+    }
+
+    pub fn announce_app_volume(&self, app_volume: &AppVolume) {
+        self.app_volume_listeners.notify_with(app_volume);
     }
 
     pub fn recorders(&self) -> Vec<Recorder> {

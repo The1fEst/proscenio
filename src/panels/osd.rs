@@ -16,6 +16,7 @@ use crate::services::Services;
 use crate::services::hardware::brightness::Change;
 use crate::services::hardware::xkb::LockKey;
 use crate::services::hyprland::games::Games;
+use crate::services::media::appvolume::{AppLevel, AppVolume};
 use crate::services::media::audio::Output;
 use crate::services::session::states;
 use crate::ui::anim::{EMPHASIZED_DECEL, Tween};
@@ -39,6 +40,7 @@ const NAME_MAX_CHARS: i32 = 24;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Indicator {
     Volume,
+    AppVolume,
     Brightness,
     Gamma,
     KeyboardBacklight,
@@ -53,7 +55,7 @@ enum Indicator {
 impl Indicator {
     fn kind(self) -> Option<states::Osd> {
         match self {
-            Indicator::Volume => Some(states::Osd::Volume),
+            Indicator::Volume | Indicator::AppVolume => Some(states::Osd::Volume),
             Indicator::Brightness | Indicator::Gamma => Some(states::Osd::Brightness),
             _ => None,
         }
@@ -68,6 +70,7 @@ impl Indicator {
             Indicator::AudioOutput => Some(config::OSD_AUDIO_OUTPUT),
             Indicator::PowerProfile => Some(config::OSD_POWER_PROFILE),
             Indicator::Volume
+            | Indicator::AppVolume
             | Indicator::Brightness
             | Indicator::Gamma
             | Indicator::KeyboardBacklight => None,
@@ -76,7 +79,7 @@ impl Indicator {
 
     fn hide_over_games_switch(self) -> &'static str {
         match self {
-            Indicator::Volume => config::GAMES_HIDE_OSD_VOLUME,
+            Indicator::Volume | Indicator::AppVolume => config::GAMES_HIDE_OSD_VOLUME,
             Indicator::Brightness | Indicator::Gamma => config::GAMES_HIDE_OSD_BRIGHTNESS,
             Indicator::KeyboardBacklight => config::GAMES_HIDE_OSD_KEYBOARD_BACKLIGHT,
             Indicator::CapsLock => config::GAMES_HIDE_OSD_CAPS_LOCK,
@@ -415,6 +418,7 @@ pub struct Osd {
     theme: SharedTheme,
     current_indicator: Cell<Indicator>,
     output: RefCell<Output>,
+    app_volume: RefCell<AppVolume>,
     message: RefCell<String>,
     hide_timer: RefCell<Option<glib::SourceId>>,
     popup: RefCell<Option<Shown>>,
@@ -432,6 +436,7 @@ impl Osd {
                 description: String::new(),
                 icon: "speaker",
             }),
+            app_volume: RefCell::default(),
             message: RefCell::new(String::new()),
             hide_timer: RefCell::new(None),
             popup: RefCell::new(None),
@@ -492,6 +497,15 @@ impl Osd {
                     move |output| {
                         osd.output.replace(output.clone());
                         osd.show_indicator(Indicator::AudioOutput);
+                    }
+                })
+                .detach();
+            audio
+                .on_app_volume({
+                    let osd = osd.clone();
+                    move |app_volume| {
+                        osd.app_volume.replace(app_volume.clone());
+                        osd.show_indicator(Indicator::AppVolume);
                     }
                 })
                 .detach();
@@ -644,6 +658,7 @@ impl Osd {
                     should_scale_icon: false,
                 }
             }
+            Indicator::AppVolume => build_app_volume_reading(&self.app_volume.borrow()),
             Indicator::Brightness => Reading {
                 icon: if self.services.session.is_night_light_on.get() {
                     "routine"
@@ -855,6 +870,18 @@ fn build_microphone_reading(volume: f64, is_muted: bool) -> Reading {
     }
 }
 
+fn build_app_volume_reading(app_volume: &AppVolume) -> Reading {
+    let name = Caption::Literal(app_volume.name.clone());
+    let Some(AppLevel { volume, is_muted }) = app_volume.level else {
+        return Reading::new("volume_off", name, Readout::Empty);
+    };
+    let icon = if is_muted { "volume_off" } else { "volume_up" };
+    Reading {
+        value: volume,
+        ..Reading::new(icon, name, Readout::Level)
+    }
+}
+
 fn build_output_reading(output: &Output) -> Reading {
     Reading::new(
         output.icon,
@@ -886,6 +913,33 @@ fn build_keyboard_backlight_reading(level: f64) -> Reading {
 mod tests {
     use super::*;
     use crate::services::hyprland::games::Game;
+
+    #[test]
+    fn an_app_without_a_stream_has_no_level() {
+        let build_app_reading = |level| {
+            build_app_volume_reading(&AppVolume {
+                name: "Player".to_owned(),
+                level,
+            })
+        };
+        let build_level = |is_muted| {
+            Some(AppLevel {
+                volume: 0.4,
+                is_muted,
+            })
+        };
+        for (level, icon, readout, value) in [
+            (build_level(false), "volume_up", "40", 0.4),
+            (build_level(true), "volume_off", "40", 0.4),
+            (None, "volume_off", "", 0.0),
+        ] {
+            let reading = build_app_reading(level);
+            assert_eq!(
+                (reading.icon, reading.format_readout(), reading.value),
+                (icon, readout.to_owned(), value)
+            );
+        }
+    }
 
     #[test]
     fn the_pill_sits_one_gap_above_the_dock_or_the_bar() {

@@ -203,6 +203,12 @@ pub struct AppLevel {
     pub is_muted: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AppVolume {
+    pub name: String,
+    pub level: Option<AppLevel>,
+}
+
 fn find_loudest_level(levels: &[(&Stream, f64)]) -> Option<AppLevel> {
     let volume = levels
         .iter()
@@ -218,20 +224,20 @@ pub struct AppVolumeStepper {
     audio: Audio,
     app_class: String,
     queue: RefCell<StepQueue>,
-    on_level: Box<dyn Fn(Option<AppLevel>)>,
+    on_change: Box<dyn Fn(AppVolume)>,
 }
 
 impl AppVolumeStepper {
     pub fn new(
         audio: Audio,
         app_class: String,
-        on_level: impl Fn(Option<AppLevel>) + 'static,
+        on_change: impl Fn(AppVolume) + 'static,
     ) -> Rc<Self> {
         Rc::new(AppVolumeStepper {
             audio,
             app_class,
             queue: RefCell::default(),
-            on_level: Box::new(on_level),
+            on_change: Box::new(on_change),
         })
     }
 
@@ -257,7 +263,8 @@ impl AppVolumeStepper {
             Some(Value::Array(windows)) => collect_window_owners(&windows),
             _ => HashMap::new(),
         };
-        let app = AppIdentity::new(&self.app_class, desktop::find(&self.app_class).as_ref());
+        let entry = desktop::find(&self.app_class);
+        let app = AppIdentity::new(&self.app_class, entry.as_ref());
         let app_streams = select_streams(streams, clients, &owners, &app, process::ancestors);
         let levels: Vec<(&Stream, f64)> = app_streams
             .into_iter()
@@ -282,7 +289,20 @@ impl AppVolumeStepper {
         if changed_levels.is_empty() {
             self.continue_steps();
         }
-        (self.on_level)(find_loudest_level(&levels));
+        let name = entry
+            .map(|entry| entry.name())
+            .filter(|name| !name.is_empty())
+            .or_else(|| {
+                let loudest_stream = levels.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+                loudest_stream
+                    .map(|(stream, _)| stream.name.clone())
+                    .filter(|name| !name.is_empty())
+            })
+            .unwrap_or_else(|| self.app_class.clone());
+        (self.on_change)(AppVolume {
+            name,
+            level: find_loudest_level(&levels),
+        });
     }
 
     fn continue_steps(self: &Rc<Self>) {

@@ -1,12 +1,13 @@
 +++
 title = "On-screen display"
-description = "The small indicator that shows volume, brightness, gamma, keyboard brightness, the lock keys, the keyboard layout, the microphone, the audio output or the power profile for a moment when one of them changes, and the volume protection message under it."
+description = "The small indicator that shows volume, brightness, gamma, keyboard brightness, the lock keys, the keyboard layout, the microphone, the audio output or the power profile for a moment when one of them changes, the focused app's volume on an IPC command, and the volume protection message under it."
 +++
 
 When the volume, the screen brightness, the gamma, the keyboard brightness, a lock key, the keyboard
 layout, the microphone mute, the default output or the power profile changes, a small pill appears at
 the bottom of the screen, above the dock, with an icon and a name, usually with a value, and goes away
-after a second. The source is `src/panels/osd.rs`.
+after a second. It also shows the focused app's volume when you change it with
+[an IPC command](@/docs/ipc.md). The source is `src/panels/osd.rs`.
 
 ![The volume indicator at 40 percent](/img/screenshots/osd.webp)
 
@@ -15,6 +16,7 @@ after a second. The source is `src/panels/osd.rs`.
 | Change | Indicator |
 |---|---|
 | The default output's volume or mute changes | Volume |
+| You run `audio incrementFocused` or `audio decrementFocused` | App volume |
 | A monitor's brightness changes | Brightness |
 | The gamma changes | Gamma |
 | The keyboard backlight's level changes, on a machine that has one | Keyboard brightness |
@@ -32,6 +34,7 @@ profile and the first lock state the shell reads, and a layout without a name sh
 | Indicator | Icon | Name | Value | Bar |
 |---|---|---|---|---|
 | Volume | `volume_off` when muted, else `volume_up` | Volume | the output volume | 0 to 100% |
+| App volume | `volume_off` when all the app's streams are muted or it has none, else `volume_up` | the app's name from its desktop entry, else the stream's name, else the window class | the loudest stream's volume, empty without a stream | 0 to 100%, none without a stream |
 | Brightness | `routine` while night light is on, else `light_mode` | Brightness | the focused monitor's brightness | 0 to 100% |
 | Gamma | `wb_twilight` | Gamma | the gamma of the screen's color matrix | 25 to 100% |
 | Keyboard brightness | `backlight_high` | Keyboard brightness | the keyboard backlight's level | 0 to 100% |
@@ -97,7 +100,7 @@ show. The volume, brightness and the other values still change. Gamma follows th
 
 | Indicator | Key |
 |---|---|
-| Volume | `games.hideOsdIndicators.volume` |
+| Volume and app volume | `games.hideOsdIndicators.volume` |
 | Brightness and gamma | `games.hideOsdIndicators.brightness` |
 | Keyboard brightness | `games.hideOsdIndicators.keyboardBacklight` |
 | Caps Lock | `games.hideOsdIndicators.capsLock` |
