@@ -173,10 +173,9 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
             updates_button.set_visible(is_update_needed);
             outcome_label.set_text(&match updates.last_job_succeeded.get() {
                 _ if is_installing => tr("Installing…"),
-                Some(true) => tr("Done"),
-                Some(false) => match updates.low_space.borrow().as_ref() {
+                Some(is_ok) => match updates.low_space.borrow().as_ref() {
                     Some(low_space) => low_space.describe(),
-                    None => tr("Failed"),
+                    None => updates.describe_outcome(is_ok),
                 },
                 None => String::new(),
             });

@@ -579,6 +579,7 @@
   "Other windows (%)": "Jendela lain (%)",
   "Output": "Output",
   "Overview": "Ikhtisar",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Paket sudah dipasang, tetapi ada yang gagal setelahnya:\n%1\nPeriksa log sebelum memulai ulang komputer.",
   "Padding": "Jarak dalam",
   "Pair": "Sandingkan",
   "Paired": "Dipasangkan",

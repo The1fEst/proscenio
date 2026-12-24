@@ -581,6 +581,7 @@
   "Other windows (%)": "其他窗口（%）",
   "Output": "输出",
   "Overview": "概览",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "软件包已安装，但随后出现了失败：\n%1\n重启电脑前请先查看日志。",
   "Padding": "额外边距",
   "Pair": "配对",
   "Paired": "已配对",

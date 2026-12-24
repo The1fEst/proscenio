@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
+use crate::core::i18n::{tr, trf};
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::{config, watch};
 use crate::services::session::inhibitor::{Guard, InhibitorGuard, InhibitorSwitch};
@@ -61,6 +62,7 @@ pub struct Updates {
     start_time_micros: Rc<Cell<i64>>,
     start_count: Rc<Cell<u32>>,
     pub last_job_succeeded: Rc<Cell<Option<bool>>>,
+    failed_hooks: Rc<RefCell<Vec<String>>>,
     pub is_system_outdated: Rc<Cell<bool>>,
     pub log: Rc<RefCell<String>>,
     pub progress: Rc<RefCell<Option<UpdateProgress>>>,
@@ -94,6 +96,7 @@ impl Updates {
             start_time_micros: Rc::default(),
             start_count: Rc::default(),
             last_job_succeeded: Rc::default(),
+            failed_hooks: Rc::default(),
             is_system_outdated: Rc::default(),
             log: Rc::default(),
             progress: Rc::default(),
@@ -196,6 +199,23 @@ impl Updates {
         select_update_outcome(self.last_job.get(), self.last_job_succeeded.get())
     }
 
+    pub fn describe_outcome(&self, is_ok: bool) -> String {
+        let status = if is_ok { tr("Done") } else { tr("Failed") };
+        let failed_hooks = self.failed_hooks.borrow();
+        if failed_hooks.is_empty() {
+            return status;
+        }
+        let warning = trf(
+            "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.",
+            &[&failed_hooks.join("\n")],
+        );
+        if is_ok {
+            warning
+        } else {
+            format!("{status}\n{warning}")
+        }
+    }
+
     pub fn can_start(&self, job: Job) -> bool {
         is_start_allowed(job, self.job.get(), self.has_package_manager.get())
     }
@@ -218,6 +238,7 @@ impl Updates {
         self.log.borrow_mut().clear();
         self.progress.replace(None);
         self.last_job_succeeded.set(None);
+        self.failed_hooks.borrow_mut().clear();
         self.is_system_outdated.set(false);
         self.notice.set(None);
         self.low_space.take();
@@ -255,7 +276,9 @@ fn is_start_allowed(job: Job, running_job: Option<Job>, has_package_manager: boo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::i18n;
     use crate::services::session::inhibitor::Inhibition;
+    use proscenio_protocol::Event;
 
     struct FakeGuard(Rc<Cell<u32>>);
 
@@ -316,6 +339,29 @@ mod tests {
                 "case {index}"
             );
         }
+    }
+
+    #[test]
+    fn a_failed_hook_replaces_done_and_adds_to_failed() {
+        i18n::use_language("en_US");
+        let updates = Updates::with_sleep_inhibitor(InhibitorSwitch::new(|| None));
+        updates.begin(Job::System);
+        assert_eq!(updates.describe_outcome(true), "Done");
+        assert_eq!(updates.describe_outcome(false), "Failed");
+        for name in ["Updating linux initcpios...", "a\u{1b}[1m.hook", "a.hook"] {
+            updates.show_event(&Event::HookFailed(name.to_owned()), &Cell::new(0));
+        }
+        let warning = "Packages were installed, but something failed afterward:\n\
+             Updating linux initcpios...\n\
+             a.hook\n\
+             Check the log before you restart the computer.";
+        assert_eq!(updates.describe_outcome(true), warning);
+        assert_eq!(
+            updates.describe_outcome(false),
+            format!("Failed\n{warning}")
+        );
+        updates.begin(Job::Install);
+        assert_eq!(updates.describe_outcome(true), "Done");
     }
 
     #[test]

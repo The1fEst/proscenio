@@ -579,6 +579,7 @@
   "Other windows (%)": "Altre finestre (%)",
   "Output": "Uscita",
   "Overview": "Panoramica",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "I pacchetti sono stati installati, ma in seguito qualcosa non è riuscito:\n%1\nControlla il registro prima di riavviare il computer.",
   "Padding": "Spaziatura",
   "Pair": "Associa",
   "Paired": "Associato",

@@ -222,6 +222,13 @@ impl Updates {
             Event::Hook { index, count, name } => {
                 self.push_log(&format!("({index}/{count}) {name}"));
             }
+            Event::HookFailed(name) => {
+                let name = visible_text(name);
+                let mut failed_hooks = self.failed_hooks.borrow_mut();
+                if !failed_hooks.contains(&name) {
+                    failed_hooks.push(name);
+                }
+            }
             Event::Line(line) => self.push_log(&visible_text(line)),
             Event::Done {
                 is_ok: false,
@@ -284,6 +291,7 @@ impl Updates {
             | Event::Transaction { .. }
             | Event::Package { .. }
             | Event::Hook { .. }
+            | Event::HookFailed(_)
             | Event::Line(_)
             | Event::Download { .. }
             | Event::Planned(_) => {}

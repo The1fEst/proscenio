@@ -581,6 +581,7 @@
   "Other windows (%)": "Cửa sổ khác (%)",
   "Output": "Đầu ra",
   "Overview": "Overview",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Các gói đã được cài đặt, nhưng sau đó có lỗi xảy ra:\n%1\nHãy xem nhật ký trước khi khởi động lại máy tính.",
   "Padding": "Đệm",
   "Pair": "Ghép đôi",
   "Paired": "Đã ghép đôi",

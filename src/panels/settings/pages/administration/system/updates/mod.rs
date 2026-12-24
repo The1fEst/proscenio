@@ -63,6 +63,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     let (output_section, loading_indicator) = page.busy_section("downloading", &tr("Update"));
     let outcome_label = text::styled("");
     outcome_label.set_xalign(0.0);
+    outcome_label.set_wrap(true);
     output_section.append(&outcome_label);
     add_progress(&page, &output_section, &updates);
 
@@ -116,8 +117,7 @@ pub fn build(context: &Context) -> Rc<Page> {
                 (Some(Job::Install), _, _) => tr("Installing…"),
                 (Some(_), _, _) if updates.is_installing.get() => tr("Updating…"),
                 (Some(_), _, _) => tr("Checking for updates…"),
-                (None, Some(true), _) => tr("Done"),
-                (None, Some(false), _) => tr("Failed"),
+                (None, Some(is_ok), _) => updates.describe_outcome(is_ok),
                 (None, None, Some(Notice::UpToDate)) => tr("Up to date"),
                 (None, None, Some(Notice::CheckFailed)) => tr("Could not check for updates"),
                 (None, None, None) => String::new(),

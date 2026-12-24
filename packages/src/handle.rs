@@ -39,6 +39,32 @@ struct Downloads {
     reported_bytes: u64,
 }
 
+#[derive(Default)]
+struct HookTracker {
+    is_post_transaction: bool,
+    running_hook: Option<String>,
+    is_last_message_error: bool,
+}
+
+impl HookTracker {
+    fn start_hook(&mut self, description: &str) {
+        self.running_hook = Some(description.to_owned());
+        self.is_last_message_error = false;
+    }
+
+    // A hook that succeeds without reading all its targets also logs an error, but libalpm logs a
+    // debug message after it. After the error of a failed hook it logs nothing.
+    fn record_message(&mut self, is_error: bool) {
+        self.is_last_message_error = is_error;
+    }
+
+    fn finish_hook(&mut self) -> Option<String> {
+        self.running_hook
+            .take()
+            .filter(|_| self.is_post_transaction && self.is_last_message_error)
+    }
+}
+
 pub fn describe_user_agent() -> String {
     let mut name = MaybeUninit::<Utsname>::zeroed();
     let name = unsafe {
@@ -89,10 +115,15 @@ fn list_hook_dirs(configured_dirs: &[String]) -> Vec<String> {
 }
 
 pub fn watch(alpm: &Alpm) {
+    set_callbacks(alpm, emit);
+}
+
+fn set_callbacks(alpm: &Alpm, on_event: impl Fn(&Event) + Clone + 'static) {
     let downloads = Rc::new(RefCell::new(Downloads::default()));
+    let hooks = Rc::new(RefCell::new(HookTracker::default()));
     alpm.set_dl_cb(
-        downloads.clone(),
-        |file: &str, event: AnyDownloadEvent, downloads| {
+        (downloads.clone(), on_event.clone()),
+        |file: &str, event: AnyDownloadEvent, (downloads, on_event)| {
             let mut downloads = downloads.borrow_mut();
             let entry = downloads.files.entry(file.to_owned()).or_default();
             match event.event() {
@@ -117,48 +148,65 @@ pub fn watch(alpm: &Alpm) {
                 return;
             }
             downloads.reported_bytes = received_bytes;
-            emit(&Event::Download {
+            on_event(&Event::Download {
                 received_bytes,
                 total_bytes,
             });
         },
     );
-    alpm.set_event_cb(downloads, |event: AnyEvent, downloads| {
-        match event.event() {
+    let event_data = (downloads, hooks.clone(), on_event.clone());
+    alpm.set_event_cb(
+        event_data,
+        |event: AnyEvent, (downloads, hooks, on_event)| match event.event() {
             AlpmEvent::RetrieveStart => *downloads.borrow_mut() = Downloads::default(),
             AlpmEvent::PkgRetrieveStart(retrieval) => {
                 *downloads.borrow_mut() = Downloads {
                     expected_bytes: retrieval.total_size().max(0) as u64,
                     ..Downloads::default()
                 };
-                emit(&Event::Stage(Stage::Download));
+                on_event(&Event::Stage(Stage::Download));
             }
-            AlpmEvent::TransactionStart => emit(&Event::Stage(Stage::Install)),
-            AlpmEvent::HookStart(hook) if hook.when() == HookWhen::PostTransaction => {
-                emit(&Event::Stage(Stage::Hooks));
+            AlpmEvent::TransactionStart => on_event(&Event::Stage(Stage::Install)),
+            AlpmEvent::HookStart(hook) => {
+                let is_post_transaction = hook.when() == HookWhen::PostTransaction;
+                hooks.borrow_mut().is_post_transaction = is_post_transaction;
+                if is_post_transaction {
+                    on_event(&Event::Stage(Stage::Hooks));
+                }
             }
-            AlpmEvent::HookRunStart(hook) => emit(&Event::Hook {
-                index: hook.position() as u32,
-                count: hook.total() as u32,
-                name: hook.desc().unwrap_or(hook.name()).to_owned(),
-            }),
-            AlpmEvent::ScriptletInfo(info) => emit(&Event::Line(info.line().trim_end().to_owned())),
-            AlpmEvent::PacnewCreated(pacnew_event) => emit(&Event::Line(format!(
+            AlpmEvent::HookRunStart(hook) => {
+                let description = hook.desc().unwrap_or(hook.name());
+                hooks.borrow_mut().start_hook(description);
+                on_event(&Event::Hook {
+                    index: hook.position() as u32,
+                    count: hook.total() as u32,
+                    name: description.to_owned(),
+                });
+            }
+            AlpmEvent::HookRunDone(_) => {
+                if let Some(description) = hooks.borrow_mut().finish_hook() {
+                    on_event(&Event::HookFailed(description));
+                }
+            }
+            AlpmEvent::ScriptletInfo(info) => {
+                on_event(&Event::Line(info.line().trim_end().to_owned()))
+            }
+            AlpmEvent::PacnewCreated(pacnew_event) => on_event(&Event::Line(format!(
                 "{} installed as {}.pacnew",
                 pacnew_event.file(),
                 pacnew_event.file()
             ))),
-            AlpmEvent::PacsaveCreated(pacsave_event) => emit(&Event::Line(format!(
+            AlpmEvent::PacsaveCreated(pacsave_event) => on_event(&Event::Line(format!(
                 "{} saved as {}.pacsave",
                 pacsave_event.file(),
                 pacsave_event.file()
             ))),
             _ => {}
-        }
-    });
+        },
+    );
     alpm.set_progress_cb(
-        (),
-        |progress: Progress, name: &str, percent: i32, count: usize, index: usize, _| {
+        on_event.clone(),
+        |progress: Progress, name: &str, percent: i32, count: usize, index: usize, on_event| {
             if matches!(
                 progress,
                 Progress::AddStart
@@ -167,7 +215,7 @@ pub fn watch(alpm: &Alpm) {
                     | Progress::ReinstallStart
                     | Progress::RemoveStart
             ) {
-                emit(&Event::Package {
+                on_event(&Event::Package {
                     index: index as u32,
                     count: count as u32,
                     name: name.to_owned(),
@@ -176,16 +224,21 @@ pub fn watch(alpm: &Alpm) {
             }
         },
     );
-    alpm.set_log_cb((), |level: LogLevel, message: &str, _| {
-        let prefix = if level.contains(LogLevel::ERROR) {
-            "error"
-        } else if level.contains(LogLevel::WARNING) {
-            "warning"
-        } else {
-            return;
-        };
-        emit(&Event::Line(format!("{prefix}: {}", message.trim_end())));
-    });
+    alpm.set_log_cb(
+        (hooks, on_event),
+        |level: LogLevel, message: &str, (hooks, on_event)| {
+            let is_error = level.contains(LogLevel::ERROR);
+            hooks.borrow_mut().record_message(is_error);
+            let prefix = if is_error {
+                "error"
+            } else if level.contains(LogLevel::WARNING) {
+                "warning"
+            } else {
+                return;
+            };
+            on_event(&Event::Line(format!("{prefix}: {}", message.trim_end())));
+        },
+    );
     alpm.set_question_cb((), |question: AnyQuestion, _| match question.question() {
         Question::InstallIgnorepkg(mut ignore_question) => ignore_question.set_install(false),
         Question::Replace(replace_question) => replace_question.set_replace(true),
@@ -200,6 +253,8 @@ pub fn watch(alpm: &Alpm) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alpm::TransFlag;
+    use std::path::Path;
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| item.to_string()).collect()
@@ -228,6 +283,103 @@ mod tests {
             describe_user_agent(),
             format_user_agent(system, machine, alpm::version())
         );
+    }
+
+    fn remove_package_with_hooks(root: &Path) -> Vec<Event> {
+        let database = root.join("var/lib/pacman");
+        let package = database.join("local/example-1-1");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(database.join("local/ALPM_DB_VERSION"), "9\n").unwrap();
+        std::fs::write(
+            package.join("desc"),
+            "%NAME%\nexample\n\n%VERSION%\n1-1\n\n%ARCH%\nany\n\n",
+        )
+        .unwrap();
+        std::fs::write(package.join("files"), "%FILES%\n\n").unwrap();
+        let hook_dir = root.join("hooks");
+        std::fs::create_dir_all(&hook_dir).unwrap();
+        for (file, action) in [
+            (
+                "10-before.hook",
+                "Description = Before...\nWhen = PreTransaction\nExec = /missing",
+            ),
+            (
+                "20-command.hook",
+                "Description = Command...\nWhen = PostTransaction\nExec = /missing",
+            ),
+            (
+                "30-dependency.hook",
+                "When = PostTransaction\nExec = /missing\nDepends = missing",
+            ),
+        ] {
+            let trigger = "[Trigger]\nType = Package\nOperation = Remove\nTarget = *";
+            std::fs::write(
+                hook_dir.join(file),
+                format!("{trigger}\n\n[Action]\n{action}\n"),
+            )
+            .unwrap();
+        }
+
+        let mut alpm = Alpm::new(root.to_str().unwrap(), database.to_str().unwrap()).unwrap();
+        alpm.set_hookdirs([hook_dir.to_str().unwrap()].iter())
+            .unwrap();
+        let events = Rc::new(RefCell::new(Vec::new()));
+        set_callbacks(&alpm, {
+            let events = events.clone();
+            move |event: &Event| events.borrow_mut().push(event.clone())
+        });
+        alpm.trans_init(TransFlag::NONE).unwrap();
+        alpm.trans_remove_pkg(alpm.localdb().pkg("example").unwrap())
+            .unwrap();
+        alpm.trans_prepare().unwrap();
+        alpm.trans_commit().unwrap();
+        alpm.trans_release().unwrap();
+        events.take()
+    }
+
+    #[test]
+    fn a_transaction_reports_each_failed_hook_that_ran_after_it() {
+        let root = std::env::temp_dir().join(format!("proscenio-hooks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let events = remove_package_with_hooks(&root);
+        std::fs::remove_dir_all(&root).unwrap();
+        let failed_hooks: Vec<&str> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::HookFailed(name) => Some(name.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            failed_hooks,
+            ["Command...", "30-dependency.hook"],
+            "{events:?}"
+        );
+    }
+
+    #[test]
+    fn a_hook_failed_when_its_last_message_is_an_error() {
+        let cases = [
+            (true, &[][..], None),
+            (true, &[false][..], None),
+            (true, &[true, false][..], None),
+            (true, &[false, true][..], Some("hook".to_owned())),
+            (true, &[true][..], Some("hook".to_owned())),
+            (false, &[true][..], None),
+        ];
+        for (index, (is_post_transaction, messages, expected)) in cases.into_iter().enumerate() {
+            let mut tracker = HookTracker {
+                is_post_transaction,
+                is_last_message_error: true,
+                ..HookTracker::default()
+            };
+            tracker.start_hook("hook");
+            for is_error in messages {
+                tracker.record_message(*is_error);
+            }
+            assert_eq!(tracker.finish_hook(), expected, "case {index}");
+            assert_eq!(tracker.finish_hook(), None, "case {index}");
+        }
     }
 
     #[test]

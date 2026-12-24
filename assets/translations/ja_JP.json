@@ -581,6 +581,7 @@
   "Other windows (%)": "その他のウィンドウ（%）",
   "Output": "出力",
   "Overview": "概要",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "パッケージはインストールされましたが、その後の処理が失敗しました:\n%1\nコンピューターを再起動する前にログを確認してください。",
   "Padding": "余白",
   "Pair": "ペアリング",
   "Paired": "ペアリング済み",

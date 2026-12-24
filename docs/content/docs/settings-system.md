@@ -509,12 +509,17 @@ is installed as well. The output reads **Up to date** when the refresh finds no 
 not check for updates** when the request fails.
 
 **Update** appears once an update has started. It reads **Checking for updates…** while the update
-refreshes and the dialog is open, **Updating…** while the update runs, then **Done** or **Failed**
-by its exit status. During a system update a bar shows the progress once the dialog is confirmed, with
-the step under it: checking, downloading by bytes, installing package by package, running hooks, or
-building an AUR package. The repositories and AUR share the bar, half each when both have packages;
-a source with nothing to install keeps a tenth for its check. Within a source, the check takes a
-tenth, the work eight tenths and the hooks the last tenth.
+refreshes and the dialog is open, **Updating…** while the update runs, then **Done** or **Failed** by
+its exit status. When a libalpm hook that runs after the packages are installed fails, such as the one
+that rebuilds the initramfs with mkinitcpio, the output reads **Packages were installed, but something
+failed afterward:** with the description of each failed hook and **Check the log before you restart the
+computer.**, in place of **Done** or below **Failed**; the rest of the update runs as usual. A hook of a
+transaction that `/usr/bin/pacman` runs in the session, such as an install of build dependencies, and a
+package's own install script that fails show only in the log. During a system update a bar shows the
+progress once the dialog is confirmed, with the step under it: checking, downloading by bytes,
+installing package by package, running hooks, or building an AUR package. The repositories and AUR share
+the bar, half each when both have packages; a source with nothing to install keeps a tenth for its
+check. Within a source, the check takes a tenth, the work eight tenths and the hooks the last tenth.
 
 **Log** opens the output under the bar. It scrolls along with the output unless scrolled up, opens
 with the command that runs and ends with how long the update took and, when it failed, its exit
@@ -574,9 +579,10 @@ it and renamed over it.
 | The proscenio login screen | Copies `greetd.toml` and `tmpfiles.conf` of the [login screen](@/docs/login-screen.md#setting-it-up) into `/etc`, removes an older `/etc/systemd/system/greetd.service.d/proscenio.conf`, creates the folders of the tmpfiles file, adds `pam_oo7.so` to `/etc/pam.d/greetd` as that page describes, disables the display manager `display-manager.service` names and enables `greetd.service`. When greetd cannot be enabled, the previous display manager is enabled again. After it, the shell turns off `lock.launchOnStartup` | `display-manager.service` names `greetd.service`, `/etc/greetd/config.toml` runs a command from `/usr/share/proscenio/greeter/`, `/etc/tmpfiles.d/proscenio-greeter.conf` exists, and, with oo7's PAM module installed, `/etc/pam.d/greetd` loads `pam_oo7.so` or `pam_gnome_keyring.so` |
 
 While an installation runs and after it ends, the section shows **Installing…**, **Done** or **Failed**,
-with the progress bar, the step and the **Log** of [Updates](#updates); the Updates page shows them
-too. When an installation or an update ends, the page checks the packages again. The
-[welcome window](@/docs/first-run.md#the-welcome-window) holds the same section.
+or the failed hooks as [Updates](#updates) does, with the progress bar, the step and the **Log** of
+[Updates](#updates); the Updates page shows them too. When an installation or an update ends, the page
+checks the packages again. The [welcome window](@/docs/first-run.md#the-welcome-window) holds the same
+section.
 
 ### About
 

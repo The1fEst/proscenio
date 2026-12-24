@@ -581,6 +581,7 @@
   "Other windows (%)": "חלונות אחרים (%)",
   "Output": "פלט",
   "Overview": "סקירה כללית",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "החבילות הותקנו, אבל משהו נכשל לאחר מכן:\n%1\nבדקו את היומן לפני הפעלה מחדש של המחשב.",
   "Padding": "ריפוד",
   "Pair": "התאמה",
   "Paired": "מחובר",

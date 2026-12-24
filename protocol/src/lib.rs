@@ -1,7 +1,7 @@
 pub mod catalog;
 pub mod system;
 
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 pub const TOKEN_LENGTH: usize = 32;
 pub const SOCKET_VARIABLE: &str = "PROSCENIO_PACKAGES_SOCKET";
 pub const TOKEN_VARIABLE: &str = "PROSCENIO_PACKAGES_TOKEN";
@@ -116,6 +116,7 @@ pub enum Event {
         message: String,
     },
     Planned(Vec<Change>),
+    HookFailed(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -343,6 +344,10 @@ impl Message for Event {
                 writer.write_u8(8);
                 writer.write_changes(changes);
             }
+            Event::HookFailed(name) => {
+                writer.write_u8(9);
+                writer.write_text(name);
+            }
         }
     }
 
@@ -386,6 +391,7 @@ impl Message for Event {
                 message: reader.read_text()?,
             },
             8 => Event::Planned(reader.read_changes()?),
+            9 => Event::HookFailed(reader.read_text()?),
             kind => return Err(Error::UnknownKind(kind)),
         })
     }
@@ -619,6 +625,7 @@ mod tests {
             count: 14,
             name: "Arming ConditionNeedsUpdate...".to_owned(),
         });
+        round_trip(Event::HookFailed("Updating linux initcpios...".to_owned()));
         round_trip(Event::Line("ünïcode".to_owned()));
         round_trip(Event::Done {
             is_ok: false,

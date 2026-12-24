@@ -579,6 +579,7 @@
   "Other windows (%)": "Outras janelas (%)",
   "Output": "Saída",
   "Overview": "Visão Geral",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Os pacotes foram instalados, mas algo falhou depois:\n%1\nConfira o registro antes de reiniciar o computador.",
   "Padding": "Espaçamento (Padding)",
   "Pair": "Parear",
   "Paired": "Pareado",

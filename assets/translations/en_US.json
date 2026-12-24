@@ -579,6 +579,7 @@
   "Other windows (%)": "Other windows (%)",
   "Output": "Output",
   "Overview": "Overview",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.",
   "Padding": "Padding",
   "Pair": "Pair",
   "Paired": "Paired",

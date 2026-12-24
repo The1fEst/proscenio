@@ -581,6 +581,7 @@
   "Other windows (%)": "Прочие окна (%)",
   "Output": "Выход",
   "Overview": "Обзор",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Пакеты установлены, но затем произошла ошибка:\n%1\nПосмотрите журнал, прежде чем перезагружать компьютер.",
   "Padding": "Отступ",
   "Pair": "Сопрячь",
   "Paired": "Сопряжён",

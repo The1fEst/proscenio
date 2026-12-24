@@ -581,6 +581,7 @@
   "Other windows (%)": "Інші вікна (%)",
   "Output": "Вивід",
   "Overview": "Огляд",
+  "Packages were installed, but something failed afterward:\n%1\nCheck the log before you restart the computer.": "Пакети встановлено, але потім сталася помилка:\n%1\nПерегляньте журнал, перш ніж перезавантажувати комп'ютер.",
   "Padding": "Відступ",
   "Pair": "Спарувати",
   "Paired": "Спарено",
