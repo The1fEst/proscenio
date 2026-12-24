@@ -15,6 +15,7 @@ use crate::services::session::agenda::civil::SECONDS_PER_DAY;
 use crate::ui::theme::{SharedTheme, pixel_size, rounding};
 use crate::ui::widgets::display::paint::Paint;
 use crate::ui::widgets::display::text;
+use crate::ui::widgets::input::flickable;
 use crate::ui::widgets::input::ripple::{Look, RippleButton};
 use crate::ui::widgets::layout::centered::Centered;
 use crate::ui::widgets::layout::group::pointer_cursor;
@@ -81,11 +82,12 @@ pub fn build_list(theme: &SharedTheme, open_note: Rc<dyn Fn(u64) -> bool>) -> Rc
     scroll.set_min_content_height(LIST_HEIGHT);
     scroll.set_max_content_height(LIST_HEIGHT);
     scroll.set_child(Some(&list));
-    crate::ui::widgets::input::flickable::follow_scroll_settings(&scroll);
+    flickable::follow_scroll_settings(&scroll);
+    let container = contain_scroll(&scroll);
 
     let column = gtk4::Box::new(gtk4::Orientation::Vertical, SPACING);
     column.append(&title);
-    column.append(&scroll);
+    column.append(&container);
     Rc::new(EventList {
         widget: column.upcast(),
         title,
@@ -93,6 +95,27 @@ pub fn build_list(theme: &SharedTheme, open_note: Rc<dyn Fn(u64) -> bool>) -> Rc
         theme: theme.clone(),
         open_note,
     })
+}
+
+// GTK hands the wheel to the parent once a list is at its end, and the month grid turns pages on it.
+// A controller on the ScrolledWindow itself would run before GTK's own and keep the list still.
+fn contain_scroll(scroll: &gtk4::ScrolledWindow) -> gtk4::Box {
+    let container = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    container.append(scroll);
+    let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
+    let scroll = scroll.downgrade();
+    wheel.connect_scroll(move |_, _, _| {
+        let can_scroll = scroll
+            .upgrade()
+            .is_some_and(|scroll| flickable::can_scroll(&scroll.vadjustment()));
+        if can_scroll {
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    container.add_controller(wheel);
+    container
 }
 
 fn build_card(

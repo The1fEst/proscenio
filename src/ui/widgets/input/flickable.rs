@@ -744,6 +744,10 @@ fn faster_target(base: f64, angle: f64, max: f64) -> f64 {
     (base - angle / threshold * factor).clamp(0.0, max)
 }
 
+pub fn can_scroll(adjustment: &gtk4::Adjustment) -> bool {
+    adjustment.upper() > adjustment.page_size()
+}
+
 pub fn follow_scroll_settings(scroll: &gtk4::ScrolledWindow) {
     let tween = Rc::new(Cell::new(Tween::new(0.0, SCROLL_MILLIS, STANDARD_DECEL)));
     let is_ticking = Rc::new(Cell::new(false));
@@ -755,11 +759,14 @@ pub fn follow_scroll_settings(scroll: &gtk4::ScrolledWindow) {
         let Some(scroll) = controller.widget().and_downcast::<gtk4::ScrolledWindow>() else {
             return glib::Propagation::Proceed;
         };
+        let adjustment = scroll.vadjustment();
+        if !can_scroll(&adjustment) {
+            return glib::Propagation::Proceed;
+        }
         let angle = wheel_angle(controller, dy);
         if angle == 0.0 {
             return glib::Propagation::Stop;
         }
-        let adjustment = scroll.vadjustment();
         let now = scroll
             .frame_clock()
             .map(|clock| clock.frame_time())

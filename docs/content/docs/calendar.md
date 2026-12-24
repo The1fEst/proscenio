@@ -56,7 +56,8 @@ events section does not appear.
 A day with events has up to three dots under its number, one for each distinct calendar color.
 Clicking a day selects it, with a lighter fill than today's; the selection starts on today, and
 the jump back to today's month resets it. Under the grid, the selected day's weekday and date head
-a list of its events, scrollable and empty with *No events*. Each event is a card with a bar in
+a list of its events, scrollable and empty with *No events*. Scrolling over a list with more events
+than fit scrolls the list alone; over a shorter one it changes the month. Each event is a card with a bar in
 its calendar's color, the title, and a second line with *All day* or the start and end in the
 `time.format` pattern, followed by the first line of the location. An event that crosses midnight
 is on both days, cut at midnight, and on a day it covers completely it reads *All day*. All-day
