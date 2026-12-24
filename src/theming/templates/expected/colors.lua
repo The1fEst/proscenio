@@ -14,6 +14,9 @@ hl.config({
             inactive_border = "rgba(" .. border_colors.inactive .. "E6)",
         },
     },
+    decoration = {
+        glow = { color = "rgba(" .. border_colors.primary .. "EE)" },
+    },
     misc = {
         background_color = "rgba(111318FF)",
     },

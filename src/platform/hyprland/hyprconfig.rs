@@ -396,6 +396,8 @@ pub struct BorderColor {
 const BORDER_GUARD: &str = "if border_colors";
 const SHADOW_MARKER: &str = "hl.config({ decoration = { shadow = { color = \"rgba(000000";
 const SHADOW_DEFAULT_ALPHA: u8 = 0x80;
+const GLOW_MARKER: &str = "if border_colors and border_colors.primary then hl.config({ decoration = { glow = { color = \"rgba(\" .. border_colors.primary .. \"";
+const GLOW_DEFAULT_ALPHA: u8 = 0xEE;
 const BAR_COLOR_MARKER: &str = "proscenio_hyprland = { bars = { color = ";
 
 fn parse_alpha(text: &str) -> Option<u8> {
@@ -497,6 +499,32 @@ pub fn set_shadow_alpha(alpha: u8) -> std::io::Result<()> {
     write(
         Area::Appearance,
         &with_shadow_alpha(&read_for_edit(Area::Appearance)?, alpha),
+    )
+}
+
+fn glow_alpha_in(text: &str) -> u8 {
+    text.lines()
+        .find_map(|line| parse_alpha(line.strip_prefix(GLOW_MARKER)?))
+        .unwrap_or(GLOW_DEFAULT_ALPHA)
+}
+
+fn with_glow_alpha(text: &str, alpha: u8) -> String {
+    let line = format!("{GLOW_MARKER}{alpha:02X})\" }} }} }}) end");
+    with_line(
+        text,
+        |current_line| current_line.starts_with(GLOW_MARKER),
+        &line,
+    )
+}
+
+pub fn glow_alpha() -> u8 {
+    glow_alpha_in(&read(Area::Appearance))
+}
+
+pub fn set_glow_alpha(alpha: u8) -> std::io::Result<()> {
+    write(
+        Area::Appearance,
+        &with_glow_alpha(&read_for_edit(Area::Appearance)?, alpha),
     )
 }
 
@@ -878,6 +906,39 @@ mod tests {
             ),
             0xFF
         );
+    }
+
+    #[test]
+    fn a_glow_color_is_one_guarded_line_beside_the_shadow_and_border_lines() {
+        let text = with_border_color(
+            &with_shadow_alpha("", 0x40),
+            &ACTIVE_BORDER,
+            &BorderColor {
+                key: "primary".to_owned(),
+                alpha: 0xCC,
+            },
+        );
+        assert_eq!(glow_alpha_in(&text), GLOW_DEFAULT_ALPHA);
+        let glowing_text = with_glow_alpha(&with_glow_alpha(&text, 0x80), 0x05);
+        assert_eq!(
+            glowing_text,
+            format!(
+                "{text}if border_colors and border_colors.primary then hl.config({{ decoration = {{ glow = {{ color = \"rgba(\" .. border_colors.primary .. \"05)\" }} }} }}) end\n"
+            )
+        );
+        assert_eq!(glow_alpha_in(&glowing_text), 0x05);
+        assert_eq!(shadow_alpha_in(&glowing_text), 0x40);
+        assert_eq!(border_color_in(&glowing_text, &ACTIVE_BORDER).alpha, 0xCC);
+        let edited_text = with_border_color(
+            &with_shadow_alpha(&glowing_text, 0x10),
+            &ACTIVE_BORDER,
+            &BorderColor {
+                key: "outline".to_owned(),
+                alpha: 0xFF,
+            },
+        );
+        assert_eq!(glow_alpha_in(&edited_text), 0x05);
+        assert_eq!(edited_text.lines().count(), 3);
     }
 
     #[test]

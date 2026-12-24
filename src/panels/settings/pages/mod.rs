@@ -819,6 +819,15 @@ mod tests {
     #[test]
     fn options_are_stored_with_the_page_that_shows_them() {
         assert_eq!(area_of("general:border_size"), Some(Area::Appearance));
+        for option in [
+            "decoration:blur:popups",
+            "decoration:dim_modal",
+            "decoration:glow:enabled",
+            "decoration:motion_blur:enabled",
+            "decoration:wobble:enabled",
+        ] {
+            assert_eq!(area_of(option), Some(Area::Appearance), "{option}");
+        }
         assert_eq!(area_of("general:gaps_in"), Some(Area::Multitasking));
         assert_eq!(area_of("general:allow_tearing"), Some(Area::Displays));
         assert_eq!(area_of("cursor:enable_hyprcursor"), Some(Area::Appearance));

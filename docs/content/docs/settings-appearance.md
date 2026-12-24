@@ -175,6 +175,7 @@ Every control here is a Hyprland option or line in `appearance.lua`.
 | Blur | Radius | `decoration:blur:size` | 1–40 |
 | Blur | Passes | `decoration:blur:passes` | 1–10 |
 | Blur | X-ray | `decoration:blur:xray` | on or off; a floating window blurs the wallpaper rather than the windows behind it |
+| Blur | Blur behind pop-up menus | `decoration:blur:popups` | on or off |
 | Opacity | Focused window (%) | `decoration:active_opacity` | 10–100 %, stored as 0.1–1.0 |
 | Opacity | Other windows (%) | `decoration:inactive_opacity` | 10–100 % |
 | Borders | Border width | `general:border_size` | 0–20 px |
@@ -186,18 +187,23 @@ Every control here is a Hyprland option or line in `appearance.lua`.
 | Shadows | Falloff | `decoration:shadow:render_power` | 1–4 |
 | Shadows | Opacity (%) | `decoration:shadow:color` | 0–100 %; the alpha of a black shadow color line in `appearance.lua`, 50 % until the line exists |
 | Shadows | Sharp edge | `decoration:shadow:sharp` | on or off |
+| Shadows | Glow inside window edges | `decoration:glow:enabled` | on or off; the color is in [`colors.lua`](@/docs/colors.md#app-color-files) |
+| Shadows | Glow opacity (%) | `decoration:glow:color` | 0–100 %; the alpha of a glow color line in `appearance.lua` that takes the palette's `primary`, 93 % until the line exists |
 | Dimming | Dim windows out of focus | `decoration:dim_inactive` | on or off |
 | Dimming | Dim by (%) | `decoration:dim_strength` | 0–100 % |
 | Dimming | Dim around the special workspace by (%) | `decoration:dim_special` | 0–100 % |
+| Dimming | Dim windows behind their dialogs | `decoration:dim_modal` | on or off |
+| Moving & resizing | Motion blur | `decoration:motion_blur:enabled` | on or off |
+| Moving & resizing | Wobbly windows | `decoration:wobble:enabled` | on or off; windows bend like jelly while they move |
 
 The title bar controls show only while `proscenio_hyprland` is enabled in `hyprpm`; until then the
 subsection shows a notice. It ends with a **Hyprland plugin** row, **Not installed** or **Enabled**, that
 opens [Settings › System › Updates](@/docs/settings-system.md#updates), where the plugin is installed and
 updated and its progress shows, as [Installing](@/docs/title-bars.md#installing) describes.
 
-Radius, passes and X-ray are disabled while blur is off; size, falloff, opacity and the sharp
-edge while shadows are off; and **Dim by** and **Keep fullscreen windows undimmed** while dimming
-is off.
+Radius, passes, X-ray and pop-up menu blur are disabled while blur is off; size, falloff, opacity
+and the sharp edge while shadows are off; and **Dim by** and **Keep fullscreen windows undimmed**
+while dimming is off.
 
 ### Fullscreen windows
 

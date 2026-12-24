@@ -309,6 +309,25 @@ mod tests {
     }
 
     #[test]
+    fn window_effects_are_found_under_their_subsections() {
+        for (query, path) in [
+            ("pop-up menus", "Blur"),
+            ("glow inside", "Shadows"),
+            ("glow opacity", "Shadows"),
+            ("behind their dialogs", "Dimming"),
+            ("motion blur", "Moving & resizing"),
+            ("wobbly", "Moving & resizing"),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter()
+                    .any(|hit| hit.page == "windows" && hit.path == [path] && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_link_row_titled_like_its_subpage_is_found_once() {
         let hits = search("en_US", "keyboard options");
         let found: Vec<(&str, bool)> = hits

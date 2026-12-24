@@ -142,7 +142,7 @@ appends an alpha:
 | `~/.local/state/proscenio/generated/colors.json` | The shell's own palette, described below |
 | `~/.local/state/proscenio/generated/color.txt` | The source color |
 | `~/.local/state/proscenio/generated/wallpaper/path.txt` | The image the colors came from, the first frame for a video; empty when they came from an accent color |
-| `~/.config/hypr/hyprland/colors.lua` | `border_colors` (see [Hyprland border colors](#hyprland-border-colors)), the focused and other windows' border colors, `misc.background_color` from the dark scheme's `surface`, and the border of pinned windows |
+| `~/.config/hypr/hyprland/colors.lua` | `border_colors` (see [Hyprland border colors](#hyprland-border-colors)), the focused and other windows' border colors, `decoration.glow.color` from `primary`, `misc.background_color` from the dark scheme's `surface`, and the border of pinned windows |
 | `~/.config/hypr/hyprlock/colors.conf` | hyprlock variables: `$text_color`, `$entry_background_color`, `$entry_border_color`, `$entry_color`, three fonts, and `$background_image`, the same path as `path.txt` |
 | `~/.config/hypr/hyprtoolkit.conf` | The colors, rounding and fonts of hyprtoolkit apps |
 | `~/.config/gtk-3.0/gtk.css` | `@define-color` accent, destructive, success, surface and popup colors for GTK 3 apps, in the run's mode |

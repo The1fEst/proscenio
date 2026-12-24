@@ -168,7 +168,7 @@ files at start writes nothing while any of them cannot be read.
 
 | File | Holds |
 |---|---|
-| `appearance.lua` | Window options (borders, rounding, blur, shadows, dimming, opacity), the border color lines, the shadow color line, the fullscreen window rules, the title bar button side and window lines, the cursor and icon theme variables, the workspace group rules |
+| `appearance.lua` | Window options (borders, rounding, blur, shadows, dimming, opacity), the border color lines, the shadow and glow color lines, the fullscreen window rules, the title bar button side and window lines, the cursor and icon theme variables, the workspace group rules |
 | `displays.lua` | HDR, linear light blending, VRR, tearing and XWayland scaling, waking the screens on input, the monitor rules and the primary display |
 | `multitasking.lua` | Layout, gap, snapping, focus, workspace and workspace swipe options, and smart gaps |
 | `keyboard.lua` | Layouts, variants, XKB options, Num Lock at start, binds resolved by symbol |
@@ -296,6 +296,17 @@ hl.config({ decoration = { shadow = { color = "rgba(00000080)" } } })
 ```
 
 Until the line exists, the settings window shows `20`, the alpha of the dotfiles' shadow color.
+
+### Glow color
+
+The glow color is one guarded line in `appearance.lua`; the settings window stores only the two-digit
+alpha, and the color is the palette's `primary`:
+
+```lua
+if border_colors and border_colors.primary then hl.config({ decoration = { glow = { color = "rgba(" .. border_colors.primary .. "80)" } } }) end
+```
+
+Until the line exists, the alpha is the `EE` of the generated colors file.
 
 ### Title bar colors
 

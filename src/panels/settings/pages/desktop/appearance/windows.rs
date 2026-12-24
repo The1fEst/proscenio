@@ -11,7 +11,7 @@ use crate::services::hyprland::hyproptions::HyprOptions;
 use crate::services::updates::pluginrebuild;
 use crate::ui::widgets::input::spinbox::SpinBox;
 
-pub const OPTIONS: [&str; 16] = [
+pub const OPTIONS: [&str; 21] = [
     "general:border_size",
     "decoration:rounding",
     "decoration:rounding_power",
@@ -19,6 +19,7 @@ pub const OPTIONS: [&str; 16] = [
     "decoration:blur:size",
     "decoration:blur:passes",
     "decoration:blur:xray",
+    "decoration:blur:popups",
     "decoration:active_opacity",
     "decoration:inactive_opacity",
     "decoration:shadow:enabled",
@@ -28,6 +29,10 @@ pub const OPTIONS: [&str; 16] = [
     "decoration:dim_inactive",
     "decoration:dim_strength",
     "decoration:dim_special",
+    "decoration:dim_modal",
+    "decoration:glow:enabled",
+    "decoration:motion_blur:enabled",
+    "decoration:wobble:enabled",
 ];
 
 const BORDER_COLORS: [(&str, &str); 5] = [
@@ -37,6 +42,14 @@ const BORDER_COLORS: [(&str, &str); 5] = [
     ("Secondary", "secondary"),
     ("Tertiary", "tertiary"),
 ];
+
+fn alpha_to_percent(alpha: u8) -> i64 {
+    (f64::from(alpha) * 100.0 / 255.0).round() as i64
+}
+
+fn percent_to_alpha(percent: i64) -> u8 {
+    (percent as f64 * 255.0 / 100.0).round() as u8
+}
 
 fn spin(
     icon: &'static str,
@@ -142,6 +155,14 @@ pub fn build(context: &Context) -> Rc<Page> {
         &xray_switch.button,
         &tr("A floating window blurs the wallpaper rather than the windows behind it"),
     );
+    let popups_switch = hyprrows::switch(
+        &page,
+        &blur_section,
+        &options,
+        "menu",
+        &tr("Blur behind pop-up menus"),
+        "decoration:blur:popups",
+    );
 
     let opacity_section = page.subsection(&windows_section, &tr("Opacity"), "");
     let opacity_row = page.row(&opacity_section);
@@ -227,12 +248,10 @@ pub fn build(context: &Context) -> Rc<Page> {
         ("Other windows (%)", &hyprconfig::INACTIVE_BORDER),
     ] {
         let alpha_spin = SpinBox::new(&page.theme, 0, 100, 5, 0);
-        alpha_spin.set_value(
-            (f64::from(hyprconfig::border_color(border).alpha) * 100.0 / 255.0).round() as i64,
-        );
+        alpha_spin.set_value(alpha_to_percent(hyprconfig::border_color(border).alpha));
         alpha_spin.connect_changed(move |percent| {
             let mut color = hyprconfig::border_color(border);
-            let alpha = (percent as f64 * 255.0 / 100.0).round() as u8;
+            let alpha = percent_to_alpha(percent);
             if color.alpha == alpha {
                 return;
             }
@@ -287,10 +306,9 @@ pub fn build(context: &Context) -> Rc<Page> {
         ),
     );
     let shadow_opacity_spin = SpinBox::new(&page.theme, 0, 100, 5, 0);
-    shadow_opacity_spin
-        .set_value((f64::from(hyprconfig::shadow_alpha()) * 100.0 / 255.0).round() as i64);
+    shadow_opacity_spin.set_value(alpha_to_percent(hyprconfig::shadow_alpha()));
     shadow_opacity_spin.connect_changed(move |percent| {
-        let alpha = (percent as f64 * 255.0 / 100.0).round() as u8;
+        let alpha = percent_to_alpha(percent);
         if hyprconfig::shadow_alpha() == alpha {
             return;
         }
@@ -310,6 +328,31 @@ pub fn build(context: &Context) -> Rc<Page> {
         "crop_square",
         &tr("Sharp edge"),
         "decoration:shadow:sharp",
+    );
+
+    hyprrows::switch(
+        &page,
+        &shadows_section,
+        &options,
+        "flare",
+        &tr("Glow inside window edges"),
+        "decoration:glow:enabled",
+    );
+    let glow_opacity_spin = SpinBox::new(&page.theme, 0, 100, 5, 0);
+    glow_opacity_spin.set_value(alpha_to_percent(hyprconfig::glow_alpha()));
+    glow_opacity_spin.connect_changed(move |percent| {
+        let alpha = percent_to_alpha(percent);
+        if hyprconfig::glow_alpha() == alpha {
+            return;
+        }
+        let _ = hyprconfig::set_glow_alpha(alpha);
+        hypr::request("reload");
+    });
+    let glow_opacity_row = page.spin_row(
+        &shadows_section,
+        "opacity",
+        &tr("Glow opacity (%)"),
+        &glow_opacity_spin,
     );
 
     let dimming_section = page.subsection(&windows_section, &tr("Dimming"), "");
@@ -355,6 +398,36 @@ pub fn build(context: &Context) -> Rc<Page> {
             0,
         ),
     );
+    hyprrows::switch(
+        &page,
+        &dimming_section,
+        &options,
+        "dialogs",
+        &tr("Dim windows behind their dialogs"),
+        "decoration:dim_modal",
+    );
+
+    let motion_section = page.subsection(&windows_section, &tr("Moving & resizing"), "");
+    hyprrows::switch(
+        &page,
+        &motion_section,
+        &options,
+        "motion_blur",
+        &tr("Motion blur"),
+        "decoration:motion_blur:enabled",
+    );
+    let wobble_switch = hyprrows::switch(
+        &page,
+        &motion_section,
+        &options,
+        "waves",
+        &tr("Wobbly windows"),
+        "decoration:wobble:enabled",
+    );
+    page.tip(
+        &wobble_switch.button,
+        &tr("Windows bend like jelly while they move"),
+    );
 
     let update_dependent_controls = {
         let options = Rc::downgrade(&options);
@@ -366,11 +439,14 @@ pub fn build(context: &Context) -> Rc<Page> {
             Page::set_spin_row_enabled(&radius_row, &radius_spin, is_blur_on);
             Page::set_spin_row_enabled(&passes_row, &passes_spin, is_blur_on);
             xray_switch.set_enabled(is_blur_on);
+            popups_switch.set_enabled(is_blur_on);
             let is_shadow_on = options.flag("decoration:shadow:enabled");
             Page::set_spin_row_enabled(&shadow_size_row, &shadow_size_spin, is_shadow_on);
             Page::set_spin_row_enabled(&shadow_falloff_row, &shadow_falloff_spin, is_shadow_on);
             Page::set_spin_row_enabled(&shadow_opacity_row, &shadow_opacity_spin, is_shadow_on);
             sharp_edge_switch.set_enabled(is_shadow_on);
+            let is_glow_on = options.flag("decoration:glow:enabled");
+            Page::set_spin_row_enabled(&glow_opacity_row, &glow_opacity_spin, is_glow_on);
             let is_dim_on = options.flag("decoration:dim_inactive");
             Page::set_spin_row_enabled(&dim_strength_row, &dim_strength_spin, is_dim_on);
             undimmed_switch.set_enabled(is_dim_on);
