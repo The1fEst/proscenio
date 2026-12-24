@@ -481,10 +481,11 @@ installed, the system databases stay as they are and the log names the packages 
 libalpm checks the signatures of the staged databases when it loads them, as the `SigLevel` of
 `pacman.conf` requires; with the default `DatabaseOptional`, a repository whose system folder has
 no signature file may also come without one. Otherwise the session moves the staged databases into
-the system folder, plans once more against them and commits the transaction if it still equals the
-list, without a synchronization. When the AUR listing fails, the update stops before it installs
-anything. The AUR step installs the listed AUR packages by name, with the version AUR has when it
-builds them. The staged copy is removed when the session ends and replaced by the next update's.
+the system folder, releases `db.lck` and takes it again, plans once more against them and commits the
+transaction if it still equals the list, without a synchronization. When the AUR listing fails, the
+update stops before it installs anything. The AUR step installs the listed AUR packages by name, with
+the version AUR has when it builds them. The staged copy is removed when the session ends and replaced
+by the next update's.
 
 Before it downloads, the session removes partial downloads that cannot complete. For each package of
 the transaction that no `CacheDir` of `pacman.conf` holds yet, it removes `<file>.part` from every

@@ -49,9 +49,8 @@ pub fn upgrade(confirmed: &[Change], private_path: &Path, uid: u32) -> Result<()
     let system_path = find_system_database_path()?;
     let system_sync = system_path.join(SYNC_DIR);
     let mut alpm = open_alpm(None)?;
-    watch(&alpm);
     emit(&Event::Stage(Stage::Prepare));
-    run_transaction(&mut alpm, TransFlag::NONE, |alpm| {
+    run_transaction(&mut alpm, TransFlag::NONE, |_| {
         let stage = prepare_stage(&system_path)?;
         let staged_sync = stage.join(SYNC_DIR);
         let repositories = find_repository_names()?;
@@ -64,7 +63,12 @@ pub fn upgrade(confirmed: &[Change], private_path: &Path, uid: u32) -> Result<()
         )?;
         require_signatures(&system_sync, &staged_sync)?;
         verify_stage(&stage, confirmed)?;
-        install_staged_databases(&staged_sync, &system_sync)?;
+        install_staged_databases(&staged_sync, &system_sync)
+    })?;
+    // A database that was missing when a handle opened stays missing for that handle.
+    let mut alpm = open_alpm(None)?;
+    watch(&alpm);
+    run_transaction(&mut alpm, TransFlag::NONE, |alpm| {
         upgrade_packages(alpm, confirmed)
     })
 }
