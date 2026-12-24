@@ -264,7 +264,8 @@ time, counted from when the shell sees `wf-recorder` running, not while a region
 it stops the recording. Recordings start from the region selector or the Record utility button; see
 [Region selector](@/docs/region-selector.md). The pill shows as soon as either of them asks for a recording,
 and stays, at 0:00, for as long as the Record button's `slurp` region is being picked. Clicking it
-before `wf-recorder` runs ends the pending `proscenio record` and its pick, and no recording starts.
+before `wf-recorder` runs ends the pending `proscenio record` and its pick, no recording starts, and
+a notification from "Recorder" says the recording was cancelled.
 Without a bar background, the pill casts a soft shadow of its own shape, and the icon and the text
 inside it get no halo. The buttons of the scrolling capture indicator below do the same.
 

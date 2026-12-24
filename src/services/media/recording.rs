@@ -164,18 +164,32 @@ fn list_pending_records(scope: &ProcessScope) -> Vec<u32> {
         .collect()
 }
 
-fn cancel_pending_start(scope: &ProcessScope) {
-    let pids: Vec<String> = list_pending_selections(scope)
+#[derive(Debug, PartialEq)]
+enum PendingStart {
+    Selection,
+    Recorder,
+}
+
+fn cancel_pending_start(scope: &ProcessScope) -> Option<PendingStart> {
+    let records = list_pending_records(scope);
+    let selections = list_pending_selections(scope);
+    let pending_start = if !selections.is_empty() {
+        PendingStart::Selection
+    } else if !records.is_empty() {
+        PendingStart::Recorder
+    } else {
+        return None;
+    };
+    // A record process that sees its selection end posts a cancellation of its own.
+    let pids: Vec<String> = records
         .into_iter()
-        .chain(list_pending_records(scope))
+        .chain(selections)
         .map(|pid| pid.to_string())
         .collect();
-    if pids.is_empty() {
-        return;
-    }
     let mut command = vec!["kill"];
     command.extend(pids.iter().map(String::as_str));
     process::run(&command);
+    Some(pending_start)
 }
 
 fn notify(summary: &str, body: &str) {
@@ -241,8 +255,17 @@ impl Recording {
         }
         if process::is_running("wf-recorder") {
             crate::core::process::launch_subcommand(&["record"]);
-        } else {
-            cancel_pending_start(&self.process_scope);
+        } else if let Some(pending_start) = cancel_pending_start(&self.process_scope) {
+            let body = match pending_start {
+                PendingStart::Selection => tr("Selection was cancelled"),
+                PendingStart::Recorder => String::new(),
+            };
+            notify::send(&Notification {
+                app: APP_NAME,
+                summary: &tr("Recording cancelled"),
+                body: &body,
+                ..Default::default()
+            });
         }
         self.is_start_expected.set(false);
         self.is_recorder_running.set(false);
@@ -441,7 +464,10 @@ mod tests {
     fn stopping_while_the_region_is_picked_ends_the_pick() {
         let marker = make_marker("stopped-pick");
         let mut slurp = FakeSlurp::start(&marker);
-        cancel_pending_start(&make_scope(&marker));
+        assert_eq!(
+            cancel_pending_start(&make_scope(&marker)),
+            Some(PendingStart::Selection)
+        );
         assert_eq!(wait_for_signal(&mut slurp.child), Some(15));
     }
 
@@ -510,10 +536,19 @@ mod tests {
     }
 
     #[test]
+    fn stopping_with_nothing_pending_cancels_nothing() {
+        let marker = make_marker("nothing-pending");
+        assert_eq!(cancel_pending_start(&make_scope(&marker)), None);
+    }
+
+    #[test]
     fn stopping_before_the_recorder_starts_ends_the_pending_record() {
         let marker = make_marker("pending-record");
         let mut record = FakeRecord::start(&marker);
-        cancel_pending_start(&make_scope(&marker));
+        assert_eq!(
+            cancel_pending_start(&make_scope(&marker)),
+            Some(PendingStart::Recorder)
+        );
         assert_eq!(wait_for_signal(&mut record.child), Some(15));
     }
 }

@@ -231,8 +231,8 @@ which slowly pulses, and lets every click through. It closes when the recording 
   arguments. The `recordStop` shortcut and the bar's record button use this.
 - Videos go to `screenRecord.savePath`, or to the XDG videos folder when that is empty, as
   `recording_YYYY-MM-DD_HH.MM.SS.mp4` in `yuv420p`. The folder is created when it is missing.
-- A notification from "Recorder" tells when a recording starts, stops, or is cancelled because
-  `slurp` returned nothing.
+- A notification from "Recorder" tells when a recording starts, stops, or is cancelled, because
+  `slurp` returned nothing or the recording was stopped before `wf-recorder` ran.
 
 The bar's record button (`bar.utilButtons.showScreenRecord`) runs `proscenio record` with no
 arguments, so it asks `slurp` for the area. See the [command line](@/docs/command-line.md) for the other
