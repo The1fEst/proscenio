@@ -148,6 +148,10 @@ While `updates.enableCheck` is on, the shell checks at start and then every
 - **Packages**: `/usr/lib/proscenio/proscenio-packages check` syncs a private copy of the package
   databases in `~/.cache/proscenio/pacman` through libalpm, which needs no root and leaves the
   system databases alone, and lists every installed package with a newer version in that copy.
+  A database is downloaded when the server's is newer than the copy. When the servers of any
+  repository differ from those the last successful synchronization used, which
+  `~/.cache/proscenio/pacman/servers` records, or nothing is recorded, every database is
+  downloaded whatever its age; the order of the servers does not count.
   Each check holds a lock on `proscenio-check.lock` in that copy, waiting up to two minutes for a
   check or an update's plan still running, and then removes a `db.lck` a stopped check left
   behind. No check starts while a system update runs; a check asked for meanwhile runs when the
