@@ -57,6 +57,8 @@ struct Inner {
     video_retry_count: Cell<u32>,
     applications: RefCell<HashMap<String, Application>>,
     is_scanning: Cell<bool>,
+    microphone_free_sources: RefCell<Vec<String>>,
+    is_checking_sources: Cell<bool>,
 }
 
 #[derive(Clone)]
@@ -86,6 +88,8 @@ impl DeviceUsage {
                 video_retry_count: Cell::new(0),
                 applications: RefCell::default(),
                 is_scanning: Cell::new(false),
+                microphone_free_sources: RefCell::default(),
+                is_checking_sources: Cell::new(false),
             }),
         };
         events
@@ -102,7 +106,10 @@ impl DeviceUsage {
             audio
                 .on_recorders_change({
                     let usage = usage.clone();
-                    move || usage.update()
+                    move || {
+                        usage.check_virtual_sources();
+                        usage.update();
+                    }
                 })
                 .detach();
         }
@@ -175,7 +182,38 @@ impl DeviceUsage {
         if is_static_share {
             self.scan_recorders();
         }
+        self.check_virtual_sources();
         self.update();
+    }
+
+    fn recorders(&self) -> Vec<Recorder> {
+        self.inner
+            .audio
+            .as_ref()
+            .map(Audio::recorders)
+            .unwrap_or_default()
+    }
+
+    // Links change without a change on the sound server, so the camera scan repeats this.
+    fn check_virtual_sources(&self) {
+        let source_names: Vec<String> = self
+            .recorders()
+            .into_iter()
+            .filter_map(|recorder| recorder.virtual_source)
+            .collect();
+        if source_names.is_empty() {
+            self.inner.microphone_free_sources.borrow_mut().clear();
+            return;
+        }
+        if self.inner.is_checking_sources.replace(true) {
+            return;
+        }
+        let usage = self.clone();
+        privacy::read_sources_without_microphone(source_names, move |free_sources| {
+            usage.inner.is_checking_sources.set(false);
+            usage.inner.microphone_free_sources.replace(free_sources);
+            usage.update();
+        });
     }
 
     fn on_screencast(&self, data: &str) {
@@ -377,12 +415,10 @@ impl DeviceUsage {
         {
             self.inner.video_users.borrow_mut().clear();
         }
-        let recorders = self
-            .inner
-            .audio
-            .as_ref()
-            .map(Audio::recorders)
-            .unwrap_or_default();
+        let recorders = select_microphone_recorders(
+            self.recorders(),
+            &self.inner.microphone_free_sources.borrow(),
+        );
         let usage = assemble(
             &recorders,
             &self.inner.screens.borrow(),
@@ -448,6 +484,19 @@ fn count_windows(
         .filter(|(handle, _)| requested_windows.contains(handle))
         .count();
     (requested_count, titled_windows.count())
+}
+
+fn select_microphone_recorders(
+    mut recorders: Vec<Recorder>,
+    microphone_free_sources: &[String],
+) -> Vec<Recorder> {
+    recorders.retain(|recorder| {
+        recorder
+            .virtual_source
+            .as_ref()
+            .is_none_or(|source_name| !microphone_free_sources.contains(source_name))
+    });
+    recorders
 }
 
 fn assemble(
@@ -614,6 +663,7 @@ mod tests {
             name: "TeamSpeak".to_owned(),
             icon: "teamspeak".to_owned(),
             source: "Scarlett Mic".to_owned(),
+            virtual_source: None,
         };
         let usage = assemble(&[recorder], &[], &[], false, &[]);
         assert_eq!(
@@ -625,6 +675,28 @@ mod tests {
                 },
                 device: "Scarlett Mic".to_owned(),
             }]
+        );
+    }
+
+    #[test]
+    fn a_recorder_of_a_virtual_source_without_a_microphone_is_left_out() {
+        let recorder = |name: &str, virtual_source: Option<&str>| Recorder {
+            name: name.to_owned(),
+            icon: String::new(),
+            source: String::new(),
+            virtual_source: virtual_source.map(str::to_owned),
+        };
+        let recorders = vec![
+            recorder("TeamSpeak", None),
+            recorder("OBS", Some("mix_source")),
+            recorder("Discord", Some("effects_source")),
+        ];
+        assert_eq!(
+            select_microphone_recorders(recorders, &["mix_source".to_owned()]),
+            [
+                recorder("TeamSpeak", None),
+                recorder("Discord", Some("effects_source")),
+            ]
         );
     }
 

@@ -58,6 +58,13 @@ pub struct Recorder {
     pub name: String,
     pub icon: String,
     pub source: String,
+    pub virtual_source: Option<String>,
+}
+
+struct Source {
+    label: String,
+    is_monitor: bool,
+    virtual_name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -315,7 +322,7 @@ impl Audio {
             return;
         };
         let audio = self.clone();
-        let sources: Rc<RefCell<HashMap<u32, (String, bool)>>> = Rc::default();
+        let sources: Rc<RefCell<HashMap<u32, Source>>> = Rc::default();
         let aliases = config::current().audio_aliases.clone();
         introspect.get_source_info_list(move |result| match result {
             ListResult::Item(info) => {
@@ -323,10 +330,15 @@ impl Audio {
                 let description = info.description.as_deref().unwrap_or_default();
                 sources.borrow_mut().insert(
                     info.index,
-                    (
-                        resolve_alias(&aliases, name, description).to_owned(),
-                        info.monitor_of_sink.is_some(),
-                    ),
+                    Source {
+                        label: resolve_alias(&aliases, name, description).to_owned(),
+                        is_monitor: info.monitor_of_sink.is_some(),
+                        virtual_name: info
+                            .proplist
+                            .get_str("device.api")
+                            .is_none()
+                            .then(|| name.to_owned()),
+                    },
                 );
             }
             ListResult::End => audio.read_recorders(sources.take()),
@@ -334,7 +346,7 @@ impl Audio {
         });
     }
 
-    fn read_recorders(&self, sources: HashMap<u32, (String, bool)>) {
+    fn read_recorders(&self, sources: HashMap<u32, Source>) {
         let Some(introspect) = self.introspector() else {
             return;
         };
@@ -342,10 +354,10 @@ impl Audio {
         let recorders = Rc::new(RefCell::new(Vec::new()));
         introspect.get_source_output_info_list(move |result| match result {
             ListResult::Item(info) => {
-                let Some((source, is_monitor)) = sources.get(&info.source).cloned() else {
+                let Some(source) = sources.get(&info.source) else {
                     return;
                 };
-                if !is_microphone_recorder(info.corked, is_monitor) {
+                if !is_microphone_recorder(info.corked, source.is_monitor) {
                     return;
                 }
                 let name = info
@@ -360,7 +372,12 @@ impl Audio {
                     .get_str("application.icon-name")
                     .or_else(|| info.proplist.get_str("application.process.binary"))
                     .unwrap_or_default();
-                let recorder = Recorder { name, icon, source };
+                let recorder = Recorder {
+                    name,
+                    icon,
+                    source: source.label.clone(),
+                    virtual_source: source.virtual_name.clone(),
+                };
                 let mut recorders = recorders.borrow_mut();
                 if !recorders.contains(&recorder) {
                     recorders.push(recorder);
