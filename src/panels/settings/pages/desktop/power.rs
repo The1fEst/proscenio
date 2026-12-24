@@ -9,14 +9,21 @@ use crate::core::config;
 use crate::core::i18n::tr;
 use crate::core::tools;
 use crate::panels::settings::content::{Choice, Context, Page, Parent};
+use crate::panels::settings::hyprrows;
 use crate::platform::dbus::powersettings;
+use crate::platform::hyprland::hyprconfig::Area;
 use crate::services::hardware::battery::{PROFILE_ON_BATTERY, PROFILE_ON_CHARGER};
+use crate::services::hyprland::hyproptions::HyprOptions;
 use crate::services::hyprland::idleoptions::IdleOptions;
 use crate::ui::widgets::display::text;
 use crate::ui::widgets::input::controls::ConfigSwitch;
 use crate::ui::widgets::input::selection::Selection;
 use crate::ui::widgets::input::spinbox::SpinBox;
 
+pub const OPTIONS: [&str; 2] = [
+    "misc:mouse_move_enables_dpms",
+    "misc:key_press_enables_dpms",
+];
 const NOTE_START: i32 = 8;
 const LIMIT_SETTLE: Duration = Duration::from_secs(1);
 const POWER_PROFILES: &str = "net.hadess.PowerProfiles";
@@ -189,6 +196,36 @@ pub fn build(context: &Context) -> Rc<Page> {
             ),
         );
     }
+
+    let hyprland_options = HyprOptions::new(Area::Displays, &OPTIONS);
+    for (icon, label, option) in [
+        (
+            "mouse",
+            "Wake screens on mouse movement",
+            "misc:mouse_move_enables_dpms",
+        ),
+        (
+            "keyboard",
+            "Wake screens on a key press",
+            "misc:key_press_enables_dpms",
+        ),
+    ] {
+        let wake_row = page.row(&saving_section);
+        wake_row.set_halign(gtk4::Align::Start);
+        let wake_switch = hyprrows::switch(
+            &page,
+            &wake_row,
+            &hyprland_options,
+            icon,
+            &tr(label),
+            option,
+        );
+        page.tip(
+            &wake_switch.button,
+            &tr("For screens turned off some other way: after the blank timeout they wake on any input by themselves"),
+        );
+    }
+    page.keep(hyprland_options);
 
     buttons_section(&page);
 

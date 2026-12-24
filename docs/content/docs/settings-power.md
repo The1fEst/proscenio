@@ -41,6 +41,12 @@ is, and a file with a `source` line gets none.
 |---|---|
 | Automatic Screen Blank | turns the screens off after a period of inactivity |
 | Apps can keep the screen on | lets video players, calls and games hold off blanking, locking and suspend while they play |
+| Wake screens on mouse movement | sets `misc:mouse_move_enables_dpms` |
+| Wake screens on a key press | sets `misc:key_press_enables_dpms` |
+
+The two wake switches write their Hyprland options to `~/.config/hypr/settings/displays.lua`. They
+matter for screens turned off some other way than by **Automatic Screen Blank**, whose listener
+turns the screens on again at any input.
 
 "Apps can keep the screen on" is on while none of `ignore_dbus_inhibit`, `ignore_systemd_inhibit`
 and `ignore_wayland_inhibit` in the `general` block of `hypridle.conf` is `true`. Turning it off

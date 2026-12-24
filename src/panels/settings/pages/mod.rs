@@ -637,10 +637,11 @@ pub const SUBPAGES: [Subpage; 59] = [
 ];
 
 fn area_of(option: &str) -> Option<Area> {
-    let owners: [(Area, &[&str]); 7] = [
+    let owners: [(Area, &[&str]); 8] = [
         (Area::Appearance, &desktop::appearance::OPTIONS),
         (Area::Appearance, &desktop::appearance::windows::OPTIONS),
         (Area::Displays, &desktop::displays::OPTIONS),
+        (Area::Displays, &desktop::power::OPTIONS),
         (Area::Multitasking, &desktop::multitasking::OPTIONS),
         (Area::Keyboard, &input::keyboard::OPTIONS),
         (Area::Accessibility, &administration::accessibility::OPTIONS),
@@ -829,6 +830,12 @@ mod tests {
             "input:touchpad:drag_lock",
         ] {
             assert_eq!(area_of(option), Some(Area::Mouse), "{option}");
+        }
+        for option in [
+            "misc:mouse_move_enables_dpms",
+            "misc:key_press_enables_dpms",
+        ] {
+            assert_eq!(area_of(option), Some(Area::Displays), "{option}");
         }
         for option in [
             "misc:animate_manual_resizes",

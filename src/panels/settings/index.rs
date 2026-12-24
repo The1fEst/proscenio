@@ -296,6 +296,19 @@ mod tests {
     }
 
     #[test]
+    fn the_screen_wake_switches_are_found_under_power_saving() {
+        for query in ["mouse movement", "on a key press"] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter().any(|hit| hit.page == "power"
+                    && hit.path == ["Power Saving"]
+                    && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_link_row_titled_like_its_subpage_is_found_once() {
         let hits = search("en_US", "keyboard options");
         let found: Vec<(&str, bool)> = hits
