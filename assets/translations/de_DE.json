@@ -371,6 +371,8 @@
   "Gamma 2.2, forced": "Gamma 2.2, erzwungen",
   "Gap (px)": "Abstand (px)",
   "Gap around the screen": "Abstand zum Bildschirmrand",
+  "Screen edge gap for floating windows": "Randabstand für schwebende Fenster",
+  "Keep the gap between snapped windows": "Abstand zwischen angedockten Fenstern beibehalten",
   "Gap between windows": "Abstand zwischen Fenstern",
   "General": "Allgemein",
   "GitHub": "GitHub",

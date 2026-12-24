@@ -372,6 +372,8 @@
   "Gamma 2.2, forced": "Gamma 2.2, ép buộc",
   "Gap (px)": "Khoảng cách (px)",
   "Gap around the screen": "Khoảng cách với mép màn hình",
+  "Screen edge gap for floating windows": "Khoảng cách mép màn hình cho cửa sổ nổi",
+  "Keep the gap between snapped windows": "Giữ khoảng cách giữa các cửa sổ đã bám",
   "Gap between windows": "Khoảng cách giữa các cửa sổ",
   "General": "Chung",
   "GitHub": "GitHub",

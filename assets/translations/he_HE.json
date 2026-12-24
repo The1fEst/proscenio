@@ -372,6 +372,8 @@
   "Gamma 2.2, forced": "גאמא 2.2, בכפייה",
   "Gap (px)": "מרווח (פיקסלים)",
   "Gap around the screen": "מרווח משולי המסך",
+  "Screen edge gap for floating windows": "מרווח משולי המסך לחלונות צפים",
+  "Keep the gap between snapped windows": "שמירת המרווח בין חלונות שנצמדו",
   "Gap between windows": "מרווח בין חלונות",
   "General": "כללי",
   "GitHub": "גיטהאב",

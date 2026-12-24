@@ -12,14 +12,16 @@ use crate::platform::hyprland::hyprconfig;
 use crate::services::hyprland::hyproptions::HyprOptions;
 use crate::ui::widgets::input::selection::Selection;
 
-pub const OPTIONS: [&str; 39] = [
+pub const OPTIONS: [&str; 41] = [
     "general:layout",
     "general:gaps_in",
     "general:gaps_out",
+    "general:float_gaps",
     "general:gaps_workspaces",
     "general:snap:enabled",
     "general:snap:window_gap",
     "general:snap:monitor_gap",
+    "general:snap:respect_gaps",
     "general:resize_on_border",
     "general:extend_border_grab_area",
     "misc:animate_manual_resizes",
@@ -194,6 +196,14 @@ pub fn build(context: &Context) -> Rc<Page> {
             "fit_screen",
             "Gap around the screen",
             "general:gaps_out",
+            1.0,
+            (0, 200),
+            1,
+        ),
+        spin(
+            "picture_in_picture",
+            "Screen edge gap for floating windows",
+            "general:float_gaps",
             1.0,
             (0, 200),
             1,
@@ -379,6 +389,15 @@ pub fn build(context: &Context) -> Rc<Page> {
         ),
     );
 
+    let respect_gaps_switch = hyprrows::switch(
+        &page,
+        &snapping_section,
+        &options,
+        "space_bar",
+        &tr("Keep the gap between snapped windows"),
+        "general:snap:respect_gaps",
+    );
+
     let resizing_section = page.subsection(&tiling_section, &tr("Moving & resizing"), "");
     hyprrows::switch(
         &page,
@@ -551,6 +570,7 @@ pub fn build(context: &Context) -> Rc<Page> {
             let is_snap_on = options.flag("general:snap:enabled");
             Page::set_spin_row_enabled(&window_gap_row, &window_gap_spin, is_snap_on);
             Page::set_spin_row_enabled(&monitor_gap_row, &monitor_gap_spin, is_snap_on);
+            respect_gaps_switch.set_enabled(is_snap_on);
         }
     };
     update_controls();

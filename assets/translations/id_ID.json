@@ -371,6 +371,8 @@
   "Gamma 2.2, forced": "Gama 2.2, dipaksa",
   "Gap (px)": "Jarak (px)",
   "Gap around the screen": "Jarak dari tepi layar",
+  "Screen edge gap for floating windows": "Jarak tepi layar untuk jendela mengambang",
+  "Keep the gap between snapped windows": "Pertahankan jarak antar jendela yang menempel",
   "Gap between windows": "Jarak antar jendela",
   "General": "Umum",
   "GitHub": "GitHub",

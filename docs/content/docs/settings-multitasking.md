@@ -39,6 +39,7 @@ the subsection of the layout in use, if it has one: Dwindle, Master or Scrolling
 |---|---|---|
 | Gap between windows | `general:gaps_in` | 0–100 px |
 | Gap around the screen | `general:gaps_out` | 0–200 px |
+| Screen edge gap for floating windows | `general:float_gaps` | 0–200 px |
 | Smart gaps | four lines in `multitasking.lua` | on or off |
 
 **Smart gaps** removes the gaps, the border and the rounding around a workspace's only tiled
@@ -89,6 +90,7 @@ Snapping applies to floating windows being dragged.
 | Snap to other windows and to the screen | `general:snap:enabled` | on or off |
 | To windows (px) | `general:snap:window_gap` | 0–100 px |
 | To the screen (px) | `general:snap:monitor_gap` | 0–100 px |
+| Keep the gap between snapped windows | `general:snap:respect_gaps` | on or off; active only while snapping is on |
 
 The two distances are disabled while snapping is off.
 

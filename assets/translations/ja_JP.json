@@ -372,6 +372,8 @@
   "Gamma 2.2, forced": "ガンマ 2.2（強制）",
   "Gap (px)": "間隔（px）",
   "Gap around the screen": "画面の端との間隔",
+  "Screen edge gap for floating windows": "フローティングウィンドウの画面端の余白",
+  "Keep the gap between snapped windows": "吸着したウィンドウ間の間隔を保つ",
   "Gap between windows": "ウィンドウ間の間隔",
   "General": "全般",
   "GitHub": "GitHub",

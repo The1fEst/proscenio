@@ -372,6 +372,8 @@
   "Gamma 2.2, forced": "Гамма 2.2, принудительно",
   "Gap (px)": "Отступ (пикс)",
   "Gap around the screen": "Отступ от краёв экрана",
+  "Screen edge gap for floating windows": "Отступ плавающих окон от краёв экрана",
+  "Keep the gap between snapped windows": "Сохранять отступ между прилипшими окнами",
   "Gap between windows": "Отступ между окнами",
   "General": "Общее",
   "GitHub": "GitHub",

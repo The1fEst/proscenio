@@ -371,6 +371,8 @@
   "Gamma 2.2, forced": "Gamma 2.2, forcé",
   "Gap (px)": "Écart (px)",
   "Gap around the screen": "Écart avec le bord de l'écran",
+  "Screen edge gap for floating windows": "Marge d’écran pour les fenêtres flottantes",
+  "Keep the gap between snapped windows": "Garder l’écart entre les fenêtres aimantées",
   "Gap between windows": "Écart entre les fenêtres",
   "General": "Général",
   "GitHub": "GitHub",

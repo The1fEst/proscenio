@@ -829,6 +829,11 @@ mod tests {
             assert_eq!(area_of(option), Some(Area::Appearance), "{option}");
         }
         assert_eq!(area_of("general:gaps_in"), Some(Area::Multitasking));
+        assert_eq!(area_of("general:float_gaps"), Some(Area::Multitasking));
+        assert_eq!(
+            area_of("general:snap:respect_gaps"),
+            Some(Area::Multitasking)
+        );
         assert_eq!(area_of("general:allow_tearing"), Some(Area::Displays));
         assert_eq!(area_of("cursor:enable_hyprcursor"), Some(Area::Appearance));
         assert_eq!(area_of("cursor:warp_on_monitor_change"), Some(Area::Mouse));

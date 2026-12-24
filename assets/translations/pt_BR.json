@@ -371,6 +371,8 @@
   "Gamma 2.2, forced": "Gama 2.2, forçada",
   "Gap (px)": "Espaço (px)",
   "Gap around the screen": "Espaço na borda da tela",
+  "Screen edge gap for floating windows": "Margem da tela para janelas flutuantes",
+  "Keep the gap between snapped windows": "Manter o espaço entre janelas encaixadas",
   "Gap between windows": "Espaço entre janelas",
   "General": "Geral",
   "GitHub": "GitHub",

@@ -372,6 +372,8 @@
   "Gamma 2.2, forced": "伽马 2.2，强制",
   "Gap (px)": "间距（像素）",
   "Gap around the screen": "屏幕边缘间距",
+  "Screen edge gap for floating windows": "浮动窗口与屏幕边缘的间距",
+  "Keep the gap between snapped windows": "吸附窗口之间保留间距",
   "Gap between windows": "窗口之间的间距",
   "General": "通用",
   "GitHub": "GitHub",

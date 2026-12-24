@@ -328,6 +328,22 @@ mod tests {
     }
 
     #[test]
+    fn the_gap_settings_are_found_under_their_subsections() {
+        for (query, subsection) in [
+            ("floating windows", "Spacing"),
+            ("between snapped windows", "Snapping"),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter().any(|hit| hit.page == "multitasking"
+                    && hit.path == ["Tiling", subsection]
+                    && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_link_row_titled_like_its_subpage_is_found_once() {
         let hits = search("en_US", "keyboard options");
         let found: Vec<(&str, bool)> = hits
