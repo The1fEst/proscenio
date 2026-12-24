@@ -9,6 +9,12 @@ use crate::panels::settings::pages::input::mouse::{OPTIONS, choice, spin};
 use crate::platform::hyprland::hyprconfig::Area;
 use crate::services::hyprland::hyproptions::HyprOptions;
 
+const DRAG_LOCK_MODES: [(&str, &str); 3] = [
+    ("Off", "0"),
+    ("Ends after a short pause", "1"),
+    ("Ends with a tap", "2"),
+];
+
 pub fn build(context: &Context) -> Rc<Page> {
     let page = Page::new(&context.theme, true);
     let options = HyprOptions::new(Area::Mouse, &OPTIONS);
@@ -42,6 +48,18 @@ pub fn build(context: &Context) -> Rc<Page> {
         "drag_pan",
         &tr("Tap and drag"),
         "input:touchpad:tap_and_drag",
+    );
+    let drag_lock_combo = hyprrows::add_combo_row(
+        &page,
+        &clicking_section,
+        &options,
+        ("lock", tr("Drag lock")),
+        ("input:touchpad:drag_lock", "0"),
+        &DRAG_LOCK_MODES,
+    );
+    page.tip(
+        &drag_lock_combo.button,
+        &tr("Whether a tap-and-drag goes on after the finger lifts"),
     );
     hyprrows::switch(
         &page,
@@ -117,6 +135,20 @@ pub fn build(context: &Context) -> Rc<Page> {
         ),
     );
     gestures::section(&page, &touchpad_section);
+
+    let update_dependent_controls = {
+        let options = Rc::downgrade(&options);
+        move || {
+            if let Some(options) = options.upgrade() {
+                drag_lock_combo.set_enabled(
+                    options.flag("input:touchpad:tap_to_click")
+                        && options.flag("input:touchpad:tap_and_drag"),
+                );
+            }
+        }
+    };
+    update_dependent_controls();
+    options.connect_changed(update_dependent_controls);
 
     page.keep(options);
     page

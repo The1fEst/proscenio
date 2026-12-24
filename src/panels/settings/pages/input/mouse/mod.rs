@@ -12,7 +12,7 @@ use crate::platform::hyprland::hyprconfig::Area;
 use crate::services::hyprland::hyproptions::HyprOptions;
 use crate::ui::widgets::input::slider::Slider;
 
-pub const OPTIONS: [&str; 21] = [
+pub const OPTIONS: [&str; 22] = [
     "input:left_handed",
     "input:sensitivity",
     "input:accel_profile",
@@ -29,6 +29,7 @@ pub const OPTIONS: [&str; 21] = [
     "input:touchpad:disable_while_typing",
     "input:touchpad:tap_to_click",
     "input:touchpad:tap_and_drag",
+    "input:touchpad:drag_lock",
     "input:touchpad:middle_button_emulation",
     "input:touchpad:clickfinger_behavior",
     "input:touchpad:tap_button_map",

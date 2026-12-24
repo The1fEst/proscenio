@@ -826,6 +826,7 @@ mod tests {
             "misc:middle_click_paste",
             "input:scroll_button",
             "cursor:warp_on_change_workspace",
+            "input:touchpad:drag_lock",
         ] {
             assert_eq!(area_of(option), Some(Area::Mouse), "{option}");
         }

@@ -120,6 +120,7 @@ alone; it is disabled while the mouse has none of those three lines. The
 | | Disable while typing | `input:touchpad:disable_while_typing` | on or off |
 | Clicking | Tap to click | `input:touchpad:tap_to_click` | on or off |
 | Clicking | Tap and drag | `input:touchpad:tap_and_drag` | on or off |
+| Clicking | Drag lock | `input:touchpad:drag_lock` | off (`0`); the drag ends after a short pause (`1`) or with a tap (`2`); active only while tap to click and tap and drag are on |
 | Clicking | Middle click with three fingers | `input:touchpad:middle_button_emulation` | on or off |
 | Secondary click | Corner push or Two finger push | `input:touchpad:clickfinger_behavior` | `false` or `true` |
 | Tap with two or three fingers | Right, then middle or Middle, then right | `input:touchpad:tap_button_map` | `lrm` or `lmr` |

@@ -284,6 +284,7 @@ mod tests {
             ("paste with a middle click", "mouse", &["General"][..]),
             ("scroll button", "mouse", &["Mouse", "Scrolling"][..]),
             ("changing workspace", "mouse", &["Pointer"][..]),
+            ("drag lock", "touchpad", &["Clicking"][..]),
         ] {
             let hits = search("en_US", query);
             assert!(
