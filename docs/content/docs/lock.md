@@ -22,9 +22,10 @@ The [login screen](@/docs/login-screen.md) shows the same screen before a sessio
 | `loginctl lock-session` | When the program that answers logind's lock request starts the lock |
 
 `loginctl lock-session` is what the [session screen](@/docs/session-screen.md)'s **Lock** button, the
-automatic screen lock and **Lock before sleep** run. logind passes the request to the session, and
-`hypridle` answers it by running its `lock_cmd`. To have those lock with proscenio, set that command
-in `~/.config/hypr/hypridle.conf`:
+automatic screen lock and **Lock before sleep** run. logind passes the request to the session, and `hypridle`
+answers it by running its `lock_cmd`. Setting the automatic screen lock or turning **Lock before sleep** on
+writes a `lock_cmd` for proscenio into a file that has neither one nor a `source` line. To have those lock
+with proscenio in a file with another command, set it in `~/.config/hypr/hypridle.conf`:
 
 ```ini
 general {

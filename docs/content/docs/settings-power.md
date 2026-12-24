@@ -26,6 +26,11 @@ locks, then one mentioning `suspend` suspends.
 | Lock the session | `$lock_cmd` when the file defines it, else `loginctl lock-session` | 30 minutes |
 | Suspend | `$suspend_cmd` when the file defines it, else `systemctl suspend \|\| loginctl suspend` | 45 minutes |
 
+Turning **Lock the session** on, changing its minutes, or turning **Lock before sleep** on also
+writes a `lock_cmd` that dispatches the `proscenio:lock` global into the `general` block when the
+file has no `lock_cmd`, so that `loginctl lock-session` locks. An existing `lock_cmd` stays as it
+is, and a file with a `source` line gets none.
+
 ## Power
 
 ![The Power page with the power saving, buttons and lid, and battery sections](/img/screenshots/settings-power.webp)
@@ -105,11 +110,11 @@ Screen Lock opens from the System section of Privacy & Security.
 
 "Lock before sleep" is on while `before_sleep_cmd` runs a lock command: a step whose program is
 `loginctl` with `lock-session`, `hyprlock`, `swaylock`, `gtklock`, `waylock` or `$lock_cmd`, or one
-that calls `proscenio ipc call lock activate` or the `proscenio:lock` global. Turning it on writes `before_sleep_cmd = loginctl lock-session`, or puts
-`loginctl lock-session; ` in front of a command already there; turning it off removes the steps
-that lock, split at `;` and `&&`, and
-removes the key when nothing else is left or when the command has quotes, backslashes, brackets,
-braces or a `#`. Without `hyprlock` a notice says the session always locks with proscenio.
+that calls `proscenio ipc call lock activate` or the `proscenio:lock` global. Turning it on writes
+`before_sleep_cmd = loginctl lock-session`, or puts `loginctl lock-session; ` in front of a command
+already there; turning it off removes the steps that lock, split at `;` and `&&`, and removes the
+key when nothing else is left or when the command has quotes, backslashes, brackets, braces or a
+`#`. Without `hyprlock` a notice says the session always locks with proscenio.
 
 **Security**
 

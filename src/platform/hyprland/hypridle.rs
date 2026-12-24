@@ -42,7 +42,15 @@ fn write_to(
     if is_missing && text.is_empty() {
         return Ok(false);
     }
-    if is_missing && !general(&text).contains_key("lock_cmd") {
+    let turns_lock_on = timeouts
+        .iter()
+        .any(|(kind, seconds)| kind == "lock" && *seconds > 0)
+        || general_changes
+            .iter()
+            .any(|(key, value)| key == "before_sleep_cmd" && value.as_deref().is_some_and(locks));
+    // A sourced file may set the lock command, which one written here would override.
+    let has_sources = text.lines().any(|line| key_of(line) == Some("source"));
+    if (is_missing || turns_lock_on && !has_sources) && !general(&text).contains_key("lock_cmd") {
         text = set_general(&text, "lock_cmd", Some(SHELL_LOCK));
     }
     hyprconfig::replace_file(path, &text)?;
@@ -330,6 +338,81 @@ mod tests {
             text,
             "general {\n    lock_cmd = hyprctl dispatch 'hl.dsp.global(\"proscenio:lock\")'\n}\n\nlistener {\n    timeout = 600\n    on-timeout = loginctl lock-session\n}\n"
         );
+    }
+
+    #[test]
+    fn turning_the_lock_on_gives_a_file_without_a_lock_command_the_shell_lock() {
+        let root = std::env::temp_dir().join(format!(
+            "proscenio-hypridle-existing-{}",
+            std::process::id()
+        ));
+        let path = root.join("hypridle.conf");
+        std::fs::create_dir_all(&root).unwrap();
+        let screen_listener =
+            "listener {\n    timeout = 90\n    on-timeout = hyprctl dispatch dpms off\n}\n";
+        let lock_listener =
+            "listener {\n    timeout = 600\n    on-timeout = loginctl lock-session\n}\n";
+        let shell_general_block = format!("general {{\n    lock_cmd = {SHELL_LOCK}\n}}\n\n");
+        let own_general_block = "general {\n    lock_cmd = my-locker\n}\n\n";
+        let write = |text: &str, timeout_name: &str, seconds: i64| {
+            std::fs::write(&path, text).unwrap();
+            write_to(&path, &[(timeout_name.to_owned(), seconds)], &[]).unwrap();
+            std::fs::read_to_string(&path).unwrap()
+        };
+
+        assert_eq!(
+            write(screen_listener, "lock", 600),
+            format!("{shell_general_block}{screen_listener}\n{lock_listener}")
+        );
+        assert_eq!(
+            write(
+                &format!("{own_general_block}{screen_listener}"),
+                "lock",
+                600
+            ),
+            format!("{own_general_block}{screen_listener}\n{lock_listener}")
+        );
+        let sourced_config = format!("source = lock.conf\n\n{screen_listener}");
+        assert_eq!(
+            write(&sourced_config, "lock", 600),
+            format!("{sourced_config}\n{lock_listener}")
+        );
+        assert_eq!(write(lock_listener, "lock", 0), "\n");
+        assert_eq!(
+            write(screen_listener, "screen", 120),
+            screen_listener.replace("90", "120")
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn locking_before_sleep_gives_a_file_without_a_lock_command_the_shell_lock() {
+        let root =
+            std::env::temp_dir().join(format!("proscenio-hypridle-sleep-{}", std::process::id()));
+        let path = root.join("hypridle.conf");
+        std::fs::create_dir_all(&root).unwrap();
+        let write = |text: &str, command: Option<&str>| {
+            std::fs::write(&path, text).unwrap();
+            let changes = [("before_sleep_cmd".to_owned(), command.map(str::to_owned))];
+            write_to(&path, &[], &changes).unwrap();
+            general(&std::fs::read_to_string(&path).unwrap()).remove("lock_cmd")
+        };
+        let shell_lock = Some(SHELL_LOCK.to_owned());
+        let lock_command = Some("loginctl lock-session; playerctl pause");
+
+        assert_eq!(write("", lock_command), shell_lock);
+        assert_eq!(write("general {\n}\n", lock_command), shell_lock);
+        assert_eq!(
+            write("general {\n    lock_cmd = my-locker\n}\n", lock_command),
+            Some("my-locker".to_owned())
+        );
+        assert_eq!(
+            write("source = lock.conf\ngeneral {\n}\n", lock_command),
+            None
+        );
+        assert_eq!(write("general {\n}\n", Some("playerctl pause")), None);
+        assert_eq!(write("general {\n}\n", None), None);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

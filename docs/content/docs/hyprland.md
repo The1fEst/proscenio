@@ -549,9 +549,10 @@ Before anything else reads them, the shell tidies the files:
 ## hypridle.conf {#hypridleconf}
 
 Idle timeouts go to `~/.config/hypr/hypridle.conf`, the file `hypridle` reads. The shell edits that
-file, and when it does not exist creates it with the written keys and, unless they set one, a
-`lock_cmd` that dispatches the `proscenio:lock` global. It finds each `listener` block by what its
-`on-timeout` command does:
+file, and when it does not exist creates it with the written keys. A file it creates, or one whose
+lock timeout or lock before sleep it sets, gets a `lock_cmd` that dispatches the `proscenio:lock`
+global, unless it already has a `lock_cmd` or a `source` line. It finds each `listener` block by
+what its `on-timeout` command does:
 
 | Timeout | Recognized by | Written as |
 |---|---|---|
