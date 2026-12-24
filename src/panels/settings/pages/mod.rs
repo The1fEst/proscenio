@@ -823,6 +823,13 @@ mod tests {
         assert_eq!(area_of("cursor:enable_hyprcursor"), Some(Area::Appearance));
         assert_eq!(area_of("cursor:warp_on_monitor_change"), Some(Area::Mouse));
         for option in [
+            "misc:middle_click_paste",
+            "input:scroll_button",
+            "cursor:warp_on_change_workspace",
+        ] {
+            assert_eq!(area_of(option), Some(Area::Mouse), "{option}");
+        }
+        for option in [
             "misc:animate_manual_resizes",
             "misc:animate_mouse_windowdragging",
         ] {

@@ -35,6 +35,9 @@ written as dotted TOML paths below.
 **Primary button**, Left or Right, sets `input:left_handed` (Right is `true`). It orders the
 physical buttons of mice and touchpads alike.
 
+**Paste with a middle click** sets `misc:middle_click_paste`: whether a middle click pastes the
+selection.
+
 ### Mouse
 
 | Control | Hyprland option | Values |
@@ -43,6 +46,7 @@ physical buttons of mice and touchpads alike.
 | Mouse acceleration | `input:accel_profile` | on writes `adaptive`, off writes `flat`; on whenever the profile is not `flat` |
 | Natural scrolling | `input:natural_scroll` | on or off; scrolling moves the content rather than the view |
 | Scroll method | `input:scroll_method` | two fingers or wheel (`2fg`), along the edge (`edge`), while a button is held (`on_button_down`), no scrolling (`no_scroll`) |
+| Scroll button | `input:scroll_button` | the default (`0`), middle (`274`), back (`275`) or forward (`276`); active only while the scroll method is while a button is held |
 | Scroll amount (%) | `input:scroll_factor` | 10–500 %, in steps of 10, stored as 0.1–5.0 |
 
 With acceleration off, the pointer moves exactly as far as the mouse did, which games and drawing
@@ -56,6 +60,7 @@ want; with it on, the pointer speeds up as the mouse moves faster. A link row op
 | Hide when still for (s) | `cursor:inactive_timeout` | 0–20 s; 0 keeps the pointer on screen |
 | Hide while typing | `cursor:hide_on_key_press` | on or off |
 | Who draws the pointer | `cursor:no_hardware_cursors` | the screen, except while tearing (`2`); always the screen (`0`); drawn with the rest of the screen (`1`) |
+| Changing workspace | `cursor:warp_on_change_workspace` | leave the pointer (`0`); move it to the last focused window (`1`); move it there even while `cursor:no_warps` is on (`2`) |
 | Between displays | `cursor:warp_on_monitor_change` | as for a workspace on the same display (`-1`); leave the pointer (`0`); move it to the last focused window (`1`); move it there even while `cursor:no_warps` is on (`2`) |
 
 While a fullscreen window has focus, the shell turns **Hide while typing** off in the running
@@ -66,7 +71,7 @@ A pointer the screen draws itself stays smooth whatever the rest of the screen i
 choice is the one to pick when the pointer disappears or is drawn in the wrong place.
 
 **Between displays** applies when a workspace on another display takes the focus. The first choice
-follows `cursor:warp_on_change_workspace`, which Hyprland leaves off unless the config sets it.
+follows the setting under **Changing workspace**.
 
 A link row after this section opens **Touchpad**.
 

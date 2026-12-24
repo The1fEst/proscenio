@@ -279,6 +279,22 @@ mod tests {
     }
 
     #[test]
+    fn mouse_settings_are_found_under_their_sections() {
+        for (query, page, path) in [
+            ("paste with a middle click", "mouse", &["General"][..]),
+            ("scroll button", "mouse", &["Mouse", "Scrolling"][..]),
+            ("changing workspace", "mouse", &["Pointer"][..]),
+        ] {
+            let hits = search("en_US", query);
+            assert!(
+                hits.iter()
+                    .any(|hit| hit.page == page && hit.path == path && hit.is_setting),
+                "{query}: {hits:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_link_row_titled_like_its_subpage_is_found_once() {
         let hits = search("en_US", "keyboard options");
         let found: Vec<(&str, bool)> = hits

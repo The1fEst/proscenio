@@ -12,17 +12,20 @@ use crate::platform::hyprland::hyprconfig::Area;
 use crate::services::hyprland::hyproptions::HyprOptions;
 use crate::ui::widgets::input::slider::Slider;
 
-pub const OPTIONS: [&str; 18] = [
+pub const OPTIONS: [&str; 21] = [
     "input:left_handed",
     "input:sensitivity",
     "input:accel_profile",
     "input:natural_scroll",
     "input:scroll_method",
     "input:scroll_factor",
+    "input:scroll_button",
+    "misc:middle_click_paste",
     "cursor:inactive_timeout",
     "cursor:hide_on_key_press",
     "cursor:no_hardware_cursors",
     "cursor:warp_on_monitor_change",
+    "cursor:warp_on_change_workspace",
     "input:touchpad:disable_while_typing",
     "input:touchpad:tap_to_click",
     "input:touchpad:tap_and_drag",
@@ -38,10 +41,21 @@ const SCROLL_METHODS: [(&str, &str); 4] = [
     ("While a button is held", "on_button_down"),
     ("No scrolling", "no_scroll"),
 ];
+const SCROLL_BUTTONS: [(&str, &str); 4] = [
+    ("Default", "0"),
+    ("Middle", "274"),
+    ("Back", "275"),
+    ("Forward", "276"),
+];
 const HARDWARE_CURSORS: [(&str, &str); 3] = [
     ("The screen draws the pointer, except while tearing", "2"),
     ("The screen always draws the pointer", "0"),
     ("The pointer is drawn with the rest of the screen", "1"),
+];
+const WARP_ON_WORKSPACE_CHANGE: [(&str, &str); 3] = [
+    ("Leave the pointer where it is", "0"),
+    ("Move the pointer to the last focused window", "1"),
+    ("Always move the pointer to the last focused window", "2"),
 ];
 const WARP_ON_MONITOR_CHANGE: [(&str, &str); 4] = [
     ("Same as for a workspace on the same display", "-1"),
@@ -103,6 +117,14 @@ pub fn build(context: &Context) -> Rc<Page> {
         ],
         |options| Value::Bool(options.flag("input:left_handed")),
         |options, value| options.set("input:left_handed", &value.to_string()),
+    );
+    hyprrows::switch(
+        &page,
+        &general_section,
+        &options,
+        "content_paste",
+        &tr("Paste with a middle click"),
+        "misc:middle_click_paste",
     );
 
     let mouse_section = page.section("mouse", &tr("Mouse"));
@@ -173,6 +195,14 @@ pub fn build(context: &Context) -> Rc<Page> {
         ("input:scroll_method", "2fg"),
         &SCROLL_METHODS,
     );
+    let scroll_button_combo = hyprrows::add_combo_row(
+        &page,
+        &scrolling_section,
+        &options,
+        ("mouse", tr("Scroll button")),
+        ("input:scroll_button", "0"),
+        &SCROLL_BUTTONS,
+    );
     hyprrows::spin(
         &page,
         &scrolling_section,
@@ -234,6 +264,19 @@ pub fn build(context: &Context) -> Rc<Page> {
         &hardware_combo.button,
         &tr("A pointer the screen draws itself stays smooth whatever the rest of the screen is doing.\nPick the last choice if the pointer disappears or is drawn in the wrong place."),
     );
+    let workspace_section = page.subsection(&pointer_section, &tr("Changing workspace"), "");
+    let workspace_warp_combo = hyprrows::combo(
+        &page,
+        &workspace_section,
+        &options,
+        "ads_click",
+        ("cursor:warp_on_change_workspace", "0"),
+        &WARP_ON_WORKSPACE_CHANGE,
+    );
+    page.tip(
+        &workspace_warp_combo.button,
+        &tr("The last choice also moves the pointer while cursor:no_warps is on."),
+    );
     let warp_section = page.subsection(&pointer_section, &tr("Between displays"), "");
     let warp_combo = hyprrows::combo(
         &page,
@@ -245,7 +288,7 @@ pub fn build(context: &Context) -> Rc<Page> {
     );
     page.tip(
         &warp_combo.button,
-        &tr("Applies when a workspace on another display takes the focus.\nThe first choice follows cursor:warp_on_change_workspace, which is off unless the config sets it. The last choice also moves the pointer while cursor:no_warps is on."),
+        &tr("Applies when a workspace on another display takes the focus.\nThe first choice follows the setting under Changing workspace. The last choice also moves the pointer while cursor:no_warps is on."),
     );
 
     let touchpad_section = page.section("", "");
@@ -296,6 +339,18 @@ pub fn build(context: &Context) -> Rc<Page> {
         &threshold_row,
         &tr("Scroll events at least this large are treated as coming from a mouse instead of a touchpad"),
     );
+
+    let update_dependent_controls = {
+        let options = Rc::downgrade(&options);
+        move || {
+            if let Some(options) = options.upgrade() {
+                scroll_button_combo
+                    .set_enabled(options.text("input:scroll_method") == "on_button_down");
+            }
+        }
+    };
+    update_dependent_controls();
+    options.connect_changed(update_dependent_controls);
 
     page.keep(options);
     page

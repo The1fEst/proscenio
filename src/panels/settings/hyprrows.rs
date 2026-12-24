@@ -154,9 +154,32 @@ pub fn combo(
     list: &'static [(&'static str, &'static str)],
 ) -> Rc<ComboBox> {
     let combo = page.combo(parent, icon);
+    bind_combo(&combo, options, (option, fallback), list);
+    combo
+}
+
+pub fn add_combo_row(
+    page: &Page,
+    parent: &impl Parent,
+    options: &Rc<HyprOptions>,
+    (icon, label): (&str, impl AsRef<str>),
+    (option, fallback): (&'static str, &'static str),
+    list: &'static [(&'static str, &'static str)],
+) -> Rc<ComboBox> {
+    let combo = page.combo_row(parent, icon, label.as_ref());
+    bind_combo(&combo, options, (option, fallback), list);
+    combo
+}
+
+fn bind_combo(
+    combo: &Rc<ComboBox>,
+    options: &Rc<HyprOptions>,
+    (option, fallback): (&'static str, &'static str),
+    list: &'static [(&'static str, &'static str)],
+) {
     let labels: Vec<String> = list.iter().map(|(label, _)| tr(label)).collect();
     let show = {
-        let combo = Rc::downgrade(&combo);
+        let combo = Rc::downgrade(combo);
         let options = Rc::downgrade(options);
         move || {
             let (Some(combo), Some(options)) = (combo.upgrade(), options.upgrade()) else {
@@ -176,7 +199,6 @@ pub fn combo(
             }
         }
     });
-    combo
 }
 
 pub fn selection(
