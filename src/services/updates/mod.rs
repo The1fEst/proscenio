@@ -19,6 +19,8 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::{config, watch};
+use crate::services::session::inhibitor::{Guard, InhibitorGuard, InhibitorSwitch};
+use crate::services::session::start_inhibitor;
 use crate::services::updates::flatpak::FlatpakUpdate;
 use crate::services::updates::updateprogress::UpdateProgress;
 
@@ -69,7 +71,7 @@ pub struct Updates {
 }
 
 impl Updates {
-    pub fn new() -> Self {
+    fn with_sleep_inhibitor(sleep_inhibitor: Rc<InhibitorSwitch>) -> Self {
         let updates = Updates {
             repository_packages: Rc::default(),
             aur_packages: Rc::default(),
@@ -99,6 +101,22 @@ impl Updates {
             is_refreshing_shell: Rc::default(),
             is_shell_refresh_queued: Rc::default(),
         };
+        let job = updates.job.clone();
+        let is_installing = updates.is_installing.clone();
+        updates
+            .listeners
+            .add(move || {
+                sleep_inhibitor.set_held(job.get().is_some() && is_installing.get());
+            })
+            .detach();
+        updates
+    }
+
+    pub fn new() -> Self {
+        let updates = Self::with_sleep_inhibitor(InhibitorSwitch::new(|| {
+            start_inhibitor("sleep", "Updating or installing")
+                .map(|running| Box::new(InhibitorGuard(running)) as Guard)
+        }));
         let checker = updates.clone();
         let flatpak_checker = updates.clone();
         updates.config_watches.replace(vec![
@@ -122,6 +140,10 @@ impl Updates {
             return Duration::ZERO;
         }
         Duration::from_secs((config.updates_interval as u64).max(1) * 60)
+    }
+
+    pub fn is_running_job(&self) -> bool {
+        self.job.get().is_some() && self.is_installing.get()
     }
 
     pub fn count(&self) -> i32 {
@@ -228,6 +250,50 @@ fn is_start_allowed(job: Job, running_job: Option<Job>, has_package_manager: boo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::session::inhibitor::Inhibition;
+
+    struct FakeGuard(Rc<Cell<u32>>);
+
+    impl Inhibition for FakeGuard {
+        fn release(self: Box<Self>, on_released: Box<dyn FnOnce()>) {
+            on_released();
+        }
+    }
+
+    impl Drop for FakeGuard {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+
+    #[test]
+    fn sleep_is_inhibited_only_while_a_confirmed_job_runs() {
+        for job in [Job::System, Job::Shell, Job::Install] {
+            let guard_count = Rc::new(Cell::new(0));
+            let updates = Updates::with_sleep_inhibitor(InhibitorSwitch::new({
+                let guard_count = guard_count.clone();
+                move || {
+                    guard_count.set(guard_count.get() + 1);
+                    Some(Box::new(FakeGuard(guard_count.clone())) as Guard)
+                }
+            }));
+            updates.begin(job);
+            updates.listeners.notify();
+            assert_eq!(guard_count.get(), 0);
+            updates.is_installing.set(true);
+            updates.listeners.notify();
+            updates.listeners.notify();
+            assert_eq!(guard_count.get(), 1);
+            updates.job.set(None);
+            updates.listeners.notify();
+            assert_eq!(guard_count.get(), 0);
+            updates.begin(job);
+            updates.is_installing.set(true);
+            updates.listeners.notify();
+            updates.abandon();
+            assert_eq!(guard_count.get(), 0);
+        }
+    }
 
     #[test]
     fn an_install_outcome_is_not_an_update_outcome() {

@@ -34,6 +34,7 @@
   "As it is on screen": "与屏幕上一致",
   "A screenshot always goes to the clipboard. Turn this on to keep a file as well.": "截图始终会进入剪贴板。开启后还会另存为文件。",
   "A swipe keeps the direction it started in": "滑动保持起始方向",
+  "Sleep is off until the update ends": "更新结束前无法睡眠",
   "With rounded corners and a shadow": "带圆角和阴影",
   "About": "关于",
   "Accent color (e.g. #8caaee, empty to use the wallpaper's)": "强调色（例如 #8caaee，留空则取自壁纸）",

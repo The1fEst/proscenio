@@ -357,6 +357,18 @@ when its last item goes reads **Up to date**. Updates run without a terminal, in
 of their own so that restarting the shell does not stop them, and one at a time: every **Update**
 button is disabled while one runs.
 
+From the confirmation until the update or an installation of [optional features](#optional-features)
+ends, the shell holds `systemd-inhibit --what=sleep --who=proscenio --why="Updating or installing" cat`,
+so the computer does not go to sleep on its own; dimming, the automatic lock and turning the displays
+off go on as usual. A request to sleep fails while the inhibitor is held, without a password prompt:
+the session screen's **Sleep** sends the notification **Sleep is off until the update ends**, the lock
+screen shows the same under the password field, and the idle timer's suspend says nothing. A critically
+low battery still suspends the computer: the shell releases this inhibitor, the one of Keep awake and
+the one for games first, and takes them again after resume or when the suspend fails. Closing the lid
+also suspends the computer, as logind ignores inhibitors for the lid by default.
+Without the inhibitor the update
+runs all the same. A shell that restarts releases it, while the update goes on.
+
 Each update asks for the password once, after its confirmation dialog, through polkit's action
 `dev.fEst.Proscenio.packages`, in the shell's own dialog, by opening a root session of
 `proscenio-packages`. Whatever the update

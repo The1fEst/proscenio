@@ -1,27 +1,16 @@
-use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::core::listeners::Subscription;
 use crate::core::{config, watch};
 use crate::services::hyprland::games::Games;
+use crate::services::session::inhibitor::{Guard, InhibitorGuard, InhibitorSwitch};
 use crate::services::session::start_inhibitor;
-
-type Guard = Box<dyn Any>;
-
-struct InhibitorGuard(crate::core::process::Running);
-
-impl Drop for InhibitorGuard {
-    fn drop(&mut self) {
-        self.0.stop();
-    }
-}
 
 pub struct GameInhibitor {
     games: Games,
     is_enabled: Box<dyn Fn() -> bool>,
-    start: Box<dyn Fn() -> Option<Guard>>,
-    guard: RefCell<Option<Guard>>,
+    switch: Rc<InhibitorSwitch>,
     subscription: RefCell<Option<Subscription>>,
     watch: RefCell<Option<watch::Watch>>,
 }
@@ -32,7 +21,7 @@ impl GameInhibitor {
             games,
             Box::new(|| config::value_bool(config::GAMES_KEEP_SCREEN_ON, false)),
             Box::new(|| {
-                start_inhibitor("Game on screen")
+                start_inhibitor("idle:sleep", "Game on screen")
                     .map(|running| Box::new(InhibitorGuard(running)) as Guard)
             }),
         );
@@ -57,8 +46,7 @@ impl GameInhibitor {
         let inhibitor = Rc::new(GameInhibitor {
             games: games.clone(),
             is_enabled,
-            start,
-            guard: RefCell::new(None),
+            switch: InhibitorSwitch::new(start),
             subscription: RefCell::new(None),
             watch: RefCell::new(None),
         });
@@ -75,18 +63,8 @@ impl GameInhibitor {
     }
 
     fn follow(&self) {
-        let should_hold = (self.is_enabled)() && self.games.is_any_on_screen();
-        let is_held = self.guard.borrow().is_some();
-        match (should_hold, is_held) {
-            (true, false) => {
-                let guard = (self.start)();
-                self.guard.replace(guard);
-            }
-            (false, true) => {
-                self.guard.take();
-            }
-            _ => {}
-        }
+        self.switch
+            .set_held((self.is_enabled)() && self.games.is_any_on_screen());
     }
 }
 
@@ -94,9 +72,16 @@ impl GameInhibitor {
 mod tests {
     use super::*;
     use crate::services::hyprland::games::Game;
+    use crate::services::session::inhibitor::Inhibition;
     use std::cell::Cell;
 
     struct FakeGuard(Rc<Cell<u32>>);
+
+    impl Inhibition for FakeGuard {
+        fn release(self: Box<Self>, on_released: Box<dyn FnOnce()>) {
+            on_released();
+        }
+    }
 
     impl Drop for FakeGuard {
         fn drop(&mut self) {

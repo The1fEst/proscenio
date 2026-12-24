@@ -6,11 +6,11 @@ use std::rc::Rc;
 use crate::core::config::{self, Config};
 use crate::core::i18n::{tr, trf};
 use crate::core::listeners::{Listeners, Subscription};
-use crate::core::process::detach;
 use crate::platform::dbus;
 use crate::platform::dbus::notify::{self, Notification, Urgency};
 use crate::services::hardware::power;
 use crate::services::media::audio;
+use crate::services::session::suspend_despite_inhibitors;
 
 pub const PROFILE_ON_BATTERY: &str = "/battery/profileOnBattery";
 pub const PROFILE_ON_CHARGER: &str = "/battery/profileOnCharger";
@@ -195,8 +195,11 @@ impl Battery {
             notify(&tr("Critically low battery"), &body, Urgency::Critical);
             play_sound("suspend-error");
         }
-        if alerts.should_suspend && !previous_alerts.should_suspend {
-            detach(&["bash", "-c", "systemctl suspend || loginctl suspend"]);
+        if alerts.should_suspend
+            && !previous_alerts.should_suspend
+            && let Some(system) = &self.system
+        {
+            suspend_despite_inhibitors(system);
         }
         if alerts.is_full && !previous_alerts.is_full {
             notify(

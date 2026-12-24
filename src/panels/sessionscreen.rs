@@ -8,7 +8,9 @@ use std::rc::Rc;
 use crate::core::i18n::tr;
 use crate::core::process;
 use crate::core::scope::Scope;
+use crate::platform::dbus::notify::{self, Notification};
 use crate::services::Services;
+use crate::services::session;
 use crate::services::session::boot::{self, BootEntry};
 use crate::services::session::exits::{Exit, ExitCoordinator};
 use crate::ui::anim::EXPRESSIVE_EFFECTS;
@@ -340,7 +342,21 @@ pub fn build(
 fn run(services: &Services, label: &str) {
     match label {
         "Lock" => services.session.lock(),
-        "Sleep" => services.session.suspend(),
+        "Sleep" => {
+            let updates = services.updates.clone();
+            session::suspend_then(move |has_suspended| {
+                if let Some(summary) =
+                    session::describe_suspend_failure(has_suspended, updates.is_running_job())
+                {
+                    notify::send(&Notification {
+                        app: "Shell",
+                        summary: &summary,
+                        is_transient: true,
+                        ..Default::default()
+                    });
+                }
+            });
+        }
         "Logout" => services.exits.request(Exit::Logout),
         "Hibernate" => services.session.hibernate(),
         "Shutdown" => services.exits.request(Exit::Poweroff),

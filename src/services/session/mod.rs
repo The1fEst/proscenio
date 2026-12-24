@@ -10,6 +10,7 @@ pub mod deadlineipc;
 pub mod exits;
 pub mod forecast;
 pub mod gameinhibitor;
+pub mod inhibitor;
 pub mod location;
 pub mod notes;
 mod schedule;
@@ -25,12 +26,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use crate::core::config::{self, Config, ScheduleMode};
+use crate::core::i18n::tr;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::core::process::{self, detach};
 use crate::core::{persistent, watch};
+use crate::platform::dbus::sleep::subscribe_to_resume;
 use crate::services::hyprland::screencolor::{NEUTRAL_TEMPERATURE, ScreenColor};
 use crate::services::session::deadline::{Deadline, Hold};
 use exits::Exit;
+use inhibitor::{Guard, InhibitorGuard, InhibitorSwitch};
 use location::Location;
 use schedule::Span;
 
@@ -42,7 +46,7 @@ pub struct Session {
     pub temperature: Cell<i32>,
     color: Rc<ScreenColor>,
     location: Rc<Location>,
-    inhibitor: RefCell<Option<process::Running>>,
+    inhibitor: Rc<InhibitorSwitch>,
     keep_awake_deadline: Rc<Deadline>,
     schedule: Schedule,
     listeners: Listeners,
@@ -73,10 +77,10 @@ const DAY_SECONDS: i32 = 24 * 60 * 60;
 const INHIBIT: [&str; 2] = ["idle", "inhibit"];
 const INHIBIT_UNTIL: [&str; 2] = ["idle", "inhibitUntil"];
 
-pub fn start_inhibitor(reason: &str) -> Option<process::Running> {
+pub fn start_inhibitor(operations: &str, reason: &str) -> Option<process::Running> {
     let mut command = process::quiet(&[
         "systemd-inhibit",
-        "--what=idle:sleep",
+        &format!("--what={operations}"),
         "--who=proscenio",
         &format!("--why={reason}"),
         "cat",
@@ -218,7 +222,10 @@ impl Session {
             temperature: Cell::new(config.night_temperature),
             color: color.clone(),
             location: location.clone(),
-            inhibitor: RefCell::new(None),
+            inhibitor: InhibitorSwitch::new(|| {
+                start_inhibitor("idle:sleep", "Keep awake")
+                    .map(|running| Box::new(InhibitorGuard(running)) as Guard)
+            }),
             keep_awake_deadline: Deadline::new(INHIBIT_UNTIL, system, {
                 let weak = weak.clone();
                 move || {
@@ -415,13 +422,7 @@ impl Session {
     }
 
     pub fn keep_awake(&self, hold: Hold) {
-        let mut inhibitor = self.inhibitor.borrow_mut();
-        if inhibitor.is_none() {
-            *inhibitor = start_inhibitor("Keep awake");
-        }
-        let is_held = inhibitor.is_some();
-        drop(inhibitor);
-        if !is_held {
+        if !self.inhibitor.set_held(true) {
             self.release_keep_awake();
             return;
         }
@@ -435,9 +436,7 @@ impl Session {
     }
 
     pub fn release_keep_awake(&self) {
-        if let Some(mut child) = self.inhibitor.borrow_mut().take() {
-            child.stop();
-        }
+        self.inhibitor.set_held(false);
         self.keeps_awake.set(false);
         self.keep_awake_deadline.clear();
         persistent::write(&INHIBIT, false.into());
@@ -450,10 +449,6 @@ impl Session {
 
     pub fn lock(&self) {
         detach(&["loginctl", "lock-session"]);
-    }
-
-    pub fn suspend(&self) {
-        suspend();
     }
 
     pub fn hibernate(&self) {
@@ -550,7 +545,38 @@ pub fn read_dark_mode() -> bool {
 }
 
 pub fn suspend() {
-    detach(&["bash", "-c", "systemctl suspend || loginctl suspend"]);
+    suspend_then(|_| {});
+}
+
+pub fn suspend_then(on_done: impl FnOnce(bool) + 'static) {
+    let command = process::own_session(&["bash", "-c", "systemctl suspend || loginctl suspend"]);
+    glib::spawn_future_local(async move {
+        on_done(process::finish(command).await == Some(true));
+    });
+}
+
+pub fn suspend_despite_inhibitors(system: &gio::DBusConnection) {
+    let resume_subscription = Rc::new(RefCell::new(None));
+    let subscription = subscribe_to_resume(system, {
+        let resume_subscription = resume_subscription.clone();
+        move || {
+            inhibitor::resume_all();
+            resume_subscription.take();
+        }
+    });
+    resume_subscription.replace(Some(subscription));
+    inhibitor::pause_all(move || {
+        suspend_then(move |has_suspended| {
+            if !has_suspended {
+                inhibitor::resume_all();
+                resume_subscription.take();
+            }
+        });
+    });
+}
+
+pub fn describe_suspend_failure(has_suspended: bool, is_update_running: bool) -> Option<String> {
+    (!has_suspended && is_update_running).then(|| tr("Sleep is off until the update ends"))
 }
 
 pub fn poweroff() {
@@ -565,6 +591,18 @@ pub fn reboot() {
 mod tests {
     use super::*;
     use crate::core::sun::Daylight;
+
+    #[test]
+    fn only_a_suspend_refused_during_an_update_is_explained() {
+        let explanation = Some(tr("Sleep is off until the update ends"));
+        assert_eq!(describe_suspend_failure(false, true), explanation);
+        for (has_suspended, is_update_running) in [(false, false), (true, true), (true, false)] {
+            assert_eq!(
+                describe_suspend_failure(has_suspended, is_update_running),
+                None
+            );
+        }
+    }
 
     #[test]
     fn the_schedule_is_fully_warm_from_its_start_and_eases_out_after_its_end() {

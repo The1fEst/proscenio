@@ -27,6 +27,7 @@ use crate::platform::security::pam;
 use crate::platform::wayland::locknotify::LockNotifier;
 use crate::platform::wayland::sessionlock::SessionLock;
 use crate::services::Services;
+use crate::services::session;
 use crate::services::session::exits::Exit;
 use crate::ui::theme::SharedTheme;
 use exporter::GreeterExporter;
@@ -71,6 +72,7 @@ struct Context {
     is_in_progress: Cell<bool>,
     has_failed: Cell<bool>,
     pam_message: RefCell<Option<String>>,
+    has_refused_suspend: Cell<bool>,
     info_message: RefCell<Option<String>>,
     question: RefCell<Option<Question>>,
     is_fingerprint_active: Cell<bool>,
@@ -145,8 +147,17 @@ impl Context {
         self.changed.notify();
     }
 
+    fn show_refused_suspend(self: &Rc<Self>, message: String) {
+        self.blocked_exit.take();
+        self.has_refused_suspend.set(true);
+        self.pam_message.replace(Some(message));
+        self.restart_clear();
+        self.changed.notify();
+    }
+
     fn reset(self: &Rc<Self>) {
-        if self.blocked_exit.take().is_some() {
+        let has_refused_suspend = self.has_refused_suspend.take();
+        if self.blocked_exit.take().is_some() || has_refused_suspend {
             self.pam_message.replace(None);
         }
         self.target.set(None);
@@ -943,8 +954,21 @@ impl Lock {
                 }
             }),
             on_suspend: Rc::new({
-                let session = self.services.session.clone();
-                move || session.suspend()
+                let context = Rc::downgrade(&self.context);
+                let updates = self.services.updates.clone();
+                move || {
+                    let (context, updates) = (context.clone(), updates.clone());
+                    session::suspend_then(move |has_suspended| {
+                        if let Some(context) = context.upgrade()
+                            && let Some(message) = session::describe_suspend_failure(
+                                has_suspended,
+                                updates.is_running_job(),
+                            )
+                        {
+                            context.show_refused_suspend(message);
+                        }
+                    });
+                }
             }),
             on_power: Rc::new({
                 let lock = Rc::downgrade(self);
@@ -1216,5 +1240,18 @@ mod tests {
             assert!(context.try_expire());
             assert_eq!(*context.pam_message.borrow(), None);
         }
+    }
+
+    #[test]
+    fn a_refused_suspend_withdraws_the_offer_to_close_apps_and_expires_with_the_field() {
+        let context = Rc::new(Context::default());
+        context.blocked_exit.set(Some(BlockedExit {
+            exit: Exit::Poweroff,
+            has_inhibitors: false,
+        }));
+        context.show_refused_suspend("Sleep is off".to_owned());
+        assert!(context.blocked_exit.get().is_none());
+        assert!(context.try_expire());
+        assert_eq!(*context.pam_message.borrow(), None);
     }
 }

@@ -72,7 +72,10 @@ fn build_scope_command<S: AsRef<OsStr>>(
 pub struct Running {
     pub child: Child,
     has_exited: Rc<Cell<bool>>,
+    on_exit: ExitCallback,
 }
+
+type ExitCallback = Rc<Cell<Option<Box<dyn FnOnce()>>>>;
 
 impl Running {
     pub fn stop(&mut self) {
@@ -80,16 +83,36 @@ impl Running {
             let _ = self.child.kill();
         }
     }
+
+    pub fn stop_then(&mut self, on_exit: Box<dyn FnOnce()>) {
+        if self.has_exited.get() {
+            on_exit();
+            return;
+        }
+        self.on_exit.set(Some(on_exit));
+        self.stop();
+    }
 }
 
 pub fn start(mut command: Command) -> Option<Running> {
     let child = command.spawn().ok()?;
     let has_exited = Rc::new(Cell::new(false));
+    let on_exit = ExitCallback::default();
     glib::child_watch_add_local(glib::Pid(child.id() as i32), {
         let has_exited = has_exited.clone();
-        move |_, _| has_exited.set(true)
+        let on_exit = on_exit.clone();
+        move |_, _| {
+            has_exited.set(true);
+            if let Some(on_exit) = on_exit.take() {
+                on_exit();
+            }
+        }
     });
-    Some(Running { child, has_exited })
+    Some(Running {
+        child,
+        has_exited,
+        on_exit,
+    })
 }
 
 pub fn detach(line: &[&str]) {
