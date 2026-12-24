@@ -1,7 +1,7 @@
 use gtk4::glib;
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use super::forecast::{self, Date, Moment};
@@ -160,17 +160,39 @@ impl Weather {
                     .join("+"),
             };
             let url = format!("https://wttr.in/{place}?format=j1");
-            let Some(body) = run(&["curl", "-s", &url]).await else {
-                return;
-            };
-            let Some(weather) = weather.upgrade() else {
-                return;
-            };
-            let Ok(response) = serde_json::from_str::<Value>(&body) else {
-                return;
-            };
-            weather.apply_report(generation, &response);
+            let time_url = format!("https://wttr.in/{place}?format=%25T");
+            Weather::apply_responses(
+                weather,
+                generation,
+                async move { run(&["curl", "-s", &url]).await },
+                async move { run(&["curl", "-s", "--max-time", "10", &time_url]).await },
+            )
+            .await;
         });
+    }
+
+    async fn apply_responses(
+        weather: Weak<Self>,
+        generation: u64,
+        body_request: impl Future<Output = Option<String>>,
+        time_request: impl Future<Output = Option<String>> + 'static,
+    ) {
+        let local_time = glib::spawn_future_local(time_request);
+        let Some(body) = body_request.await else {
+            return;
+        };
+        let Ok(response) = serde_json::from_str::<Value>(&body) else {
+            return;
+        };
+        if let Some(weather) = weather.upgrade() {
+            weather.apply_report(generation, &response, None);
+        }
+        let Ok(Some(local_time)) = local_time.await else {
+            return;
+        };
+        if let Some(weather) = weather.upgrade() {
+            weather.apply_report(generation, &response, Some(&local_time));
+        }
     }
 
     fn start_fetch(&self) -> u64 {
@@ -179,15 +201,15 @@ impl Weather {
         generation
     }
 
-    fn apply_report(&self, generation: u64, response: &Value) {
+    fn apply_report(&self, generation: u64, response: &Value, local_time: Option<&str>) {
         if generation != self.fetch_generation.get() {
             return;
         }
-        self.report.replace(self.refine(response));
+        self.report.replace(self.refine(response, local_time));
         self.listeners.notify();
     }
 
-    fn refine(&self, response: &Value) -> Report {
+    fn refine(&self, response: &Value, local_time: Option<&str>) -> Report {
         let current = response.pointer("/current_condition/0");
         let area = response.pointer("/nearest_area/0");
         let sky = response.pointer("/weather/0/astronomy/0");
@@ -221,7 +243,10 @@ impl Weather {
         };
 
         let forecast = forecast::parse(response);
-        let hourly = read_local_moment()
+        let city_moment = local_time
+            .and_then(|local_time| find_city_moment(&glib::DateTime::now_utc().ok()?, local_time));
+        let hourly = city_moment
+            .or_else(read_local_moment)
             .map(|now| build_hourly_entries(&forecast, now, uses_uscs))
             .unwrap_or_default();
 
@@ -274,15 +299,31 @@ pub fn symbol(code: &str) -> &'static str {
 }
 
 fn read_local_moment() -> Option<Moment> {
-    let now = glib::DateTime::now_local().ok()?;
-    Some(Moment {
+    Some(read_moment(&glib::DateTime::now_local().ok()?))
+}
+
+fn find_city_moment(now: &glib::DateTime, local_time: &str) -> Option<Moment> {
+    let local_time = local_time.trim();
+    let (_, offset) = local_time.split_at_checked(local_time.len().checked_sub(5)?)?;
+    let sign = match offset.get(..1)? {
+        "+" => 1.0,
+        "-" => -1.0,
+        _ => return None,
+    };
+    let clock: u32 = offset.get(1..)?.parse().ok()?;
+    let offset_seconds = sign * f64::from(clock / 100 * 3600 + clock % 100 * 60);
+    Some(read_moment(&now.add_seconds(offset_seconds).ok()?))
+}
+
+fn read_moment(time: &glib::DateTime) -> Moment {
+    Moment {
         date: Date {
-            year: now.year(),
-            month: now.month() as u32,
-            day: now.day_of_month() as u32,
+            year: time.year(),
+            month: time.month() as u32,
+            day: time.day_of_month() as u32,
         },
-        minute_of_day: now.hour() as u32 * 60 + now.minute() as u32,
-    })
+        minute_of_day: time.hour() as u32 * 60 + time.minute() as u32,
+    }
 }
 
 fn format_moment(moment: Moment, format: &str) -> String {
@@ -417,6 +458,31 @@ mod tests {
     }
 
     #[test]
+    fn hourly_entries_start_at_the_time_of_the_city() {
+        let now = glib::DateTime::from_utc(2026, 10, 31, 20, 30, 0.0).unwrap();
+        let build_moment = |minute_of_day, year, month, day| Moment {
+            date: Date { year, month, day },
+            minute_of_day,
+        };
+        let cases = [
+            ("20:30:00+0000", build_moment(20 * 60 + 30, 2026, 10, 31)),
+            ("05:30:00+0900", build_moment(5 * 60 + 30, 2026, 11, 1)),
+            ("10:30:00-1000\n", build_moment(10 * 60 + 30, 2026, 10, 31)),
+            ("02:15:00+0545", build_moment(2 * 60 + 15, 2026, 11, 1)),
+        ];
+        for (local_time, moment) in cases {
+            assert_eq!(
+                find_city_moment(&now, local_time),
+                Some(moment),
+                "{local_time}"
+            );
+        }
+        for local_time in ["", "Unknown location", "05:30:00", "05:30:00+09"] {
+            assert_eq!(find_city_moment(&now, local_time), None, "{local_time}");
+        }
+    }
+
+    #[test]
     fn the_daily_entries_are_limited_and_follow_the_unit() {
         let forecast = forecast::parse(&build_forecast_response(&[
             "2026-10-31",
@@ -428,6 +494,53 @@ mod tests {
         assert_eq!(build_daily_entries(&forecast, false)[0].maximum, "20°");
         assert_eq!(build_daily_entries(&forecast, true)[0].maximum, "68°");
         assert_eq!(build_daily_entries(&forecast, true)[0].minimum, "32°");
+    }
+
+    #[test]
+    fn a_report_does_not_wait_for_the_time_of_the_city() {
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                let weather = Weather::new(&new_detached());
+                let generation = weather.start_fetch();
+                let body =
+                    serde_json::json!({"nearest_area": [{"areaName": [{"value": "Tokyo"}]}]});
+                context.spawn_local(Weather::apply_responses(
+                    Rc::downgrade(&weather),
+                    generation,
+                    std::future::ready(Some(body.to_string())),
+                    std::future::pending(),
+                ));
+                while context.iteration(false) {}
+                assert_eq!(weather.report.borrow().city, "Tokyo");
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn the_time_of_the_city_is_requested_with_the_report() {
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                let weather = Weather::new(&new_detached());
+                let is_requested = Rc::new(Cell::new(false));
+                let time_request = {
+                    let is_requested = is_requested.clone();
+                    async move {
+                        is_requested.set(true);
+                        None
+                    }
+                };
+                context.spawn_local(Weather::apply_responses(
+                    Rc::downgrade(&weather),
+                    weather.start_fetch(),
+                    std::future::pending(),
+                    time_request,
+                ));
+                while context.iteration(false) {}
+                assert!(is_requested.get());
+            })
+            .unwrap();
     }
 
     #[test]
@@ -445,12 +558,12 @@ mod tests {
             |city: &str| serde_json::json!({"nearest_area": [{"areaName": [{"value": city}]}]});
         let older = weather.start_fetch();
         let newer = weather.start_fetch();
-        weather.apply_report(newer, &response("Coordinates"));
-        weather.apply_report(older, &response("City"));
+        weather.apply_report(newer, &response("Coordinates"), None);
+        weather.apply_report(older, &response("City"), None);
         assert_eq!(weather.report.borrow().city, "Coordinates");
 
         weather.start_fetch();
-        weather.apply_report(newer, &response("Before the change"));
+        weather.apply_report(newer, &response("Before the change"), None);
         assert_eq!(weather.report.borrow().city, "Coordinates");
     }
 }
