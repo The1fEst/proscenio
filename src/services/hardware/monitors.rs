@@ -157,8 +157,23 @@ pub fn modes_of(monitor: &Monitor) -> Vec<Mode> {
     modes
 }
 
+// The kernel lists a monitor's preferred mode first, or its largest when the monitor names none.
+fn native_mode_of(monitor: &Monitor) -> Option<Mode> {
+    let mut modes = modes_of(monitor);
+    let first_size = monitor
+        .available_modes
+        .first()
+        .and_then(|mode| mode.split_once('@'))
+        .map(|(size, _)| size);
+    let index = modes
+        .iter()
+        .position(|mode| first_size == Some(format!("{}x{}", mode.width, mode.height).as_str()))
+        .unwrap_or(0);
+    (index < modes.len()).then(|| modes.swap_remove(index))
+}
+
 fn scaled_modes_of(monitor: &Monitor) -> Vec<ShownMode> {
-    let Some(native_mode) = modes_of(monitor).into_iter().next() else {
+    let Some(native_mode) = native_mode_of(monitor) else {
         return Vec::new();
     };
     SCALE_DIVISORS
@@ -182,9 +197,8 @@ fn scaled_modes_of(monitor: &Monitor) -> Vec<ShownMode> {
 }
 
 fn panel_modes_of(monitor: &Monitor) -> Vec<ShownMode> {
-    let modes = modes_of(monitor);
-    let native_mode = modes.first().cloned();
-    modes
+    let native_mode = native_mode_of(monitor);
+    modes_of(monitor)
         .iter()
         .map(|mode| ShownMode {
             width: mode.width,
@@ -332,6 +346,37 @@ mod tests {
         all_sizes.insert(3, (1680, 1050, 1.0));
         assert_eq!(sizes(true), all_sizes);
         assert_eq!(rates_of(&screen), [144.0, 60.0]);
+    }
+
+    #[test]
+    fn the_native_mode_is_the_one_listed_first_rather_than_the_largest() {
+        let television = monitor(
+            &[
+                "3840x2160@60.00Hz",
+                "4096x2160@60.00Hz",
+                "1920x1080@60.00Hz",
+            ],
+            3840,
+            2160,
+        );
+        let list_sizes = |should_include_all| -> Vec<(i64, i64, f64, bool)> {
+            shown_modes_of(&television, should_include_all)
+                .into_iter()
+                .map(|mode| (mode.width, mode.height, mode.scale, mode.is_native))
+                .collect()
+        };
+        let scaled_sizes = [
+            (3840, 2160, 1.0, true),
+            (3072, 1728, 1.25, false),
+            (2880, 1620, 1.333333, false),
+            (2560, 1440, 1.5, false),
+            (2400, 1350, 1.6, false),
+            (1920, 1080, 2.0, false),
+        ];
+        assert_eq!(list_sizes(false), scaled_sizes);
+        let mut all_sizes = scaled_sizes.to_vec();
+        all_sizes.insert(0, (4096, 2160, 1.0, false));
+        assert_eq!(list_sizes(true), all_sizes);
     }
 
     #[test]

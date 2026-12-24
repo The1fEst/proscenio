@@ -111,14 +111,14 @@ stays enabled so the value can be reset.
   anything for a display that is off writes `disabled = false` first.
 - A display that takes the main role while it mirrors another stops mirroring in the same write.
 
-**Resolution** lists the display's native mode divided by 1, 1.25, 4⁄3, 1.5, 1.6 and 2, wherever
-that gives whole pixels, as logical sizes: picking one keeps the native mode and sets `scale` to the
-divisor. The native size is marked "(Default)". The panel's mode at the size the display is running
-is listed as well, and with **Show all resolutions** every mode the panel reports; a size already in
-the list is not repeated. Picking one of these panel modes sets it at scale 1 and its highest refresh
-rate. A mode the display runs in but does not report, such as a custom mode set in the Hyprland
-config, counts as one of its modes, with the refresh rate it runs at, so the current resolution and
-rate show as chosen.
+**Resolution** lists the display's native mode, the one the monitor prefers (the largest when it
+prefers none), divided by 1, 1.25, 4⁄3, 1.5, 1.6 and 2, wherever that gives whole pixels, as logical
+sizes: picking one keeps the native mode and sets `scale` to the divisor. The native size is marked
+"(Default)". The panel's mode at the size the display is running is listed as well, and with **Show
+all resolutions** every mode the panel reports; a size already in the list is not repeated. Picking
+one of these panel modes sets it at scale 1 and its highest refresh rate. A mode the display runs in
+but does not report, such as a custom mode set in the Hyprland config, counts as one of its modes,
+with the refresh rate it runs at, so the current resolution and rate show as chosen.
 
 **Reserved area** keeps a strip along each edge free of windows: Top, Right, Bottom and Left, 0 to
 2000 pixels, written together as `reserved_area = { top = …, right = …, bottom = …, left = … }`.
