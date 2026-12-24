@@ -188,6 +188,8 @@ A `hyprland.lua` that [loads the defaults](@/docs/installing.md#hyprlands-config
 
 - the bind library, which defines `rebind`, `alsobind`, `unbind` and the `shortcut` function that the
   changed-shortcut lines of `binds.lua` call;
+- the theme colors of `~/.config/hypr/hyprland/colors.lua`, when that file exists (see
+  [App color files](@/docs/colors.md#app-color-files));
 - `shell.lua`, the rules and binds the shell needs from Hyprland (see [Shell rules and binds](#shell-rules-and-binds));
 - a monitor rule that uses each display's preferred mode and scale, gaps of 4 and 8, a border of 2,
   rounding of 10, the dwindle layout, the `us` layout, natural scrolling on touchpads, a

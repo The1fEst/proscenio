@@ -153,7 +153,9 @@ Missing folders are created, and each file is replaced whole, so an edit lasts u
 change. The colors are the same Material scheme the Qt color schemes and the terminal palette start
 from. Hyprland, hyprlock and fuzzel use their files only when their own configs load them: Hyprland's
 config through `require` or `dofile`, `source=~/.config/hypr/hyprlock/colors.conf` in hyprlock's, and
-`include=~/.config/fuzzel/fuzzel_theme.ini` in fuzzel's.
+`include=~/.config/fuzzel/fuzzel_theme.ini` in fuzzel's. The
+[default config](@/docs/hyprland.md#default-config) loads `colors.lua` when it exists. A run that
+creates `colors.lua` reloads Hyprland.
 
 The shell draws with the palette in `colors.json` and recolors as soon as the file changes. Before
 the first run with `appearance.wallpaperTheming.enableAppsAndShell` on, there is no such file, and the

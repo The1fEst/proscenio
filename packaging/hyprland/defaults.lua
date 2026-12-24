@@ -29,6 +29,10 @@ hl.config({
     },
 })
 
+if package.searchpath("hyprland.colors", package.path) then
+    require("hyprland.colors")
+end
+
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 hl.window_rule({

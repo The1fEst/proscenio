@@ -4,6 +4,7 @@ use material_colors::hct::Hct;
 use std::path::PathBuf;
 
 use crate::core::{assets, paths};
+use crate::platform::hyprland::hypr;
 use crate::theming::material::Scheme;
 use crate::theming::material::roles::{ROLES, to_snake_case};
 
@@ -118,8 +119,13 @@ pub fn write(context: &RenderContext) {
         if let Some(folder) = path.parent() {
             let _ = std::fs::create_dir_all(folder);
         }
-        if let Err(error) = std::fs::write(&path, context.render(template)) {
-            eprintln!("{}: {error}", path.display());
+        let is_new_hyprland_file = template == assets::HYPRLAND_TEMPLATE && !path.exists();
+        match std::fs::write(&path, context.render(template)) {
+            Ok(()) if is_new_hyprland_file => {
+                hypr::request("reload");
+            }
+            Ok(()) => {}
+            Err(error) => eprintln!("{}: {error}", path.display()),
         }
     }
 }
