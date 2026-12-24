@@ -232,11 +232,31 @@ pub async fn reactivate(uuid: &str) -> Result<(), String> {
     Err(tr("Could not connect"))
 }
 
-pub async fn set_autoconnect(uuid: &str, should_autoconnect: bool) -> Result<(), String> {
+async fn read_profile(uuid: &str) -> Result<Profile, String> {
     let path = path_of(uuid).await?;
     let reply = call(&path, CONNECTION, "GetSettings", None, "(a{sa{sv}})", false).await?;
-    let mut profile = Profile::from_variant(&reply.child_value(0))
-        .ok_or_else(|| tr("NetworkManager sent settings that could not be read"))?;
+    Profile::from_variant(&reply.child_value(0))
+        .ok_or_else(|| tr("NetworkManager sent settings that could not be read"))
+}
+
+pub async fn update_port(
+    uuid: &str,
+    should_autoconnect: bool,
+    former_interfaces: &[String],
+    controller_uuid: &str,
+) -> Result<(), String> {
+    let mut profile = read_profile(uuid).await?;
+    let is_repointed = profile.replace_controller(former_interfaces, controller_uuid);
+    if !is_repointed && profile.is_autoconnect_enabled() == should_autoconnect {
+        return Ok(());
+    }
+    profile.set_autoconnect_enabled(should_autoconnect);
+    save(&profile, true).await?;
+    Ok(())
+}
+
+pub async fn set_autoconnect(uuid: &str, should_autoconnect: bool) -> Result<(), String> {
+    let mut profile = read_profile(uuid).await?;
     if profile.is_autoconnect_enabled() == should_autoconnect {
         return Ok(());
     }
@@ -439,8 +459,9 @@ mod tests {
     fn ports_are_the_port_profiles_of_the_controller() {
         use crate::platform::network::nmprofile::{BOND, BRIDGE, WIRED};
         let new_port = |uuid: &str, controller: &str, kind: &str, device: &str| {
-            let mut port = Profile::new_port(controller, kind, device);
+            let mut port = Profile::new_port(&Profile::new(kind, "controller"), device);
             let mut connection = port.settings["connection"].clone();
+            connection.insert("master".to_owned(), controller.to_variant());
             connection.insert("uuid".to_owned(), uuid.to_variant());
             port.settings.insert("connection".to_owned(), connection);
             port

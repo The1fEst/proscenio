@@ -286,12 +286,13 @@ entries kept as they are, and the passwords its `vpn.secrets`, stored by Network
 robin, XOR, Broadcast, 802.3ad (LACP), Adaptive transmit or Adaptive load balancing, with link
 monitoring (`miimon=100`). **Ports** has a switch per Ethernet device. Saving brings the port
 profiles in line with the switches: a joining device gets an Ethernet profile named
-"*interface* port *device*", with the controller as its `connection.master` and no IP settings; a
-device switched off loses its port profile; ports take the controller's **Connect automatically**;
-renaming the interface makes the ports anew. When a port cannot be added, removed or updated, the save
-shows the error and Save stays available to try the ports again. After a rename whose ports could not
-all be made anew, every save makes all ports anew, those still on an old name included, until one
-save completes every port change. Under NetworkManager's default polkit rule one password prompt
+"*interface* port *device*", with the controller's UUID as its `connection.master` and no IP settings;
+a device switched off loses its port profile; ports take the controller's **Connect automatically**.
+Ports that name the controller by interface name, as another program may write them, are listed with
+the others, and renaming the interface changes them to name it by UUID. When a port cannot be added,
+removed or updated, the save shows the error and Save stays available to try the ports again. After a
+rename whose ports could not all be updated, every save tries the ports still on an old name, until
+one save completes every port change. Under NetworkManager's default polkit rule one password prompt
 covers a whole save, ports included. When the stored ports cannot be listed, the editor shows the
 error instead of the form.
 

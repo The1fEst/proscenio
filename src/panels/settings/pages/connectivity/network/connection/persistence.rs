@@ -30,25 +30,30 @@ pub(super) enum Operation {
 
 async fn sync_ports(
     controller: &Profile,
-    should_recreate_ports: bool,
+    former_interfaces: &[String],
     port_devices: &[String],
     ports: &mut Vec<(String, String)>,
 ) -> Result<(), String> {
-    let interface = controller.interface();
     let should_autoconnect = controller.is_autoconnect_enabled();
     let previous_ports = ports.clone();
     for (uuid, device) in &previous_ports {
-        if should_recreate_ports || !port_devices.contains(device) {
+        if !port_devices.contains(device) {
             nmsettings::delete(uuid).await?;
             ports.retain(|(port_uuid, _)| port_uuid != uuid);
         } else {
-            nmsettings::set_autoconnect(uuid, should_autoconnect).await?;
+            nmsettings::update_port(
+                uuid,
+                should_autoconnect,
+                former_interfaces,
+                &controller.uuid(),
+            )
+            .await?;
         }
     }
     for device in port_devices {
         let has_port = ports.iter().any(|(_, known)| known == device);
         if !has_port {
-            let mut port = Profile::new_port(&interface, &controller.kind(), device);
+            let mut port = Profile::new_port(controller, device);
             port.set_autoconnect_enabled(should_autoconnect);
             nmsettings::add(&port).await?;
             ports.push((port.uuid(), device.clone()));
@@ -218,9 +223,8 @@ impl Editor {
             let is_stored = write_result.is_ok();
             let mut sync_result = Ok(());
             if is_stored && matches!(profile.kind().as_str(), BRIDGE | BOND) {
-                let should_recreate_ports = !stale_interfaces.is_empty();
                 sync_result =
-                    sync_ports(&profile, should_recreate_ports, &port_devices, &mut ports).await;
+                    sync_ports(&profile, &stale_interfaces, &port_devices, &mut ports).await;
                 let mut controller_ids = vec![profile.interface(), uuid.clone()];
                 if sync_result.is_err() {
                     controller_ids.extend(stale_interfaces.iter().cloned());

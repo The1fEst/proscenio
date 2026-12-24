@@ -309,14 +309,27 @@ impl Profile {
         self.put(BOND, "options", options.to_variant());
     }
 
-    pub fn new_port(controller: &str, kind: &str, device: &str) -> Profile {
-        let mut profile = Profile::new(WIRED, &format!("{controller} port {device}"));
+    pub fn new_port(controller: &Profile, device: &str) -> Profile {
+        let interface = controller.interface();
+        let mut profile = Profile::new(WIRED, &format!("{interface} port {device}"));
         profile.settings.remove("ipv4");
         profile.settings.remove("ipv6");
         profile.set_interface(device);
-        profile.put(CONNECTION, "master", controller.to_variant());
-        profile.put(CONNECTION, "slave-type", kind.to_variant());
+        profile.put(CONNECTION, "master", controller.uuid().to_variant());
+        profile.put(CONNECTION, "slave-type", controller.kind().to_variant());
         profile
+    }
+
+    pub fn replace_controller(&mut self, former_names: &[String], uuid: &str) -> bool {
+        if !former_names.contains(&self.controller()) {
+            return false;
+        }
+        for key in ["controller", "master"] {
+            if !self.string(CONNECTION, key).is_empty() {
+                self.put(CONNECTION, key, uuid.to_variant());
+            }
+        }
+        true
     }
 
     pub fn is_port(&self) -> bool {
@@ -520,15 +533,16 @@ mod tests {
         );
         assert_eq!(bond.problem(false), None);
 
-        let port = Profile::new_port("bond0", BOND, "eth1");
+        let port = Profile::new_port(&bond, "eth1");
         assert_eq!(port.kind(), WIRED);
         assert_eq!(port.interface(), "eth1");
-        assert_eq!(port.string(CONNECTION, "master"), "bond0");
+        assert_eq!(port.id(), "bond0 port eth1");
+        assert_eq!(port.string(CONNECTION, "master"), bond.uuid());
         assert_eq!(port.string(CONNECTION, "slave-type"), BOND);
         assert!(!port.settings.contains_key("ipv4"));
         assert_eq!(port.problem(false), None);
         assert!(port.is_port());
-        assert_eq!(port.controller(), "bond0");
+        assert_eq!(port.controller(), bond.uuid());
         assert!(!bond.is_port());
 
         let mut controller_keyed_port = Profile::new(WIRED, "br0 port eth2");
@@ -536,5 +550,35 @@ mod tests {
         controller_keyed_port.put(CONNECTION, "port-type", BRIDGE.to_variant());
         assert!(controller_keyed_port.is_port());
         assert_eq!(controller_keyed_port.controller(), "br0");
+    }
+
+    #[test]
+    fn only_a_port_naming_a_former_interface_is_repointed_to_the_uuid() {
+        let former_names = ["br0".to_owned()];
+        for keys in [
+            ["master"].as_slice(),
+            &["controller"],
+            &["master", "controller"],
+        ] {
+            let build_port = |controller: &str| {
+                let mut port = Profile::new(WIRED, "port");
+                for key in keys {
+                    port.put(CONNECTION, key, controller.to_variant());
+                }
+                port
+            };
+            let mut named_port = build_port("br0");
+            assert!(named_port.replace_controller(&former_names, "uuid-bridge"));
+            assert_eq!(named_port, {
+                let mut port = build_port("uuid-bridge");
+                port.put(CONNECTION, "uuid", named_port.uuid().to_variant());
+                port
+            });
+            for controller in ["uuid-bridge", "br1"] {
+                let mut other_port = build_port(controller);
+                assert!(!other_port.replace_controller(&former_names, "uuid-bridge"));
+                assert_eq!(other_port.controller(), controller);
+            }
+        }
     }
 }
