@@ -3,7 +3,7 @@ use gtk4::glib;
 use gtk4::pango;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -75,6 +75,7 @@ pub(super) fn reply_field(
     reply: &Reply,
     notifications: &Notifications,
     theme: &SharedTheme,
+    reply_fields: &Rc<ReplyFields>,
 ) -> gtk4::Box {
     let id = notification.id;
     let entry = gtk4::Entry::new();
@@ -126,43 +127,45 @@ pub(super) fn reply_field(
         }
     });
 
-    let keyboard_window: Rc<Held> = Rc::default();
     let focus_gesture = gtk4::GestureClick::new();
     focus_gesture.set_propagation_phase(gtk4::PropagationPhase::Capture);
     focus_gesture.connect_pressed({
-        let keyboard_window = Rc::downgrade(&keyboard_window);
+        let reply_fields = reply_fields.clone();
         move |gesture, _, _, _| {
-            let Some(keyboard_window) = keyboard_window.upgrade() else {
-                return;
-            };
             let window = gesture
                 .widget()
                 .and_then(|entry| entry.root())
-                .and_downcast::<gtk4::Window>()
-                .filter(|window| {
-                    window.is_layer_window() && window.keyboard_mode() == KeyboardMode::None
-                });
+                .and_downcast::<gtk4::Window>();
             if let Some(window) = window {
-                window.set_keyboard_mode(KeyboardMode::Exclusive);
-                keyboard_window.replace(Some(window.downgrade()));
+                reply_fields.raise_keyboard(id, &window);
             }
         }
     });
     entry.add_controller(focus_gesture);
 
+    let focus_controller = gtk4::EventControllerFocus::new();
+    focus_controller.connect_leave({
+        let entry = entry.downgrade();
+        let reply_fields = reply_fields.clone();
+        move |_| {
+            if entry.upgrade().is_some_and(|entry| entry.text().is_empty()) {
+                (reply_fields.on_empty_leave)();
+            }
+        }
+    });
+    entry.add_controller(focus_controller);
+
     let key_controller = gtk4::EventControllerKey::new();
     key_controller.connect_key_pressed({
         let entry = entry.downgrade();
-        let keyboard_window = Rc::downgrade(&keyboard_window);
+        let reply_fields = reply_fields.clone();
         move |_, key, _, _| {
             let Some(entry) = entry.upgrade().filter(|_| key == gdk::Key::Escape) else {
                 return glib::Propagation::Proceed;
             };
             let had_text = !entry.text().is_empty();
             entry.set_text("");
-            let was_released = keyboard_window
-                .upgrade()
-                .is_some_and(|keyboard_window| release_keyboard(&keyboard_window));
+            let was_released = reply_fields.release_keyboard();
             if had_text || was_released {
                 glib::Propagation::Stop
             } else {
@@ -175,28 +178,133 @@ pub(super) fn reply_field(
     if let Some(text) = notifications.draft(id) {
         entry.set_text(&text);
     }
+    reply_fields.register(id, &entry);
     let entry = entry.downgrade();
-    field.connect_map(move |_| {
-        if let Some(entry) = entry.upgrade() {
-            entry.grab_focus_without_selecting();
-            entry.set_position(-1);
+    field.connect_map({
+        let reply_fields = reply_fields.clone();
+        move |_| {
+            if let Some(entry) = entry.upgrade() {
+                reply_fields.restore_focus(id, &entry);
+            }
         }
     });
-    field.connect_unmap(move |_| {
-        release_keyboard(&keyboard_window);
-    });
+    let reply_fields = reply_fields.clone();
+    field.connect_unmap(move |_| reply_fields.release_keyboard_for(id));
     field
 }
 
-type Held = RefCell<Option<glib::WeakRef<gtk4::Window>>>;
+#[derive(Clone, Copy)]
+pub struct ReplyFocus {
+    pub id: u32,
+    pub is_listed: bool,
+    selection_bound: i32,
+    cursor_position: i32,
+}
 
-fn release_keyboard(keyboard_window: &Held) -> bool {
-    let Some(window) = keyboard_window.take().and_then(|window| window.upgrade()) else {
-        return false;
-    };
-    let was_raised = window.keyboard_mode() != KeyboardMode::None;
-    window.set_keyboard_mode(KeyboardMode::None);
-    was_raised
+pub struct ReplyFields {
+    entries: RefCell<Vec<(u32, glib::WeakRef<gtk4::Entry>)>>,
+    raised_window: RefCell<Option<(u32, glib::WeakRef<gtk4::Window>)>>,
+    kept_focus: Cell<Option<ReplyFocus>>,
+    on_empty_leave: Box<dyn Fn()>,
+}
+
+impl ReplyFields {
+    pub fn new(on_empty_leave: impl Fn() + 'static) -> Rc<Self> {
+        Rc::new(ReplyFields {
+            entries: RefCell::default(),
+            raised_window: RefCell::default(),
+            kept_focus: Cell::default(),
+            on_empty_leave: Box::new(on_empty_leave),
+        })
+    }
+
+    pub fn find_focus(&self) -> Option<ReplyFocus> {
+        // A field takes the widget focus as it appears, even in a window without the keyboard.
+        let (id, entry, _) = self
+            .find_focused_entry()
+            .filter(|(_, entry, window)| window.is_active() || !entry.text().is_empty())?;
+        Some(ReplyFocus {
+            id,
+            is_listed: true,
+            selection_bound: entry.property("selection-bound"),
+            cursor_position: entry.position(),
+        })
+    }
+
+    fn find_focused_entry(&self) -> Option<(u32, gtk4::Entry, gtk4::Window)> {
+        self.entries.borrow().iter().find_map(|(id, entry)| {
+            let entry = entry.upgrade()?;
+            let window = entry.root().and_downcast::<gtk4::Window>()?;
+            let focus = gtk4::prelude::RootExt::focus(&window)?;
+            focus.is_ancestor(&entry).then_some((*id, entry, window))
+        })
+    }
+
+    pub fn keep_focus(&self, focus: Option<ReplyFocus>) {
+        self.kept_focus.set(focus);
+    }
+
+    fn register(&self, id: u32, entry: &gtk4::Entry) {
+        let mut entries = self.entries.borrow_mut();
+        entries.retain(|(_, entry)| entry.upgrade().is_some());
+        entries.push((id, entry.downgrade()));
+    }
+
+    fn restore_focus(&self, id: u32, entry: &gtk4::Entry) {
+        match self.kept_focus.get() {
+            Some(focus) if focus.id == id => {
+                entry.grab_focus_without_selecting();
+                entry.select_region(focus.selection_bound, focus.cursor_position);
+            }
+            Some(_) => {}
+            // In an expanded group the field of the oldest notification appears last.
+            None if self.find_focused_entry().is_none() => {
+                entry.grab_focus_without_selecting();
+                entry.set_position(-1);
+            }
+            None => {}
+        }
+    }
+
+    fn raise_keyboard(&self, id: u32, window: &gtk4::Window) {
+        if !window.is_layer_window() {
+            return;
+        }
+        if window.keyboard_mode() == KeyboardMode::None {
+            window.set_keyboard_mode(KeyboardMode::Exclusive);
+        } else if self.raised_window.borrow().is_none() {
+            return;
+        }
+        self.raised_window.replace(Some((id, window.downgrade())));
+    }
+
+    fn release_keyboard_for(&self, id: u32) {
+        let is_raised_for_field = self
+            .raised_window
+            .borrow()
+            .as_ref()
+            .is_some_and(|(raised_id, _)| *raised_id == id);
+        let is_rebuilt = self
+            .kept_focus
+            .get()
+            .is_some_and(|focus| focus.id == id && focus.is_listed);
+        if is_raised_for_field && !is_rebuilt {
+            self.release_keyboard();
+        }
+    }
+
+    fn release_keyboard(&self) -> bool {
+        let Some(window) = self
+            .raised_window
+            .take()
+            .and_then(|(_, window)| window.upgrade())
+        else {
+            return false;
+        };
+        let was_raised = window.keyboard_mode() != KeyboardMode::None;
+        window.set_keyboard_mode(KeyboardMode::None);
+        was_raised
+    }
 }
 
 fn action_button(

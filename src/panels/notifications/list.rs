@@ -1,13 +1,14 @@
+use gtk4::gdk;
 use gtk4::glib;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use crate::core::i18n::{tr, trn};
 use crate::core::scope::Scope;
 use crate::panels::notifications::card;
-use crate::panels::notifications::card::Placement;
+use crate::panels::notifications::card::{Placement, ReplyFields};
 use crate::services::overlay::notifications::{Group, Notification, Notifications};
 use crate::ui::anim::{EMPHASIZED_DECEL, Tween};
 use crate::ui::shapes::Shape;
@@ -129,6 +130,10 @@ pub struct CardList {
     cards: RefCell<Vec<Rc<Card>>>,
     expanded_states: RefCell<HashMap<String, Rc<Cell<bool>>>>,
     group_drags: Rc<DragList>,
+    reply_fields: Rc<ReplyFields>,
+    latest_groups: RefCell<Vec<Group>>,
+    is_pressed: Cell<bool>,
+    is_order_stale: Cell<bool>,
 }
 
 impl CardList {
@@ -138,15 +143,62 @@ impl CardList {
         theme: &SharedTheme,
         is_popup: bool,
     ) -> Rc<Self> {
-        Rc::new(CardList {
-            list: list.clone(),
-            notifications: notifications.clone(),
-            theme: theme.clone(),
-            is_popup,
-            cards: RefCell::new(Vec::new()),
-            expanded_states: RefCell::new(HashMap::new()),
-            group_drags: DragList::new(),
-        })
+        let card_list = Rc::new_cyclic(|card_list: &Weak<CardList>| {
+            let card_list = card_list.clone();
+            let reply_fields = ReplyFields::new(move || schedule_order_restore(card_list.clone()));
+            CardList {
+                list: list.clone(),
+                notifications: notifications.clone(),
+                theme: theme.clone(),
+                is_popup,
+                cards: RefCell::new(Vec::new()),
+                expanded_states: RefCell::new(HashMap::new()),
+                group_drags: DragList::new(),
+                reply_fields,
+                latest_groups: RefCell::new(Vec::new()),
+                is_pressed: Cell::new(false),
+                is_order_stale: Cell::new(false),
+            }
+        });
+        card_list.follow_presses();
+        card_list
+    }
+
+    fn follow_presses(self: &Rc<Self>) {
+        let controller = gtk4::EventControllerLegacy::new();
+        controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let card_list = Rc::downgrade(self);
+        controller.connect_event(move |_, event| {
+            let Some(card_list) = card_list.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            match event.event_type() {
+                gdk::EventType::ButtonPress | gdk::EventType::TouchBegin => {
+                    card_list.is_pressed.set(true);
+                }
+                gdk::EventType::ButtonRelease
+                | gdk::EventType::TouchEnd
+                | gdk::EventType::TouchCancel => {
+                    card_list.is_pressed.set(false);
+                    if card_list.is_order_stale.take() {
+                        schedule_order_restore(Rc::downgrade(&card_list));
+                    }
+                }
+                _ => {}
+            }
+            glib::Propagation::Proceed
+        });
+        self.list.add_controller(controller);
+    }
+
+    fn restore_order(self: &Rc<Self>) {
+        // Rebuilding a card under a held button loses the click.
+        if self.is_pressed.get() {
+            self.is_order_stale.set(true);
+            return;
+        }
+        let groups = self.latest_groups.borrow().clone();
+        self.update(groups);
     }
 
     fn make(&self, group: &Group) -> Rc<Card> {
@@ -168,6 +220,7 @@ impl CardList {
                 is_expanded,
                 group_drags: self.group_drags.clone(),
                 is_hovered: is_hovered.clone(),
+                reply_fields: self.reply_fields.clone(),
             },
         );
         Rc::new(Card {
@@ -191,11 +244,32 @@ impl CardList {
         }
     }
 
-    pub fn update(self: &Rc<Self>, groups: Vec<Group>) {
+    pub fn update(self: &Rc<Self>, mut groups: Vec<Group>) {
+        self.latest_groups.replace(groups.clone());
+        let mut focus = self.reply_fields.find_focus();
+        for group in &mut groups {
+            pin_reply(group, focus.map(|focus| focus.id), |id| {
+                self.notifications.draft(id).is_some()
+            });
+        }
+        if let Some(focus) = &mut focus {
+            focus.is_listed = groups.iter().any(|group| {
+                group
+                    .notifications
+                    .iter()
+                    .any(|entry| entry.id == focus.id && entry.reply.is_some())
+            });
+        }
+        self.reply_fields.keep_focus(focus);
+        self.show(&groups);
+        self.reply_fields.keep_focus(None);
+    }
+
+    fn show(self: &Rc<Self>, groups: &[Group]) {
         let mut old: Vec<Rc<Card>> = self.cards.take();
         let should_animate = self.list.is_mapped();
         let mut order: Vec<Rc<Card>> = Vec::new();
-        for group in &groups {
+        for group in groups {
             let matching_index = old
                 .iter()
                 .position(|card| card.key == group.app_name && !card.is_leaving.get());
@@ -448,4 +522,52 @@ fn apply(widget: &gtk4::Widget, badge: &Centered, shift: &text::Shift, opacity: 
     widget.set_visible(opacity > 0.0);
     shift.set_offset((-30.0 * (1.0 - opacity)) as f32);
     badge.set_rotation((-30.0 * (1.0 - opacity)) as f32);
+}
+
+// The focus leaves in the middle of a click or of a rebuild.
+fn schedule_order_restore(card_list: Weak<CardList>) {
+    glib::idle_add_local_once(move || {
+        if let Some(card_list) = card_list.upgrade() {
+            card_list.restore_order();
+        }
+    });
+}
+
+fn pin_reply(group: &mut Group, focused_id: Option<u32>, has_draft: impl Fn(u32) -> bool) {
+    let entries = &group.notifications;
+    let index = entries
+        .iter()
+        .position(|entry| entry.reply.is_some() && Some(entry.id) == focused_id)
+        .or_else(|| {
+            entries
+                .iter()
+                .rposition(|entry| entry.reply.is_some() && has_draft(entry.id))
+        });
+    if let Some(index) = index {
+        let notification = group.notifications.remove(index);
+        group.notifications.push(notification);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pin_reply;
+    use crate::services::overlay::notifications::sample_group;
+
+    #[test]
+    fn the_notification_being_replied_to_stays_the_top_one_of_its_group() {
+        for (focused_id, draft_ids, expected_ids) in [
+            (None, &[][..], [1, 2, 3]),
+            (Some(1), &[], [2, 3, 1]),
+            (None, &[2], [1, 3, 2]),
+            (Some(1), &[2], [2, 3, 1]),
+            (None, &[1, 2], [1, 3, 2]),
+            (Some(3), &[], [1, 2, 3]),
+            (Some(9), &[3], [1, 2, 3]),
+        ] {
+            let mut group = sample_group(&[true, true, false]);
+            pin_reply(&mut group, focused_id, |id| draft_ids.contains(&id));
+            assert_eq!(group.ids(), expected_ids, "{focused_id:?} {draft_ids:?}");
+        }
+    }
 }

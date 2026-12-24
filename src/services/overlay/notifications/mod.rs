@@ -67,6 +67,7 @@ pub struct Notification {
     pub timeout_millis: i32,
 }
 
+#[derive(Clone)]
 pub struct Group {
     pub app_name: String,
     pub app_icon: String,

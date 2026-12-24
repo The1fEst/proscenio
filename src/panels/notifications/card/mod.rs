@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use self::body::{body_image, body_images, body_label, body_text};
+pub use self::controls::ReplyFields;
 use self::controls::{actions, reply_field};
 use crate::core::i18n::tr;
 use crate::panels::notifications::icon;
@@ -35,6 +36,7 @@ pub struct Placement {
     pub is_expanded: Rc<Cell<bool>>,
     pub group_drags: Rc<DragList>,
     pub is_hovered: Rc<Cell<bool>>,
+    pub reply_fields: Rc<ReplyFields>,
 }
 
 pub fn build(
@@ -49,6 +51,7 @@ pub fn build(
         is_expanded,
         group_drags,
         is_hovered,
+        reply_fields,
     } = placement;
     let has_many = group.notifications.len() > 1;
     let drags = DragList::new();
@@ -86,7 +89,7 @@ pub fn build(
         let row = row.downgrade();
         let chevron = head.chevron.clone();
         let content = content.downgrade();
-        let group = clone_group(group);
+        let group = group.clone();
         let notifications = notifications.clone();
         let theme = theme.clone();
         let is_alive = is_alive.clone();
@@ -122,6 +125,7 @@ pub fn build(
                 &is_alive,
                 is_open,
                 &drags,
+                &reply_fields,
             );
             let cap = (!is_open).then(|| collapsed_height(&group));
             if !should_animate {
@@ -227,7 +231,7 @@ pub fn build(
         let notifications = notifications.clone();
         let is_expanded = is_expanded.clone();
         let is_alive = is_alive.clone();
-        let group = clone_group(group);
+        let group = group.clone();
         move |gesture, _, x, y| {
             let Some(row) = press_row.take() else {
                 return;
@@ -359,15 +363,6 @@ fn collapsed_height(group: &Group) -> i32 {
     }
 }
 
-fn clone_group(group: &Group) -> Group {
-    Group {
-        app_name: group.app_name.clone(),
-        app_icon: group.app_icon.clone(),
-        time_millis: group.time_millis,
-        notifications: group.notifications.clone(),
-    }
-}
-
 fn top_row(group: &Group, has_many: bool, theme: &SharedTheme) -> Head {
     let title = gtk4::Label::new(Some(&if has_many {
         group.app_name.clone()
@@ -434,6 +429,7 @@ fn top_row(group: &Group, has_many: bool, theme: &SharedTheme) -> Head {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fill(
     items: &gtk4::Box,
     group: &Group,
@@ -442,6 +438,7 @@ fn fill(
     is_alive: &Rc<Cell<bool>>,
     is_expanded: bool,
     drags: &Rc<DragList>,
+    reply_fields: &Rc<ReplyFields>,
 ) {
     while let Some(child) = items.first_child() {
         items.remove(&child);
@@ -486,6 +483,7 @@ fn fill(
                 is_newest: index == 0,
             },
             dismiss.clone(),
+            reply_fields,
         );
         if !is_expanded && index == 1 && group.notifications.len() > 2 {
             item.set_opacity(0.5);
@@ -510,6 +508,7 @@ fn entry(
     theme: &SharedTheme,
     shape: Shape,
     dismiss: Rc<dyn Fn(bool)>,
+    reply_fields: &Rc<ReplyFields>,
 ) -> gtk4::Widget {
     let Shape {
         is_expanded,
@@ -547,7 +546,7 @@ fn entry(
         .reply
         .as_ref()
         .filter(|_| is_expanded || is_newest)
-        .map(|reply| reply_field(notification, reply, notifications, theme));
+        .map(|reply| reply_field(notification, reply, notifications, theme, reply_fields));
     if is_expanded {
         let details_box = gtk4::Box::new(gtk4::Orientation::Vertical, 5);
         details_box.append(&body_label(notification, true));

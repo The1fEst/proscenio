@@ -313,11 +313,15 @@ action's label, else **Reply**. Enter or `send` signals `NotificationReplied` wi
 it is blank, and removes the notification with reason 2. Escape empties the field; in an empty field
 it does what it does elsewhere, such as closing the sidebar.
 
+A notification whose reply field has the focus or holds unsent text stays at the top of its group,
+whatever else the app sends or replaces, and the field keeps its text, cursor and focus. The group
+returns to its usual order once the reply is sent, or the field is empty and loses the focus. A
+notification that is closed takes its field with it.
+
 A popup never takes the keyboard by itself, not even under the pointer: a click in a reply field
 gives it the keyboard, and it gives the keyboard back when the pointer leaves the popups, Escape
 empties the field, or the field goes. While a field holds text, its notification's popup timer
-stops, and hovering no longer restarts it. The text is kept while the notification exists, so the
-field still holds it when the card is rebuilt, as when the same app sends another notification.
+stops, and hovering no longer restarts it. The text is kept while the notification exists.
 
 ### The icon
 
