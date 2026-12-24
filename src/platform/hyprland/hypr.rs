@@ -3,6 +3,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use serde_json::Value;
 use std::env;
+use std::fmt;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -24,6 +25,17 @@ pub fn is_minimized_workspace(name: &str) -> bool {
         || name
             .strip_prefix(MINIMIZED_PREFIX)
             .is_some_and(|address| !address.is_empty())
+}
+
+pub fn format_workspace_selector(workspace: &Value) -> Option<String> {
+    if let Some(id) = workspace.get("id").and_then(Value::as_i64) {
+        return Some(id.to_string());
+    }
+    let name = workspace
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())?;
+    Some(lua_string(&format!("name:{name}")))
 }
 
 pub fn socket_dir() -> Option<PathBuf> {
@@ -87,7 +99,7 @@ fn is_accepted(reply: Option<String>) -> bool {
     reply.is_some_and(|reply| reply.trim() == "ok")
 }
 
-pub fn move_to_workspace(address: &str, workspace: i32) -> bool {
+pub fn move_to_workspace(address: &str, workspace: impl fmt::Display) -> bool {
     is_accepted(request(&format!(
         "dispatch hl.dsp.window.move({{ workspace = {workspace}, follow = false, window = \"address:{address}\" }})"
     )))
@@ -249,6 +261,29 @@ mod tests {
             ("", false),
         ] {
             assert_eq!(is_minimized_workspace(name), is_expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_workspace_is_selected_by_its_id_or_by_its_name() {
+        for (workspace, expected_selector) in [
+            (r#"{"address": "3", "id": 3, "name": "web"}"#, Some("3")),
+            (
+                r#"{"address": "games test", "type": "normal", "name": "games test"}"#,
+                Some(r#""name:games test""#),
+            ),
+            (
+                r#"{"id": null, "name": "say \"hi\""}"#,
+                Some(r#""name:say \"hi\"""#),
+            ),
+            (r#"{"id": null, "name": ""}"#, None),
+            ("{}", None),
+        ] {
+            assert_eq!(
+                format_workspace_selector(&serde_json::from_str(workspace).unwrap()).as_deref(),
+                expected_selector,
+                "{workspace}"
+            );
         }
     }
 

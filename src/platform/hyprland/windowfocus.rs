@@ -59,16 +59,15 @@ pub fn focus_window(address: &str) {
 }
 
 fn restore_to_active_workspace(address: &str) {
-    let workspace_id = hypr::json("monitors").and_then(|monitors| {
-        monitors
+    let selector = hypr::json("monitors").and_then(|monitors| {
+        let monitor = monitors
             .as_array()?
             .iter()
-            .find(|monitor| is_focused(monitor))?
-            .pointer("/activeWorkspace/id")?
-            .as_i64()
+            .find(|monitor| is_focused(monitor))?;
+        hypr::format_workspace_selector(monitor.get("activeWorkspace")?)
     });
-    if let Some(id) = workspace_id {
-        hypr::move_to_workspace(address, id as i32);
+    if let Some(selector) = selector {
+        hypr::move_to_workspace(address, selector);
     }
 }
 

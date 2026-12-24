@@ -74,11 +74,20 @@ pub fn is_on_shown_workspace(monitor: &Value, client: &Value) -> bool {
     {
         return true;
     }
-    let active_workspace_id = monitor
-        .pointer("/activeWorkspace/id")
-        .and_then(Value::as_i64);
-    active_workspace_id.is_some()
-        && client.pointer("/workspace/id").and_then(Value::as_i64) == active_workspace_id
+    let (Some(active_workspace), Some(workspace)) =
+        (monitor.get("activeWorkspace"), client.get("workspace"))
+    else {
+        return false;
+    };
+    let read_id = |workspace: &Value| workspace.get("id").and_then(Value::as_i64);
+    match (read_id(active_workspace), read_id(workspace)) {
+        (Some(active_id), Some(id)) => active_id == id,
+        // A workspace with a name in place of a number has no id.
+        (None, None) => active_workspace
+            .get("name")
+            .is_some_and(|name| workspace.get("name") == Some(name)),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -110,6 +119,28 @@ mod tests {
             ..snapshot
         };
         assert!(find_covered_monitors(&unread_snapshot).is_empty());
+    }
+
+    #[test]
+    fn a_fullscreen_window_on_a_named_workspace_covers_the_monitor_that_shows_it() {
+        let build_workspace = |name: &str| json!({"address": name, "type": "normal", "name": name});
+        let snapshot = Snapshot {
+            monitors: Some(vec![
+                json!({"name": "DP-1", "activeWorkspace": build_workspace("games test")}),
+                json!({"name": "DP-2", "activeWorkspace": build_workspace("web")}),
+                json!({"name": "HDMI-A-1", "activeWorkspace": {"id": 3, "name": "3"}}),
+            ]),
+            clients: Some(vec![
+                json!({"fullscreen": 2, "workspace": build_workspace("games test")}),
+                json!({"fullscreen": 2, "workspace": build_workspace("chat")}),
+                json!({"fullscreen": 2, "workspace": {"id": 5, "name": "web"}}),
+            ]),
+            ..Snapshot::default()
+        };
+        assert_eq!(
+            find_covered_monitors(&snapshot),
+            HashSet::from(["DP-1".to_owned()])
+        );
     }
 
     #[test]
