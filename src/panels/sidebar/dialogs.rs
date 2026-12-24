@@ -7,6 +7,7 @@ use crate::core::config::{self, Config};
 use crate::core::i18n::tr;
 use crate::panels::settings::Settings;
 use crate::panels::settings::pages::connectivity::network::connection::NEW_ENTERPRISE;
+use crate::panels::settings::pages::desktop::power::{note, show_result};
 use crate::panels::sidebar::toggles::Menu;
 use crate::panels::wifinetwork::{self, NetworkList};
 use crate::services::Services;
@@ -255,6 +256,21 @@ fn bluetooth(context: &Context) -> Rc<WindowDialog> {
     dialog.column.add(&rule, separator_place());
     let bar = progress(theme);
     dialog.column.add(&bar, Place::bleed(-8.0, -8.0));
+    let agent_error_label = note("colError");
+    dialog.column.add(&agent_error_label, Place::default());
+    let show_agent_error = {
+        let agent = Rc::downgrade(&context.services.bluez_agent);
+        let label = agent_error_label.downgrade();
+        move || {
+            if let Some(agent) = agent.upgrade() {
+                show_result(&label, agent.registration_error().map_or(Ok(()), Err));
+            }
+        }
+    };
+    show_agent_error();
+    dialog.keep(Rc::new(
+        context.services.bluez_agent.subscribe(show_agent_error),
+    ));
     let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     dialog.column.add(&scroller(&list), list_place());
     dialog.column.add(&separator(), separator_place());

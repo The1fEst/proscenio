@@ -582,6 +582,7 @@
   "Padding": "Padding",
   "Pair": "Pair",
   "Paired": "Paired",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1",
   "Pairing…": "Pairing…",
   "Panels": "Panels",
   "Panels only": "Panels only",

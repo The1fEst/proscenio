@@ -582,6 +582,7 @@
   "Padding": "Abstand",
   "Pair": "Koppeln",
   "Paired": "Gepaart",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Das Koppeln mit PIN funktioniert möglicherweise nicht, weil BlueZ den Kopplungsagenten nicht angenommen hat: %1",
   "Pairing…": "Wird gekoppelt…",
   "Panels": "Panels",
   "Panels only": "Nur Panels",

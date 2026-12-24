@@ -582,6 +582,7 @@
   "Padding": "Jarak dalam",
   "Pair": "Sandingkan",
   "Paired": "Dipasangkan",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Pemasangan dengan PIN mungkin tidak berfungsi, karena BlueZ tidak menerima agen pemasangan: %1",
   "Pairing…": "Menyandingkan…",
   "Panels": "Panel",
   "Panels only": "Hanya panel",

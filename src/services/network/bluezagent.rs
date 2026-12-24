@@ -1,10 +1,11 @@
 use gtk4::gio;
 use gtk4::glib::{self, Variant};
 use gtk4::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use crate::core::i18n::trf;
 use crate::core::listeners::{Listeners, Subscription};
 use crate::services::network::bluez::{BUS, Bluez};
 
@@ -15,6 +16,7 @@ const MANAGER_INTERFACE: &str = "org.bluez.AgentManager1";
 const CAPABILITY: &str = "KeyboardDisplay";
 const REJECTED_ERROR_NAME: &str = "org.bluez.Error.Rejected";
 const CANCELED_ERROR_NAME: &str = "org.bluez.Error.Canceled";
+const ALREADY_EXISTS_ERROR_NAME: &str = "org.bluez.Error.AlreadyExists";
 const UNKNOWN_METHOD_ERROR_NAME: &str = "org.freedesktop.DBus.Error.UnknownMethod";
 const PIN_LENGTH_MAX: usize = 16;
 const PASSKEY_DIGITS: usize = 6;
@@ -174,6 +176,8 @@ pub struct BluezAgent {
     request: RefCell<Option<Rc<Request>>>,
     closed_display: RefCell<Option<ClosedDisplay>>,
     owner: RefCell<Option<String>>,
+    registration_error: RefCell<Option<String>>,
+    has_adapter: Cell<bool>,
     listeners: Listeners,
 }
 
@@ -184,6 +188,8 @@ impl BluezAgent {
             request: RefCell::new(None),
             closed_display: RefCell::new(None),
             owner: RefCell::new(None),
+            registration_error: RefCell::new(None),
+            has_adapter: Cell::new(false),
             listeners: Listeners::default(),
         });
         let Some(system) = system else {
@@ -200,6 +206,7 @@ impl BluezAgent {
                 move || {
                     if let Some(agent) = agent.upgrade() {
                         agent.close_paired_display();
+                        agent.retry_registration(&system);
                     }
                 }
             })
@@ -209,6 +216,15 @@ impl BluezAgent {
 
     pub fn request(&self) -> Option<Rc<Request>> {
         self.request.borrow().clone()
+    }
+
+    pub fn registration_error(&self) -> Option<String> {
+        self.registration_error.borrow().as_ref().map(|error| {
+            trf(
+                "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1",
+                &[error],
+            )
+        })
     }
 
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
@@ -393,7 +409,7 @@ impl BluezAgent {
                         return;
                     };
                     agent.owner.replace(Some(owner.to_owned()));
-                    register(&system);
+                    agent.register(&system);
                 }
             },
             {
@@ -404,9 +420,68 @@ impl BluezAgent {
                     };
                     agent.owner.take();
                     agent.cancel();
+                    agent.store_registration_error(None);
                 }
             },
         );
+    }
+
+    fn retry_registration(self: &Rc<Self>, system: &gio::DBusConnection) {
+        let has_adapter = self.bluez.adapter.borrow().is_some();
+        let had_adapter = self.has_adapter.replace(has_adapter);
+        if has_adapter && !had_adapter && self.registration_error.borrow().is_some() {
+            self.register(system);
+        }
+    }
+
+    fn register(self: &Rc<Self>, system: &gio::DBusConnection) {
+        let system = system.clone();
+        let agent = Rc::downgrade(self);
+        let owner = self.owner.borrow().clone();
+        let had_adapter = self.has_adapter.get();
+        glib::spawn_future_local(async move {
+            let Ok(path) = glib::variant::ObjectPath::try_from(PATH.to_owned()) else {
+                return;
+            };
+            let result = register_agent(|method| {
+                let parameters = if method == "RegisterAgent" {
+                    (path.clone(), CAPABILITY).to_variant()
+                } else {
+                    (path.clone(),).to_variant()
+                };
+                let call = system.call_future(
+                    Some(BUS),
+                    MANAGER_PATH,
+                    MANAGER_INTERFACE,
+                    method,
+                    Some(&parameters),
+                    None,
+                    gio::DBusCallFlags::NONE,
+                    REGISTER_TIMEOUT_MILLIS,
+                );
+                async move { call.await.map(drop) }
+            })
+            .await;
+            let Some(agent) = agent.upgrade() else {
+                return;
+            };
+            if *agent.owner.borrow() != owner {
+                return;
+            }
+            let has_failed = result.is_err();
+            agent.store_registration_error(result.err().map(|error| error.to_string()));
+            if has_failed && !had_adapter && agent.has_adapter.get() {
+                agent.register(&system);
+            }
+        });
+    }
+
+    fn store_registration_error(&self, error: Option<String>) {
+        if *self.registration_error.borrow() == error {
+            return;
+        }
+        self.registration_error.replace(error);
+        self.listeners.notify();
     }
 }
 
@@ -431,34 +506,23 @@ fn reply(request: &Request, answer: &Answer) {
     }
 }
 
-fn register(system: &gio::DBusConnection) {
-    let system = system.clone();
-    glib::spawn_future_local(async move {
-        let Ok(path) = glib::variant::ObjectPath::try_from(PATH.to_owned()) else {
-            return;
+async fn register_agent<F: Future<Output = Result<(), glib::Error>>>(
+    call: impl Fn(&'static str) -> F,
+) -> Result<(), glib::Error> {
+    for method in ["RegisterAgent", "RequestDefaultAgent"] {
+        let Err(mut error) = call(method).await else {
+            continue;
         };
-        let call = |method: &'static str, parameters: Variant| {
-            system.call_future(
-                Some(BUS),
-                MANAGER_PATH,
-                MANAGER_INTERFACE,
-                method,
-                Some(&parameters),
-                None,
-                gio::DBusCallFlags::NONE,
-                REGISTER_TIMEOUT_MILLIS,
-            )
-        };
-        for (method, parameters) in [
-            ("RegisterAgent", (path.clone(), CAPABILITY).to_variant()),
-            ("RequestDefaultAgent", (path,).to_variant()),
-        ] {
-            if let Err(error) = call(method, parameters).await {
-                eprintln!("bluezagent: {method} failed: {error}");
-                return;
-            }
+        let is_registered = method == "RegisterAgent"
+            && gio::DBusError::remote_error(&error).as_deref() == Some(ALREADY_EXISTS_ERROR_NAME);
+        if is_registered {
+            continue;
         }
-    });
+        eprintln!("bluezagent: {method} failed: {error}");
+        gio::DBusError::strip_remote_error(&mut error);
+        return Err(error);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -567,6 +631,36 @@ mod tests {
             "AA:BB:CC:DD:EE:0F"
         );
         assert_eq!(extract_address("/org/bluez/hci0/other"), "other");
+    }
+
+    #[test]
+    fn a_failed_registration_is_reported_and_an_existing_one_is_kept() {
+        let run = |failure: Option<(&'static str, &str)>| {
+            let called_methods = RefCell::new(Vec::new());
+            let result = glib::MainContext::new().block_on(register_agent(|method| {
+                called_methods.borrow_mut().push(method);
+                let error = failure
+                    .filter(|(failing_method, _)| *failing_method == method)
+                    .map(|(_, name)| gio::DBusError::new_for_dbus_error(name, "refused"));
+                std::future::ready(error.map_or(Ok(()), Err))
+            }));
+            (result.is_ok(), called_methods.into_inner())
+        };
+        let access_denied_name = "org.freedesktop.DBus.Error.AccessDenied";
+        let all_methods = vec!["RegisterAgent", "RequestDefaultAgent"];
+        assert_eq!(run(None), (true, all_methods.clone()));
+        assert_eq!(
+            run(Some(("RegisterAgent", access_denied_name))),
+            (false, vec!["RegisterAgent"])
+        );
+        assert_eq!(
+            run(Some(("RegisterAgent", ALREADY_EXISTS_ERROR_NAME))),
+            (true, all_methods.clone())
+        );
+        assert_eq!(
+            run(Some(("RequestDefaultAgent", access_denied_name))),
+            (false, all_methods)
+        );
     }
 
     #[test]

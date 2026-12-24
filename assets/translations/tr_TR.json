@@ -582,6 +582,7 @@
   "Padding": "Dolgu",
   "Pair": "Eşleştir",
   "Paired": "Eşleştirildi",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "BlueZ eşleştirme aracısını kabul etmediği için PIN ile eşleştirme çalışmayabilir: %1",
   "Pairing…": "Eşleştiriliyor…",
   "Panels": "Paneller",
   "Panels only": "Yalnızca paneller",

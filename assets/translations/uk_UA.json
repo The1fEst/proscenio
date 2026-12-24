@@ -584,6 +584,7 @@
   "Padding": "Відступ",
   "Pair": "Спарувати",
   "Paired": "Спарено",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Сполучення з PIN-кодом може не працювати: BlueZ не прийняв агента сполучення: %1",
   "Pairing…": "Спарування…",
   "Panels": "Панелі",
   "Panels only": "Лише панелі",

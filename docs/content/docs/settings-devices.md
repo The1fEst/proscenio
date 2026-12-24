@@ -86,7 +86,9 @@ seek, is not sent.
 
 For the whole session the shell is BlueZ's default pairing agent (`org.bluez.Agent1` at
 `/dev/fEst/Proscenio/BluezAgent`, capability `KeyboardDisplay`), registered again whenever BlueZ
-restarts. It answers only calls from the owner of `org.bluez`. Each request opens a dialog on the
+restarts. When BlueZ does not accept the agent, the Bluetooth page and the sidebar's Bluetooth dialog
+say that pairing with a PIN may not work, with BlueZ's error, and the shell registers again when an
+adapter appears. It answers only calls from the owner of `org.bluez`. Each request opens a dialog on the
 focused monitor, titled "Pair with" the device's name, or its address while BlueZ has not listed it:
 
 | Request | Dialog | Answers |

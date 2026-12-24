@@ -584,6 +584,7 @@
   "Padding": "Đệm",
   "Pair": "Ghép đôi",
   "Paired": "Đã ghép đôi",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Ghép đôi bằng mã PIN có thể không hoạt động vì BlueZ không chấp nhận tác nhân ghép đôi: %1",
   "Pairing…": "Đang ghép đôi…",
   "Panels": "Bảng",
   "Panels only": "Chỉ các bảng",

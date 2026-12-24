@@ -582,6 +582,7 @@
   "Padding": "Relleno interior",
   "Pair": "Emparejar",
   "Paired": "Vinculado",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "El emparejamiento con PIN podría no funcionar, porque BlueZ no aceptó el agente de emparejamiento: %1",
   "Pairing…": "Emparejando…",
   "Panels": "Paneles",
   "Panels only": "Solo paneles",

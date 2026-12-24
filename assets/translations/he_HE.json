@@ -584,6 +584,7 @@
   "Padding": "ריפוד",
   "Pair": "התאמה",
   "Paired": "מחובר",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "ייתכן שצימוד עם קוד PIN לא יעבוד, כי BlueZ לא קיבל את סוכן הצימוד: %1",
   "Pairing…": "מתאים…",
   "Panels": "לוחות",
   "Panels only": "לוחות בלבד",

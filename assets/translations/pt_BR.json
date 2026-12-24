@@ -582,6 +582,7 @@
   "Padding": "Espaçamento (Padding)",
   "Pair": "Parear",
   "Paired": "Pareado",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "O pareamento com PIN pode não funcionar, pois o BlueZ não aceitou o agente de pareamento: %1",
   "Pairing…": "Pareando…",
   "Panels": "Painéis",
   "Panels only": "Somente painéis",

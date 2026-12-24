@@ -584,6 +584,7 @@
   "Padding": "额外边距",
   "Pair": "配对",
   "Paired": "已配对",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "BlueZ 未接受配对代理，使用 PIN 码配对可能无法进行：%1",
   "Pairing…": "正在配对…",
   "Panels": "面板",
   "Panels only": "仅面板",

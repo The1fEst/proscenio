@@ -584,6 +584,7 @@
   "Padding": "余白",
   "Pair": "ペアリング",
   "Paired": "ペアリング済み",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "BlueZ がペアリングエージェントを受け付けなかったため、PIN でのペアリングができない可能性があります: %1",
   "Pairing…": "ペアリング中…",
   "Panels": "パネル",
   "Panels only": "パネルのみ",

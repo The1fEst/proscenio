@@ -584,6 +584,7 @@
   "Padding": "Отступ",
   "Pair": "Сопрячь",
   "Paired": "Сопряжён",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "Сопряжение с PIN-кодом может не работать: BlueZ не принял агент сопряжения: %1",
   "Pairing…": "Сопряжение…",
   "Panels": "Панели",
   "Panels only": "Только панели",

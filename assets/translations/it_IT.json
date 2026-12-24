@@ -582,6 +582,7 @@
   "Padding": "Spaziatura",
   "Pair": "Associa",
   "Paired": "Associato",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "L'associazione con PIN potrebbe non funzionare, perché BlueZ non ha accettato l'agente di associazione: %1",
   "Pairing…": "Associazione…",
   "Panels": "Pannelli",
   "Panels only": "Solo pannelli",

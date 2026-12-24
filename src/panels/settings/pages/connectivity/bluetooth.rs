@@ -10,6 +10,7 @@ use crate::core::i18n::{tr, trf};
 use crate::core::tools;
 use crate::panels::notifications::list::Placeholder;
 use crate::panels::settings::content::{Context, Page};
+use crate::panels::settings::pages::desktop::power::{note, show_result};
 use crate::platform::dbus;
 use crate::services::network::bluez::{Bluez, Device, Setup, friendly_order};
 use crate::ui::shapes::Shape;
@@ -123,6 +124,19 @@ pub fn build(context: &Context) -> Rc<Page> {
     searching_label.set_xalign(0.0);
     searching_label.set_margin_start(SEARCHING_MARGIN);
     devices_section.append(&searching_label);
+    let agent_error_label = note("colError");
+    devices_section.append(&agent_error_label);
+    let show_agent_error = {
+        let agent = Rc::downgrade(&context.services.bluez_agent);
+        let label = agent_error_label.downgrade();
+        move || {
+            if let Some(agent) = agent.upgrade() {
+                show_result(&label, agent.registration_error().map_or(Ok(()), Err));
+            }
+        }
+    };
+    show_agent_error();
+    page.keep(context.services.bluez_agent.subscribe(show_agent_error));
     let rows = gtk4::Box::new(gtk4::Orientation::Vertical, 4);
     devices_section.append(&rows);
 

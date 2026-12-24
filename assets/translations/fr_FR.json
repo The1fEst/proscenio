@@ -582,6 +582,7 @@
   "Padding": "Rembourrage",
   "Pair": "Appairer",
   "Paired": "Jumelé",
+  "Pairing with a PIN may not work, as BlueZ did not accept the pairing agent: %1": "L'appairage avec un code PIN risque de ne pas fonctionner, car BlueZ n'a pas accepté l'agent d'appairage : %1",
   "Pairing…": "Appairage…",
   "Panels": "Panneaux",
   "Panels only": "Panneaux uniquement",
