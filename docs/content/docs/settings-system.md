@@ -369,6 +369,13 @@ also suspends the computer, as logind ignores inhibitors for the lid by default.
 Without the inhibitor the update
 runs all the same. A shell that restarts releases it, while the update goes on.
 
+An update or an installation does not start while a filesystem it writes to has less than 5 GiB free
+for an ordinary user: the ones holding `/` and `/var/cache/pacman/pkg`; for **Update** under Shell,
+also the one holding `~/.cache/proscenio/package`; and when AUR packages are built, also the one
+holding `~/.cache`. The confirmation dialog then names the directory, the free space and the space
+needed, and has only **Cancel**; an installation of optional features reads the same under the list
+of features. No password is asked for. When the free space cannot be read, the update goes ahead.
+
 Each update asks for the password once, after its confirmation dialog, through polkit's action
 `dev.fEst.Proscenio.packages`, in the shell's own dialog, by opening a root session of
 `proscenio-packages`. Whatever the update

@@ -548,6 +548,7 @@
   "None": "Nessuno",
   "Normal": "Normale",
   "Not connected": "Non connesso",
+  "Not enough free space in %1: %2 free, %3 needed": "Spazio libero insufficiente in %1: %2 liberi, ne servono %3",
   "Not set up": "Non configurato",
   "Nothing": "Niente",
   "Nothing is playing": "Non è in riproduzione nulla",

@@ -95,6 +95,7 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
     let output_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     let outcome_label = text::styled("");
     outcome_label.set_xalign(0.0);
+    outcome_label.set_wrap(true);
     output_box.append(&outcome_label);
     add_progress(page, &output_box, updates);
     section.append(&output_box);
@@ -173,7 +174,10 @@ pub fn add_section(page: &Rc<Page>, updates: &Updates, updates_opener: impl Fn()
             outcome_label.set_text(&match updates.last_job_succeeded.get() {
                 _ if is_installing => tr("Installing…"),
                 Some(true) => tr("Done"),
-                Some(false) => tr("Failed"),
+                Some(false) => match updates.low_space.borrow().as_ref() {
+                    Some(low_space) => low_space.describe(),
+                    None => tr("Failed"),
+                },
                 None => String::new(),
             });
         }

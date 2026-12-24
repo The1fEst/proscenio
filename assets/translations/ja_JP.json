@@ -550,6 +550,7 @@
   "None": "なし",
   "Normal": "標準",
   "Not connected": "未接続",
+  "Not enough free space in %1: %2 free, %3 needed": "%1 の空き容量が足りません: 空き %2、必要 %3",
   "Not set up": "未設定",
   "Nothing": "何もしない",
   "Nothing is playing": "再生中のものはありません",

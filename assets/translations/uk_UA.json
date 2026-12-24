@@ -550,6 +550,7 @@
   "None": "Немає",
   "Normal": "Звичайний",
   "Not connected": "Не підключено",
+  "Not enough free space in %1: %2 free, %3 needed": "Недостатньо вільного місця в %1: вільно %2, потрібно %3",
   "Not set up": "Не налаштовано",
   "Nothing": "Нічого",
   "Nothing is playing": "Нічого не грає",

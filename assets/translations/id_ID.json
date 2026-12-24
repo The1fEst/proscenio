@@ -548,6 +548,7 @@
   "None": "Tidak ada",
   "Normal": "Normal",
   "Not connected": "Tidak tersambung",
+  "Not enough free space in %1: %2 free, %3 needed": "Ruang kosong di %1 tidak cukup: tersedia %2, diperlukan %3",
   "Not set up": "Belum disiapkan",
   "Nothing": "Tidak ada",
   "Nothing is playing": "Tidak ada yang diputar",

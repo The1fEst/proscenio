@@ -550,6 +550,7 @@
   "None": "ללא",
   "Normal": "רגיל",
   "Not connected": "לא מחובר",
+  "Not enough free space in %1: %2 free, %3 needed": "אין מספיק מקום פנוי ב-%1: פנויים %2, נדרשים %3",
   "Not set up": "לא מוגדר",
   "Nothing": "כלום",
   "Nothing is playing": "שום דבר אינו מתנגן",

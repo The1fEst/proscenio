@@ -550,6 +550,7 @@
   "None": "Không có",
   "Normal": "Thường",
   "Not connected": "Chưa kết nối",
+  "Not enough free space in %1: %2 free, %3 needed": "Không đủ dung lượng trống trong %1: còn trống %2, cần %3",
   "Not set up": "Chưa thiết lập",
   "Nothing": "Không làm gì",
   "Nothing is playing": "Không có gì đang phát",

@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::{Output, Stdio};
 use std::rc::Rc;
 
+use super::diskspace::check_disk_space;
 use super::manager::{aur_query, package_manager};
 use super::output::{decode_events, exit_code, watch_output};
 use super::runner::{FAILED_STATUS, LoggedCommand};
@@ -228,6 +229,13 @@ impl Updates {
             return;
         }
         self.begin(Job::Install);
+        if let Some(low_space) = check_disk_space(Job::Install, !aur_packages.is_empty()) {
+            self.push_log(&low_space.describe());
+            self.low_space.replace(Some(low_space));
+            self.last_job_succeeded.set(Some(false));
+            self.abandon();
+            return;
+        }
         self.is_installing.set(true);
         self.progress.replace(Some(UpdateProgress::system(
             repository_packages.len(),

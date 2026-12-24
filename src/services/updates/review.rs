@@ -3,6 +3,7 @@ use proscenio_protocol::Change;
 use std::path::Path;
 
 use super::Status;
+use super::diskspace::check_disk_space;
 use super::flatpak::FlatpakUpdate;
 use super::packages::{LOCAL_DATABASE, version_change};
 use super::reboot::find_reboot_packages;
@@ -54,6 +55,9 @@ impl Updates {
                     updates.abandon();
                 }
                 None => {
+                    updates
+                        .low_space
+                        .replace(check_disk_space(Job::Shell, false));
                     updates.review.replace(Some(Review::default()));
                     updates.listeners.notify();
                 }
@@ -142,6 +146,9 @@ impl Updates {
             if !updates.is_awaiting_system_review(start_count) {
                 return;
             }
+            updates
+                .low_space
+                .replace(check_disk_space(Job::System, !aur_packages.is_empty()));
             updates.review.replace(Some(Review {
                 changes,
                 aur_packages,

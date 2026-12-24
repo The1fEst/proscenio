@@ -40,6 +40,14 @@ pub fn build(
         note.set_xalign(0.0);
         dialog.column.add(&note, Place::wide());
     }
+    let low_space = updates.low_space.borrow().clone();
+    if let Some(low_space) = &low_space {
+        let note = text::styled(&low_space.describe());
+        text::set_color(&note, "colError");
+        note.set_wrap(true);
+        note.set_xalign(0.0);
+        dialog.column.add(&note, Place::wide());
+    }
     dialog
         .column
         .add(&windowdialog::separator(), windowdialog::separator_place());
@@ -81,24 +89,26 @@ pub fn build(
         }
     });
     buttons.append(&cancel_button);
-    let update_text = match job {
-        Job::System | Job::Install => trn(
-            "Update %1 package",
-            "Update %1 packages",
-            review.count() as u64,
-        ),
-        Job::Shell => tr("Update"),
-    };
-    let update_button = windowdialog::button(theme, &update_text);
-    update_button.connect_clicked({
-        let updates = updates.clone();
-        move |_| updates.confirm()
-    });
-    dialog.connect_accepted({
-        let updates = updates.clone();
-        move || updates.confirm()
-    });
-    buttons.append(&update_button);
+    if low_space.is_none() {
+        let update_text = match job {
+            Job::System | Job::Install => trn(
+                "Update %1 package",
+                "Update %1 packages",
+                review.count() as u64,
+            ),
+            Job::Shell => tr("Update"),
+        };
+        let update_button = windowdialog::button(theme, &update_text);
+        update_button.connect_clicked({
+            let updates = updates.clone();
+            move |_| updates.confirm()
+        });
+        dialog.connect_accepted({
+            let updates = updates.clone();
+            move || updates.confirm()
+        });
+        buttons.append(&update_button);
+    }
     dialog.column.add(&buttons, place);
     dialog.connect_closed(on_closed);
     Some(dialog)

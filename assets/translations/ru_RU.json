@@ -550,6 +550,7 @@
   "None": "Нет",
   "Normal": "Арабский",
   "Not connected": "Не подключено",
+  "Not enough free space in %1: %2 free, %3 needed": "Недостаточно свободного места в %1: свободно %2, нужно %3",
   "Not set up": "Не настроено",
   "Nothing": "Тут пусто!",
   "Nothing is playing": "Ничего не играет",

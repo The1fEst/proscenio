@@ -2,6 +2,7 @@ use gtk4::glib;
 use proscenio_protocol::{Decoder, Event, Message, Request};
 use std::cell::{Cell, RefCell};
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
 use std::rc::Rc;
 
@@ -27,6 +28,10 @@ curl -fsSLO \"$2\"
 BUILDDIR=\"$1/build\" makepkg -Afsi --noconfirm
 systemctl --user restart proscenio";
 const SHELL_COMMAND: &str = "BUILDDIR=~/.cache/proscenio/package/build makepkg -Afsi --noconfirm && systemctl --user restart proscenio";
+
+pub(super) fn build_shell_package_dir() -> PathBuf {
+    paths::cache().join("package")
+}
 
 pub(super) struct LoggedCommand {
     pub text: String,
@@ -344,10 +349,7 @@ impl Updates {
             "-c".to_owned(),
             SHELL_UPDATE.to_owned(),
             "bash".to_owned(),
-            paths::cache()
-                .join("package")
-                .to_string_lossy()
-                .into_owned(),
+            build_shell_package_dir().to_string_lossy().into_owned(),
             format!("https://raw.githubusercontent.com/{REPOSITORY}/{BRANCH}/packaging/PKGBUILD"),
         ]
         .into();

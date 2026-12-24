@@ -1,4 +1,5 @@
 mod commits;
+mod diskspace;
 pub mod features;
 pub mod flatpak;
 pub mod manager;
@@ -25,6 +26,7 @@ use crate::services::updates::flatpak::FlatpakUpdate;
 use crate::services::updates::updateprogress::UpdateProgress;
 
 pub use commits::{Commit, Status};
+pub use diskspace::LowSpace;
 pub use review::{Notice, Review};
 use runner::Session;
 
@@ -54,6 +56,7 @@ pub struct Updates {
     pub is_installing: Rc<Cell<bool>>,
     pub review: Rc<RefCell<Option<Review>>>,
     pub notice: Rc<Cell<Option<Notice>>>,
+    pub low_space: Rc<RefCell<Option<LowSpace>>>,
     session: Rc<RefCell<Option<Rc<Session>>>>,
     start_time_micros: Rc<Cell<i64>>,
     start_count: Rc<Cell<u32>>,
@@ -86,6 +89,7 @@ impl Updates {
             is_installing: Rc::default(),
             review: Rc::default(),
             notice: Rc::default(),
+            low_space: Rc::default(),
             session: Rc::default(),
             start_time_micros: Rc::default(),
             start_count: Rc::default(),
@@ -216,6 +220,7 @@ impl Updates {
         self.last_job_succeeded.set(None);
         self.is_system_outdated.set(false);
         self.notice.set(None);
+        self.low_space.take();
         self.review.take();
         self.is_installing.set(false);
         self.start_time_micros.set(glib::monotonic_time());
