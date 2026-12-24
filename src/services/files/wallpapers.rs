@@ -241,10 +241,35 @@ impl Wallpapers {
     }
 
     pub fn generate_thumbnails(self: &Rc<Self>, size: Size) {
-        let files = list_thumbnail_files(&self.directory());
-        self.thumbnail_count.set(files.len());
-        self.thumbnail_queue.replace(files.into());
-        self.start_thumbnails(size);
+        let directory = self.directory();
+        let generation = self.generation.get() + 1;
+        self.generation.set(generation);
+        self.thumbnail_queue.borrow_mut().clear();
+        self.thumbnail_count.set(0);
+        // Keeps `generate_thumbnail` to queueing, so it starts no run that outdates this listing.
+        self.set_progress(Progress::Starting);
+        let wallpapers = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let files = gtk4::gio::spawn_blocking(move || list_thumbnail_files(&directory))
+                .await
+                .unwrap_or_default();
+            let Some(wallpapers) = wallpapers
+                .upgrade()
+                .filter(|wallpapers| wallpapers.generation.get() == generation)
+            else {
+                return;
+            };
+            {
+                let mut queue = wallpapers.thumbnail_queue.borrow_mut();
+                for file in files {
+                    if !queue.contains(&file) {
+                        queue.push_back(file);
+                    }
+                }
+                wallpapers.thumbnail_count.set(queue.len());
+            }
+            wallpapers.start_thumbnails(size);
+        });
     }
 
     pub fn generate_thumbnail(self: &Rc<Self>, file: &Path, size: Size) {
@@ -505,6 +530,39 @@ mod tests {
 
         assert_eq!(list_thumbnail_files(&root), [root.join("beach.png")]);
 
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn thumbnails_are_listed_off_the_main_thread_for_the_newest_folder() {
+        let root = std::env::temp_dir().join(format!("proscenio-listing-{}", std::process::id()));
+        let large_folder = root.join("large");
+        let small_folder = root.join("small");
+        std::fs::create_dir_all(&large_folder).unwrap();
+        std::fs::create_dir_all(&small_folder).unwrap();
+        for name in ["one.png", "two.png", "three.png"] {
+            std::fs::write(large_folder.join(name), b"").unwrap();
+        }
+        std::fs::write(small_folder.join("four.png"), b"").unwrap();
+
+        let context = glib::MainContext::new();
+        context
+            .with_thread_default(|| {
+                let wallpapers = Wallpapers::new();
+                wallpapers.set_directory(&large_folder.to_string_lossy());
+                wallpapers.generate_thumbnails(Size::Normal);
+                assert_eq!(wallpapers.thumbnail_count.get(), 0);
+                wallpapers.set_directory(&small_folder.to_string_lossy());
+                wallpapers.generate_thumbnails(Size::Normal);
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                while wallpapers.progress() != Progress::Idle {
+                    assert!(std::time::Instant::now() < deadline);
+                    context.iteration(false);
+                }
+                while context.iteration(false) {}
+                assert_eq!(wallpapers.thumbnail_count.get(), 1);
+            })
+            .unwrap();
         std::fs::remove_dir_all(&root).unwrap();
     }
 
