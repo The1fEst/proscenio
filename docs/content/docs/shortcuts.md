@@ -41,6 +41,7 @@ once.
 
 | Keys | What they do |
 |---|---|
+| Ctrl + Escape | `barAndDockToggle`, also while an app inhibits shortcuts |
 | Super + Tab | `overviewWorkspacesToggle` |
 | Super + A | `searchToggle` |
 | Super + V | `overviewClipboardToggle` |
@@ -137,6 +138,7 @@ general {
 | Name | Does |
 |---|---|
 | `barToggle`, `barOpen`, `barClose` | Shows or hides the [bar](@/docs/bar.md) on every monitor |
+| `barAndDockToggle` | [Shows the bar and the dock](@/docs/dock.md#showing-the-bar-and-the-dock) of the focused monitor over everything, or hides them again |
 | `sidebarRightToggle`, `sidebarRightOpen`, `sidebarRightClose` | The [sidebar](@/docs/sidebar.md) |
 | `calendarToggle` | The [calendar](@/docs/calendar.md), at the bar's clock |
 | `sidebarLeftToggle` | The [left sidebar](@/docs/sidebar-left.md) |
@@ -203,7 +205,7 @@ plays.
 ## Shortcuts and IPC
 
 Most shortcuts have a twin among the [IPC](@/docs/ipc.md) functions. `workspaceNumber`, `micMuteToggle`,
-`xkbLayoutNext` and `recordStop` exist only as shortcuts; the settings window, the media players and
+`xkbLayoutNext`, `recordStop` and `barAndDockToggle` exist only as shortcuts; the settings window, the media players and
 brightness only through IPC, so a key reaches them with `hl.dsp.exec_cmd`:
 
 ```lua

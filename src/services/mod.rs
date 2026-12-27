@@ -52,6 +52,7 @@ use crate::services::network::warp::Warp;
 use crate::services::overlay::notifications::{self, Notifications};
 use crate::services::overlay::polkit::Polkit;
 use crate::services::overlay::prompter::Prompter;
+use crate::services::overlay::reveal::BarReveal;
 use crate::services::session::Session;
 use crate::services::session::agenda::Agenda;
 use crate::services::session::background::BackgroundTasks;
@@ -106,6 +107,7 @@ pub struct Services {
     pub recording: Recording,
     pub scroll_capture: ScrollCapture,
     pub states: States,
+    pub bar_reveal: BarReveal,
     pub wallpapers: std::rc::Rc<Wallpapers>,
     pub polkit: std::rc::Rc<Polkit>,
     pub prompter: std::rc::Rc<Prompter>,
@@ -202,6 +204,7 @@ impl Services {
             scroll_capture: ScrollCapture::new(),
             prompter: Prompter::new(session.clone(), &states),
             states,
+            bar_reveal: BarReveal::default(),
             wallpapers: Wallpapers::new(),
             events,
             notifications,

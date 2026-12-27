@@ -10,6 +10,7 @@ use crate::core::config::{Config, PrivacyDotsHideScope};
 use crate::core::scope::Scope;
 use crate::panels::bar;
 use crate::services::Services;
+use crate::services::overlay::reveal::{Role, plan_placement};
 use crate::ui::theme;
 use crate::ui::{anim, reserve, widgets};
 
@@ -120,6 +121,62 @@ pub fn open_bar(
         move |_| place()
     });
 
+    let reserve = reserve::Reserve::new(app, monitor, edge, RESERVE_NAMESPACE);
+    let privacy_dots = (config.privacy_dots_hide_scope != PrivacyDotsHideScope::Fullscreen)
+        .then(|| bar::privacydots::PrivacyDots::new(app, monitor, config, &services.device_usage));
+    let show: Rc<dyn Fn()> = Rc::new({
+        let config = config.clone();
+        let states = services.states.clone();
+        let fullscreen = services.fullscreen.clone();
+        let games = services.games.clone();
+        let bar_reveal = services.bar_reveal.clone();
+        let connector = connector(monitor);
+        let window = window.downgrade();
+        let is_hovered = is_hovered.clone();
+        let is_shown_by_super = is_shown_by_super.clone();
+        move || {
+            let Some(window) = window.upgrade() else {
+                return;
+            };
+            let is_pushing = !config.auto_hide
+                || (config.auto_hide_push_windows && (is_hovered.get() || is_shown_by_super.get()));
+            let zone = if is_pushing {
+                config.exclusive_zone()
+            } else {
+                0
+            };
+            let is_revealed = bar_reveal.is_revealed(&connector);
+            let placement = plan_placement(
+                states.is_bar_open.get(),
+                fullscreen.covers(&connector),
+                is_revealed,
+            );
+            if placement.holds_reserve {
+                reserve.hold(zone);
+            }
+            if placement.is_visible {
+                window.set_layer(placement.layer());
+                window.set_exclusive_zone(if placement.is_overlaid { -1 } else { zone });
+                window.set_visible(true);
+            } else {
+                window.set_visible(false);
+                window.set_layer(placement.layer());
+                window.set_exclusive_zone(zone);
+            }
+            if !placement.holds_reserve {
+                reserve.release();
+            }
+            if let Some(privacy_dots) = &privacy_dots {
+                let is_covering = placement.holds_reserve && !is_revealed;
+                privacy_dots.set_covered(
+                    is_covering
+                        && !config
+                            .privacy_dots_hide_scope
+                            .hides(games.is_on_screen(&connector)),
+                );
+            }
+        }
+    });
     let update = {
         let config = config.clone();
         let window = window.downgrade();
@@ -128,25 +185,31 @@ pub fn open_bar(
         let is_hovered = is_hovered.clone();
         let is_shown_by_super = is_shown_by_super.clone();
         let place = place.clone();
+        let show = show.clone();
+        let bar_reveal = services.bar_reveal.clone();
+        let connector = connector(monitor);
         move || {
             if !config.auto_hide {
                 return;
             }
+            show();
             let (Some(content), Some(window)) = (content.upgrade(), window.upgrade()) else {
                 return;
             };
-            let must_show = is_hovered.get() || is_shown_by_super.get();
-            window.set_exclusive_zone(if !must_show || !config.auto_hide_push_windows {
-                0
-            } else {
-                config.exclusive_zone()
-            });
+            let must_show =
+                is_hovered.get() || is_shown_by_super.get() || bar_reveal.is_revealed(&connector);
             let hidden_offset = if config.bottom {
                 config.bar_thickness()
             } else {
                 -config.bar_thickness()
             };
-            offset.to(if must_show { 0.0 } else { hidden_offset as f64 });
+            let target = if must_show { 0.0 } else { hidden_offset as f64 };
+            if !window.is_visible() {
+                offset.jump(target);
+                place();
+                return;
+            }
+            offset.to(target);
             let place = place.clone();
             let offset = offset.clone();
             content.add_tick_callback(move |_, _| {
@@ -189,33 +252,19 @@ pub fn open_bar(
     });
     window.add_controller(hover);
 
-    let reserve = reserve::Reserve::new(app, monitor, edge, RESERVE_NAMESPACE);
-    let privacy_dots = (config.privacy_dots_hide_scope != PrivacyDotsHideScope::Fullscreen)
-        .then(|| bar::privacydots::PrivacyDots::new(app, monitor, config, &services.device_usage));
-    let show: Rc<dyn Fn()> = Rc::new({
-        let states = services.states.clone();
-        let fullscreen = services.fullscreen.clone();
-        let games = services.games.clone();
-        let hide_scope = config.privacy_dots_hide_scope;
-        let connector = connector(monitor);
-        let window = window.clone();
+    scope.keep(
+        services
+            .bar_reveal
+            .register(&connector(monitor), Role::Bar, &window),
+    );
+    scope.keep(services.bar_reveal.subscribe({
+        let show = show.clone();
+        let update = update.clone();
         move || {
-            let is_bar_requested = states.is_bar_open.get();
-            if is_bar_requested && fullscreen.covers(&connector) {
-                reserve.hold(window.exclusive_zone());
-                window.set_visible(false);
-                if let Some(privacy_dots) = &privacy_dots {
-                    privacy_dots.set_covered(!hide_scope.hides(games.is_on_screen(&connector)));
-                }
-                return;
-            }
-            window.set_visible(is_bar_requested);
-            reserve.release();
-            if let Some(privacy_dots) = &privacy_dots {
-                privacy_dots.set_covered(false);
-            }
+            show();
+            update();
         }
-    });
+    }));
     scope.keep(services.fullscreen.subscribe({
         let show = show.clone();
         move || show()

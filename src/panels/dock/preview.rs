@@ -73,6 +73,7 @@ pub struct Preview {
     opacity: Cell<Tween>,
     is_ticking: Cell<bool>,
     on_changed: RefCell<Option<Box<dyn Fn()>>>,
+    on_focusing: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Preview {
@@ -119,6 +120,7 @@ impl Preview {
             opacity: Cell::new(Tween::new(0.0, FADE_MILLIS, EXPRESSIVE_EFFECTS)),
             is_ticking: Cell::new(false),
             on_changed: RefCell::new(None),
+            on_focusing: RefCell::new(None),
         });
 
         let hover = gtk4::EventControllerMotion::new();
@@ -166,6 +168,10 @@ impl Preview {
 
     pub fn connect_changed(&self, action: impl Fn() + 'static) {
         self.on_changed.replace(Some(Box::new(action)));
+    }
+
+    pub fn connect_focusing(&self, action: impl Fn() + 'static) {
+        self.on_focusing.replace(Some(Rc::new(action)));
     }
 
     pub fn is_requested(&self) -> bool {
@@ -395,18 +401,25 @@ impl Preview {
         button.set_content(&column, BUTTON_SIDE_PADDING, 0);
         button.set_valign(gtk4::Align::Fill);
         button.set_opacity(choose_card_opacity(target));
-        button.connect_clicked({
+        let on_focusing = self.on_focusing.borrow().clone();
+        let focus: Rc<dyn Fn()> = Rc::new({
             let address = target.address.clone();
-            move |_| focus_window(&address)
+            move || {
+                if let Some(on_focusing) = &on_focusing {
+                    on_focusing();
+                }
+                focus_window(&address);
+            }
+        });
+        button.connect_clicked({
+            let focus = focus.clone();
+            move |_| focus()
         });
         button.connect_middle({
             let address = target.address.clone();
             move |_| hypr::close_window(&address)
         });
-        super::buttons::spring_load(&button, {
-            let address = target.address.clone();
-            move || focus_window(&address)
-        });
+        super::buttons::spring_load(&button, move || focus());
 
         Rc::new(Card {
             address: target.address.clone(),

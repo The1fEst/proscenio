@@ -67,7 +67,8 @@ const HELPERS: &str = r#"do
 
 // Alt + / also sends a bare Shift, or the app under it takes the released Alt for a tap and opens
 // its menu bar.
-const SHELL_LINES: &str = r#"    claim("SUPER + Super_L", { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true } }, { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true, release = true } })
+const SHELL_LINES: &str = r#"    claim("CTRL + Escape", { hl.dsp.global("proscenio:barAndDockToggle"), { dont_inhibit = true, description = "Shell: Toggle bar and dock" } })
+    claim("SUPER + Super_L", { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true } }, { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true, release = true } })
     claim("SUPER + Super_R", { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true } }, { hl.dsp.global("proscenio:workspaceNumber"), { ignore_mods = true, transparent = true, release = true } })
     claim("SUPER + Tab", { hl.dsp.global("proscenio:overviewWorkspacesToggle"), { description = "Shell: Toggle overview" } })
     claim("SUPER + A", { hl.dsp.global("proscenio:searchToggle"), { description = "Shell: Toggle search" } })
@@ -589,6 +590,16 @@ end
         let reordered_text = workspacekeys::with_keys(&text, 5, &starts);
         assert_eq!(with_shell_keys(&reordered_text, &lines), reordered_text);
         assert_eq!(with_lock_keys(&reordered_text), reordered_text);
+    }
+
+    #[test]
+    fn the_bar_and_dock_key_works_past_a_shortcut_inhibitor() {
+        let line = SHELL_LINES
+            .lines()
+            .find(|line| parse_bind_line(line).is_some_and(|(keys, _)| keys == "CTRL + Escape"))
+            .unwrap();
+        assert!(line.contains("hl.dsp.global(\"proscenio:barAndDockToggle\")"));
+        assert!(line.contains("dont_inhibit = true"));
     }
 
     #[test]

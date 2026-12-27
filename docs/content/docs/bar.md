@@ -55,14 +55,20 @@ The bar hides:
 | `proscenio:barOpen` | `proscenio ipc call bar open` | shows it |
 | `proscenio:barClose` | `proscenio ipc call bar close` | hides it |
 
+[Ctrl + Escape](@/docs/dock.md#showing-the-bar-and-the-dock) shows the bar of the focused screen
+whatever hides it.
+
 The bar starts shown; whether it was hidden is not remembered across restarts. One second after it
 hides, the bar gives back its surface and buffers. Its widgets stay, so it comes back at once. See
 [Shortcuts](@/docs/shortcuts.md) and [IPC](@/docs/ipc.md) for binding these.
 
 ## The window
 
-The bar is a layer-shell surface on the `top` layer, anchored to its edge and stretched along it. It
-never takes keyboard focus, so hovering it does not interrupt typing in another window. A
+The bar is a layer-shell surface on the `top` layer, anchored to its edge and stretched along it.
+While [Ctrl + Escape](@/docs/dock.md#showing-the-bar-and-the-dock) shows it over a fullscreen window
+or while it is closed, it is on the `overlay` layer. It
+takes keyboard focus only while [Ctrl + Escape](@/docs/dock.md#showing-the-bar-and-the-dock) shows
+it, so hovering it does not interrupt typing in another window. A
 [tray](@/docs/tray.md) menu gets its keys from its popup grab.
 
 | Namespace | Surface |

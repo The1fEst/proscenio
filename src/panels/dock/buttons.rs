@@ -97,15 +97,21 @@ impl Dock {
         );
         let id = entry.id.clone();
         let config = self.config.clone();
+        let bar_reveal = self.bar_reveal.clone();
         self.menu
             .show(&entry.button, items, move |item| match item {
-                MenuItem::Window { address, .. } => focus_window(address),
+                MenuItem::Window { address, .. } => {
+                    bar_reveal.end();
+                    focus_window(address);
+                }
                 MenuItem::NewWindow => {
+                    bar_reveal.end();
                     if let Some(desktop_entry) = &desktop_entry {
                         desktop::launch(desktop_entry);
                     }
                 }
                 MenuItem::Action { index, .. } => {
+                    bar_reveal.end();
                     if let (Some(desktop_entry), Some(action)) =
                         (&desktop_entry, actions.get(*index))
                     {
@@ -196,7 +202,10 @@ impl Dock {
                 let windows = entry.windows.borrow();
                 match windows.as_slice() {
                     [] => {}
-                    [window] => focus_window(&window.address),
+                    [window] => {
+                        dock.bar_reveal.end();
+                        focus_window(&window.address);
+                    }
                     _ => {
                         drop(windows);
                         dock.open_preview(&entry);
@@ -222,6 +231,7 @@ impl Dock {
         file_drop.connect_motion(|_, _, _| gdk::DragAction::COPY);
         file_drop.connect_drop({
             let id = id.to_owned();
+            let bar_reveal = self.bar_reveal.clone();
             move |_, value, _, _| {
                 let Ok(list) = value.get::<gdk::FileList>() else {
                     return false;
@@ -229,6 +239,7 @@ impl Dock {
                 let Some(entry) = desktop::find(&id) else {
                     return false;
                 };
+                bar_reveal.end();
                 desktop::launch_with(&entry, &list.files());
                 true
             }
@@ -237,10 +248,12 @@ impl Dock {
 
         button.connect_clicked({
             let entry = Rc::downgrade(&entry);
+            let bar_reveal = self.bar_reveal.clone();
             move |_| {
                 let Some(entry) = entry.upgrade() else {
                     return;
                 };
+                bar_reveal.end();
                 let windows = entry.windows.borrow();
                 if windows.is_empty() {
                     launch(&entry.id);
@@ -253,7 +266,11 @@ impl Dock {
         });
         button.connect_middle({
             let id = id.to_owned();
-            move |_| launch(&id)
+            let bar_reveal = self.bar_reveal.clone();
+            move |_| {
+                bar_reveal.end();
+                launch(&id);
+            }
         });
         button.connect_alt({
             let dock = Rc::downgrade(self);

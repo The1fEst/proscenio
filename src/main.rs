@@ -34,6 +34,7 @@ use crate::services::hardware::devicenotifications::DeviceNotifications;
 use crate::services::ipctargets;
 use crate::services::media::{mpris, recording};
 use crate::services::overlay::notifications;
+use crate::services::overlay::reveal::BarReveal;
 use crate::services::overlay::statusnotifierwatcher::{self, StatusNotifierWatcher};
 use crate::services::session::{deadlineipc, states};
 use crate::services::updates::pluginrebuild;
@@ -389,7 +390,7 @@ fn build(app: &gtk4::Application, ipc: &Rc<ipc::Ipc>) {
             audio.toggle_source_mute()
         });
     }
-    bind(&screens.surfaces);
+    bind(&screens.surfaces, &services.bar_reveal);
     bind_states(&services.states);
     actions::add(
         "toggleLightDark",
@@ -731,10 +732,18 @@ fn register_ipc(
     ipctargets::register(ipc, services);
 }
 
-fn bind(surfaces: &Rc<RefCell<Vec<Surfaces>>>) {
+fn bind(surfaces: &Rc<RefCell<Vec<Surfaces>>>, bar_reveal: &BarReveal) {
     let run_on_focused = focused_runner(surfaces);
 
-    let shortcut_actions: [(&str, &str, SurfaceHandler); 22] = [
+    let shortcut_actions: [(&str, &str, SurfaceHandler); 23] = [
+        (
+            "barAndDockToggle",
+            "Shows the bar and the dock over everything, or hides them again",
+            Box::new({
+                let bar_reveal = bar_reveal.clone();
+                move |screen_surfaces: &Surfaces| bar_reveal.toggle(&screen_surfaces.connector)
+            }),
+        ),
         (
             "searchToggle",
             "Toggles search on press",

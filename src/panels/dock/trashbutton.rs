@@ -9,6 +9,7 @@ use super::menuitems::{MenuItem, build_trash_items};
 use super::trashdialog::confirm_empty;
 use super::{Dock, GAPS_OUT};
 use crate::platform::system::trash::{self, Watcher};
+use crate::services::overlay::reveal::BarReveal;
 use crate::ui::theme::{SharedTheme, rounding};
 use crate::ui::widgets::input::ripple::RippleButton;
 use crate::ui::widgets::layout::centered::Centered;
@@ -43,7 +44,13 @@ impl Dock {
             }
         });
 
-        button.connect_clicked(|_| trash::open());
+        button.connect_clicked({
+            let bar_reveal = self.bar_reveal.clone();
+            move |_| {
+                bar_reveal.end();
+                trash::open();
+            }
+        });
         let is_asking: Rc<Cell<bool>> = Rc::default();
         button.connect_alt({
             let dock = Rc::downgrade(self);
@@ -56,9 +63,15 @@ impl Dock {
                 let theme = dock.theme.clone();
                 let (app, is_asking) = (app.clone(), is_asking.clone());
                 let items = build_trash_items(item_count.get());
+                let bar_reveal = dock.bar_reveal.clone();
                 dock.menu.show(&button, items, move |item| match item {
-                    MenuItem::OpenTrash => trash::open(),
-                    MenuItem::EmptyTrash { .. } => ask_to_empty(&app, &theme, &is_asking),
+                    MenuItem::OpenTrash => {
+                        bar_reveal.end();
+                        trash::open();
+                    }
+                    MenuItem::EmptyTrash { .. } => {
+                        ask_to_empty(&app, &theme, &is_asking, &bar_reveal);
+                    }
                     _ => {}
                 });
             }
@@ -91,10 +104,16 @@ impl Dock {
     }
 }
 
-fn ask_to_empty(app: &gtk4::Application, theme: &SharedTheme, is_asking: &Rc<Cell<bool>>) {
+fn ask_to_empty(
+    app: &gtk4::Application,
+    theme: &SharedTheme,
+    is_asking: &Rc<Cell<bool>>,
+    bar_reveal: &BarReveal,
+) {
     if is_asking.replace(true) {
         return;
     }
+    bar_reveal.release_grab();
     confirm_empty(
         app,
         theme,
@@ -107,7 +126,11 @@ fn ask_to_empty(app: &gtk4::Application, theme: &SharedTheme, is_asking: &Rc<Cel
         },
         {
             let is_asking = is_asking.clone();
-            move || is_asking.set(false)
+            let bar_reveal = bar_reveal.clone();
+            move || {
+                is_asking.set(false);
+                bar_reveal.restore_grab();
+            }
         },
     );
 }

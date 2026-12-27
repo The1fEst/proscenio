@@ -25,6 +25,8 @@ use crate::panels::dock::preview::Preview;
 use crate::services::Services;
 use crate::services::hyprland::urgentwindows::UrgentWindows;
 use crate::services::media::audio::Audio;
+use crate::services::overlay::reveal::{BarReveal, Role, compute_dock_margin, plan_placement};
+use crate::services::session::states::States;
 use crate::ui::anim::{EXPRESSIVE_EFFECTS, Tween};
 use crate::ui::reserve::Reserve;
 use crate::ui::theme::{SharedTheme, rounding};
@@ -127,6 +129,8 @@ struct Dock {
     menu: Rc<ContextMenu>,
     is_covered: Cell<bool>,
     reserve: Reserve,
+    bar_reveal: BarReveal,
+    states: States,
     urgent_windows: UrgentWindows,
     audio: Option<Audio>,
     is_attention_shown: Cell<bool>,
@@ -270,6 +274,8 @@ pub fn open(
         menu: ContextMenu::new(theme, &root),
         is_covered: Cell::new(services.fullscreen.covers(&connector)),
         reserve: Reserve::new(app, monitor, Edge::Bottom, RESERVE_NAMESPACE),
+        bar_reveal: services.bar_reveal.clone(),
+        states: services.states.clone(),
         urgent_windows: services.urgent_windows.clone(),
         audio: services.audio.clone(),
         is_attention_shown: Cell::new(false),
@@ -301,6 +307,24 @@ pub fn open(
             }
         }
     }));
+    scope.keep(
+        services
+            .bar_reveal
+            .register(&dock.connector, Role::Dock, &window),
+    );
+    scope.keep(services.bar_reveal.subscribe({
+        let dock = Rc::downgrade(&dock);
+        move || {
+            if let Some(dock) = dock.upgrade() {
+                dock.place(true);
+                dock.swap_surfaces(now(&dock.area));
+            }
+        }
+    }));
+    dock.preview.connect_focusing({
+        let bar_reveal = services.bar_reveal.clone();
+        move || bar_reveal.end()
+    });
     dock.preview.connect_changed({
         let dock = Rc::downgrade(&dock);
         move || {
@@ -368,7 +392,13 @@ pub fn open(
         scope.hold(watcher);
     }
 
-    overview.connect_clicked(|_| actions::run("overviewWorkspacesToggle"));
+    overview.connect_clicked({
+        let bar_reveal = services.bar_reveal.clone();
+        move |_| {
+            bar_reveal.end();
+            actions::run("overviewWorkspacesToggle");
+        }
+    });
 
     hover.connect_enter({
         let dock = Rc::downgrade(&dock);
@@ -476,6 +506,15 @@ impl Dock {
             || self.menu.is_open()
             || self.is_idle.get()
             || self.is_attention_shown.get()
+            || self.bar_reveal.is_revealed(&self.connector)
+    }
+
+    fn reserved_zone(&self) -> i32 {
+        if self.is_pinned.get() {
+            self.metrics.plate_top()
+        } else {
+            0
+        }
     }
 
     fn show_for_attention(self: &Rc<Self>, address: &str) {
@@ -525,11 +564,6 @@ impl Dock {
 
     fn place(self: &Rc<Self>, should_animate: bool) {
         let height = self.metrics.height();
-        self.window.set_exclusive_zone(if self.is_pinned.get() {
-            self.metrics.plate_top()
-        } else {
-            0
-        });
         let target = if self.should_reveal() {
             0.0
         } else if self.config.dock_hover_to_reveal {
@@ -685,16 +719,35 @@ impl Dock {
     }
 
     fn swap_surfaces(&self, now: i64) {
-        if self.is_covered.get() {
-            self.reserve.hold(self.window.exclusive_zone());
+        let is_revealed = self.bar_reveal.is_revealed(&self.connector);
+        let placement = plan_placement(true, self.is_covered.get(), is_revealed);
+        let zone = self.reserved_zone();
+        if placement.holds_reserve {
+            self.reserve.hold(zone);
+            self.trigger.set_visible(false);
         } else {
             self.reserve.release();
         }
-        if self.is_covered.get() {
-            self.trigger.set_visible(false);
+        let bar_config = config::current();
+        let bar_zone_below = if bar_config.bottom && !bar_config.vertical {
+            bar_config.exclusive_zone()
+        } else {
+            0
+        };
+        let is_bar_reserving = self.states.is_bar_open.get() && !bar_config.auto_hide;
+        self.window.set_margin(
+            Edge::Bottom,
+            compute_dock_margin(&placement, is_revealed, bar_zone_below, is_bar_reserving),
+        );
+        if !placement.is_visible {
             self.window.set_visible(false);
+            self.window.set_layer(placement.layer());
+            self.window.set_exclusive_zone(zone);
             return;
         }
+        self.window.set_layer(placement.layer());
+        self.window
+            .set_exclusive_zone(if placement.is_overlaid { -1 } else { zone });
         if !self.config.dock_hover_to_reveal {
             self.trigger.set_visible(false);
         }

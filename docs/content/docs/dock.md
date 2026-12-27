@@ -155,6 +155,25 @@ running dock. While pinned, the dock reserves its height, so tiled windows end a
 The dock hides while a fullscreen window covers its monitor. Under a
 fullscreen window a pinned dock keeps its space reserved, so the windows behind do not resize.
 
+## Showing the bar and the dock
+
+Ctrl + Escape (`proscenio:barAndDockToggle`) shows the [bar](@/docs/bar.md) and the dock of the
+focused monitor, also over a fullscreen window, while either is hidden automatically, and while the
+bar is closed. With `dock.enable` off only the bar shows. The windows behind keep their size. A dock
+under a bar at the bottom edge moves up by the bar's height.
+
+The shell takes the keyboard and pointer meanwhile. The bar and the dock go back to what the rules
+above and the [bar's](@/docs/bar.md) give on:
+
+- Ctrl + Escape again, or Escape;
+- a click outside the bar and the dock, or anything else that takes the focus away, such as opening a
+  panel from the bar;
+- an action of the dock that focuses or launches something: a click on an app button, a window row,
+  a preview card, **New window**, a desktop action, the overview button or the trash.
+
+**Force quit**, **Close all windows**, the close button of a window and **Pin** leave them shown, and
+so does an open menu, preview or trash question.
+
 ## Window previews
 
 ![The preview card of a file manager window above its dock button](/img/screenshots/dock-preview.webp)
@@ -241,7 +260,9 @@ ignoredAppRegexes = ["^steam_app_.*"]
 
 ## Surfaces
 
-The dock is drawn on the `top` layer. Its layer namespaces, for Hyprland layer rules:
+The dock is drawn on the `top` layer, and on the `overlay` layer while
+[Ctrl + Escape](#showing-the-bar-and-the-dock) shows it over a fullscreen window. Its layer
+namespaces, for Hyprland layer rules:
 
 | Namespace | Surface |
 |---|---|
