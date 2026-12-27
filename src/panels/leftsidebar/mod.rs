@@ -10,7 +10,7 @@ mod tabs;
 use gtk4::gdk;
 use gtk4::glib;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use gtk4_layer_shell::{Edge, KeyboardMode, LayerShell};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -325,7 +325,6 @@ pub fn build(
     window.init_layer_shell();
     window.set_namespace(Some(NAMESPACE));
     window.set_monitor(Some(monitor));
-    window.set_layer(Layer::Top);
     window.set_anchor(Edge::Top, true);
     window.set_anchor(Edge::Left, true);
     window.set_anchor(Edge::Bottom, true);

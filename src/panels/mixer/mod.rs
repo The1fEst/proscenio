@@ -1,7 +1,7 @@
 use gtk4::gdk;
 use gtk4::glib;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use gtk4_layer_shell::{Edge, KeyboardMode, LayerShell};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -213,7 +213,6 @@ pub fn build(
     window.init_layer_shell();
     window.set_namespace(Some(NAMESPACE));
     window.set_monitor(Some(monitor));
-    window.set_layer(Layer::Top);
     if config.vertical {
         let side = if config.bottom {
             Edge::Right

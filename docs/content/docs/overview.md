@@ -231,8 +231,8 @@ once.
 
 ## How it works
 
-The overview is one surface per monitor on the `top` layer, namespace `proscenio:overview`, that
-takes the keyboard while it is open. `src/panels/overview/mod.rs` draws the field, `rows.rs` the
+The overview is one surface per monitor on the `top` layer, or the `overlay` layer while a fullscreen
+window covers the monitor, namespace `proscenio:overview`, that takes the keyboard while it is open. `src/panels/overview/mod.rs` draws the field, `rows.rs` the
 results, `launcher.rs` next to them builds the results, `clipboardlist.rs` holds the clipboard
 history while it is listed, `entrythumbnail.rs` the image previews, `dmenu.rs` the dmenu mode, and
 `grid/` draws the grid. Results are built 15 rows at a time, and more as the list scrolls toward its

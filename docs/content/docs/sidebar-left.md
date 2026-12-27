@@ -43,7 +43,7 @@ the left sidebar closes, its window gives back its surface and buffers.
 
 | Property | Value |
 |---|---|
-| Layer | top |
+| Layer | top, or overlay while a fullscreen window covers its monitor |
 | Namespace | `proscenio:sidebarLeft`, for Hyprland layer rules |
 | Anchors | top, left and bottom |
 | Width | 480 px: the panel, 5 px of gap above, below and to the left, and 10 px on the right for its shadow |

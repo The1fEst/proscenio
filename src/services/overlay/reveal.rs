@@ -8,6 +8,7 @@ use gtk4_layer_shell::{KeyboardMode, Layer, LayerShell};
 
 use crate::core::listeners::{Listeners, Subscription, Unsubscribe};
 use crate::platform::wayland::grab::{self, Grab};
+use crate::services::hyprland::fullscreen::choose_layer;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Placement {
@@ -18,11 +19,7 @@ pub struct Placement {
 
 impl Placement {
     pub fn layer(&self) -> Layer {
-        if self.is_overlaid {
-            Layer::Overlay
-        } else {
-            Layer::Top
-        }
+        choose_layer(self.is_overlaid)
     }
 }
 

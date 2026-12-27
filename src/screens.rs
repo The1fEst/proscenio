@@ -531,19 +531,32 @@ impl Screens {
             }
         });
         let left_sidebar = leftsidebar::build(app, theme, services, monitor, scope);
+        let media = mediacontrols::build(app, config, services, theme, monitor, scope);
+        let volume_mixer = mixer::build(
+            app,
+            config,
+            services,
+            theme,
+            &shared.settings,
+            monitor,
+            scope,
+        );
+        let connector = crate::connector(monitor);
+        for window in [&sidebar.window, &left_sidebar.window, &media.window]
+            .into_iter()
+            .chain(
+                volume_mixer
+                    .as_ref()
+                    .map(|volume_mixer| &volume_mixer.window),
+            )
+        {
+            scope.keep(services.fullscreen.sync_layer(&connector, window));
+        }
         Panels {
             calendar: calendar::build(app, config, theme, services, &left_sidebar, monitor, scope),
             left_sidebar,
-            media: mediacontrols::build(app, config, services, theme, monitor, scope),
-            volume_mixer: mixer::build(
-                app,
-                config,
-                services,
-                theme,
-                &shared.settings,
-                monitor,
-                scope,
-            ),
+            media,
+            volume_mixer,
             sidebar,
             session,
         }
@@ -556,7 +569,7 @@ impl Screens {
         scope: &Scope,
     ) -> Rc<overview::Overview> {
         let shared = &self.shared;
-        overview::build(
+        let overview = overview::build(
             &shared.app,
             config,
             &shared.launcher,
@@ -564,7 +577,14 @@ impl Screens {
             &shared.services.events,
             monitor,
             scope,
-        )
+        );
+        scope.keep(
+            shared
+                .services
+                .fullscreen
+                .sync_layer(&crate::connector(monitor), &overview.window),
+        );
+        overview
     }
 
     fn finish(

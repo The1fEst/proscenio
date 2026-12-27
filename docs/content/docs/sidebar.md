@@ -47,7 +47,7 @@ little to the side while the sidebar is open. See [Background](@/docs/background
 
 | Property | Value |
 |---|---|
-| Layer | top |
+| Layer | top, or overlay while a fullscreen window covers its monitor |
 | Namespace | `proscenio:sidebarRight`, for Hyprland layer rules |
 | Anchors | top, right and bottom |
 | Width | 460 px: the panel, 5 px of gap above, below and to the right, and 10 px on the left for its shadow |

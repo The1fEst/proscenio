@@ -4,7 +4,7 @@ mod renderer;
 
 use gtk4::gdk;
 use gtk4::prelude::*;
-use gtk4_layer_shell::{Edge, Layer, LayerShell};
+use gtk4_layer_shell::{Edge, LayerShell};
 use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::rc::Rc;
@@ -151,7 +151,6 @@ pub fn build(
     window.init_layer_shell();
     window.set_namespace(Some(NAMESPACE));
     window.set_monitor(Some(monitor));
-    window.set_layer(Layer::Top);
     if config.vertical {
         let side = if config.bottom {
             Edge::Right

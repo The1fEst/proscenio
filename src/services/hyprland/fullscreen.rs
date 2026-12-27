@@ -1,3 +1,5 @@
+use gtk4::prelude::*;
+use gtk4_layer_shell::{Layer, LayerShell};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -35,6 +37,21 @@ impl Fullscreen {
         self.listeners.add(listener)
     }
 
+    pub fn sync_layer(&self, monitor: &str, window: &gtk4::ApplicationWindow) -> Subscription {
+        let apply_layer = {
+            let covered_monitors = self.covered_monitors.clone();
+            let monitor = monitor.to_owned();
+            let window = window.downgrade();
+            move || {
+                if let Some(window) = window.upgrade() {
+                    window.set_layer(choose_layer(covered_monitors.borrow().contains(&monitor)));
+                }
+            }
+        };
+        apply_layer();
+        self.subscribe(apply_layer)
+    }
+
     fn refresh(&self, snapshot: &Snapshot) {
         let covered_monitors = find_covered_monitors(snapshot);
         if *self.covered_monitors.borrow() == covered_monitors {
@@ -42,6 +59,15 @@ impl Fullscreen {
         }
         self.covered_monitors.replace(covered_monitors);
         self.listeners.notify();
+    }
+}
+
+// Hyprland does not draw a top layer surface mapped over a fullscreen window.
+pub fn choose_layer(is_overlaid: bool) -> Layer {
+    if is_overlaid {
+        Layer::Overlay
+    } else {
+        Layer::Top
     }
 }
 
@@ -94,6 +120,14 @@ pub fn is_on_shown_workspace(monitor: &Value, client: &Value) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_a_window_over_a_fullscreen_one_goes_to_the_overlay_layer() {
+        assert_eq!(
+            [false, true].map(choose_layer),
+            [Layer::Top, Layer::Overlay]
+        );
+    }
 
     #[test]
     fn a_monitor_is_covered_by_a_real_fullscreen_window_on_its_active_workspace() {
