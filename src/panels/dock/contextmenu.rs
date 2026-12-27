@@ -131,6 +131,7 @@ impl ContextMenu {
             MenuItem::TogglePin { is_pinned: true } => (Icon::Symbol("keep_off"), tr("Unpin")),
             MenuItem::TogglePin { is_pinned: false } => (Icon::Symbol("push_pin"), tr("Pin")),
             MenuItem::CloseWindows { .. } => (Icon::Symbol("close"), tr("Close all windows")),
+            MenuItem::ForceQuit { .. } => (Icon::Symbol("dangerous"), tr("Force quit")),
             MenuItem::OpenTrash => (Icon::Symbol("folder_open"), tr("Open")),
             MenuItem::EmptyTrash { .. } => (Icon::Symbol("delete_forever"), tr("Empty trash")),
         };

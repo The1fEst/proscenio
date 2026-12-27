@@ -16,6 +16,7 @@ pub(super) struct Window {
     pub(super) is_active: bool,
     pub(super) is_minimized: bool,
     pub(super) is_urgent: bool,
+    pub(super) is_shell_window: bool,
 }
 
 pub(super) struct Entry {
@@ -153,6 +154,8 @@ pub(super) fn collect_entries(
             .unwrap_or_default()
             .to_owned();
         let is_urgent = is_urgent_address(&address);
+        let is_shell_window =
+            client.get("pid").and_then(Value::as_u64) == Some(u64::from(std::process::id()));
         entries[place].windows.push(Window {
             address,
             class,
@@ -163,6 +166,7 @@ pub(super) fn collect_entries(
                 .as_deref()
                 .is_some_and(|shown| is_minimized(client, shown)),
             is_urgent,
+            is_shell_window,
         });
     }
     entries
@@ -409,6 +413,7 @@ mod tests {
             is_active,
             is_minimized,
             is_urgent: false,
+            is_shell_window: false,
         };
         let styles = |windows: &[Window]| choose_dot_styles(windows, 3);
         assert_eq!(styles(&[]), []);
@@ -442,6 +447,31 @@ mod tests {
     }
 
     #[test]
+    fn a_window_of_the_shells_process_is_marked_as_the_shells() {
+        let make_client = |address: &str, pid: u32| serde_json::json!({"address": address, "class": "kitty", "mapped": true, "pid": pid});
+        let entries = collect_entries(
+            &[],
+            &[],
+            &WindowList {
+                focused_address: String::new(),
+                clients: vec![
+                    make_client("0x1", std::process::id()),
+                    make_client("0x2", std::process::id() + 1),
+                ],
+                shown_special_workspaces: None,
+                monitors: Vec::new(),
+            },
+            |_| false,
+        );
+        let shell_window_flags: Vec<bool> = entries[0]
+            .windows
+            .iter()
+            .map(|window| window.is_shell_window)
+            .collect();
+        assert_eq!(shell_window_flags, [true, false]);
+    }
+
+    #[test]
     fn urgent_windows_are_marked_and_take_the_first_dots() {
         let client = |address: &str| serde_json::json!({"address": address, "class": "kitty", "mapped": true});
         let entries = collect_entries(
@@ -469,6 +499,7 @@ mod tests {
             is_active: false,
             is_minimized,
             is_urgent,
+            is_shell_window: false,
         };
         let styles = |windows: &[Window]| choose_dot_styles(windows, 3);
         assert_eq!(

@@ -1608,6 +1608,7 @@
   "Custom name": "自定义名称",
   "New window": "新建窗口",
   "Close all windows": "关闭所有窗口",
+  "Force quit": "强制退出",
   "Empty trash": "清空回收站",
   "Empty the trash?": "要清空回收站吗？",
   "Everything in the trash is deleted permanently.": "回收站中的所有内容都将被永久删除。",

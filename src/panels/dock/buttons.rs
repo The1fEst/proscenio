@@ -121,6 +121,11 @@ impl Dock {
                         hypr::close_window(address);
                     }
                 }
+                MenuItem::ForceQuit { addresses } => {
+                    for address in addresses {
+                        hypr::kill_window(address);
+                    }
+                }
                 MenuItem::OpenTrash | MenuItem::EmptyTrash { .. } | MenuItem::Separator => {}
             });
     }

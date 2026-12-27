@@ -19,6 +19,9 @@ pub(super) enum MenuItem {
     CloseWindows {
         addresses: Vec<String>,
     },
+    ForceQuit {
+        addresses: Vec<String>,
+    },
     OpenTrash,
     EmptyTrash {
         is_enabled: bool,
@@ -66,11 +69,19 @@ pub(super) fn build_items(
             .map(|window| window.address.clone())
             .collect(),
     });
+    let killable_addresses: Vec<String> = windows
+        .iter()
+        .filter(|window| !window.is_shell_window)
+        .map(|window| window.address.clone())
+        .collect();
+    let force_quit_item = (!killable_addresses.is_empty()).then_some(MenuItem::ForceQuit {
+        addresses: killable_addresses,
+    });
     let groups = [
         window_items.collect::<Vec<_>>(),
         launch_items.collect(),
         vec![MenuItem::TogglePin { is_pinned }],
-        close_items.into_iter().collect(),
+        close_items.into_iter().chain(force_quit_item).collect(),
     ];
     let mut items = Vec::new();
     for group in groups.into_iter().filter(|group| !group.is_empty()) {
@@ -94,6 +105,7 @@ mod tests {
             is_active: false,
             is_minimized: false,
             is_urgent: false,
+            is_shell_window: false,
         }
     }
 
@@ -141,7 +153,46 @@ mod tests {
                 MenuItem::CloseWindows {
                     addresses: vec!["0x1".to_owned(), "0x2".to_owned()]
                 },
+                MenuItem::ForceQuit {
+                    addresses: vec!["0x1".to_owned(), "0x2".to_owned()]
+                },
             ]
+        );
+    }
+
+    #[test]
+    fn force_quitting_spares_the_shells_own_windows() {
+        let shell_window = Window {
+            is_shell_window: true,
+            ..make_window("0x1", "Settings")
+        };
+        let build_closing_items = |windows: &[Window]| {
+            build_items(windows, &[], false, false)
+                .into_iter()
+                .filter(|item| {
+                    matches!(
+                        item,
+                        MenuItem::CloseWindows { .. } | MenuItem::ForceQuit { .. }
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            build_closing_items(&[shell_window.clone(), make_window("0x2", "two")]),
+            [
+                MenuItem::CloseWindows {
+                    addresses: vec!["0x1".to_owned(), "0x2".to_owned()]
+                },
+                MenuItem::ForceQuit {
+                    addresses: vec!["0x2".to_owned()]
+                },
+            ]
+        );
+        assert_eq!(
+            build_closing_items(&[shell_window]),
+            [MenuItem::CloseWindows {
+                addresses: vec!["0x1".to_owned()]
+            }]
         );
     }
 

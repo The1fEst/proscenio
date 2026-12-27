@@ -69,6 +69,12 @@ pub fn close_window(address: &str) {
     ));
 }
 
+pub fn kill_window(address: &str) {
+    request(&format!(
+        "dispatch hl.dsp.window.kill({{ window = \"address:{address}\" }})"
+    ));
+}
+
 pub fn focus_workspace(id: i32) {
     request(&format!("dispatch hl.dsp.focus({{ workspace = {id} }})"));
 }
