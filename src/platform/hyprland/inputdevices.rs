@@ -31,6 +31,7 @@ pub struct Device {
 pub struct KernelDevice {
     pub name: String,
     pub phys: String,
+    pub sysfs_path: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,7 +51,12 @@ pub fn parse_kernel(text: &str) -> Vec<KernelDevice> {
             };
             let name = field("N: Name=")?.trim_matches('"').to_owned();
             let phys = field("P: Phys=").unwrap_or_default();
-            Some(KernelDevice { name, phys })
+            let sysfs_path = field("S: Sysfs=").unwrap_or_default();
+            Some(KernelDevice {
+                name,
+                phys,
+                sysfs_path,
+            })
         })
         .collect()
 }
@@ -82,6 +88,20 @@ pub fn parse_hyprland(devices: &Value) -> Vec<Device> {
 
 fn hyprland_name(kernel: &str) -> String {
     kernel.to_lowercase().replace(' ', "-")
+}
+
+pub fn is_hyprland_name_of(name: &str, device: &KernelDevice) -> bool {
+    let kernel_name = hyprland_name(&device.name);
+    name == kernel_name
+        || name
+            .rsplit_once('-')
+            .is_some_and(|(base, suffix)| base == kernel_name && suffix.parse::<u32>().is_ok())
+}
+
+pub fn read_kernel_devices() -> Vec<KernelDevice> {
+    std::fs::read_to_string("/proc/bus/input/devices")
+        .map(|text| parse_kernel(&text))
+        .unwrap_or_default()
 }
 
 fn kernel_of<'a>(name: &str, kernel: &'a [KernelDevice]) -> Option<&'a KernelDevice> {
@@ -182,10 +202,7 @@ pub fn read() -> Vec<Group> {
     let devices = hypr::json("devices")
         .map(|value| parse_hyprland(&value))
         .unwrap_or_default();
-    let kernel = std::fs::read_to_string("/proc/bus/input/devices")
-        .map(|text| parse_kernel(&text))
-        .unwrap_or_default();
-    group(&devices, &kernel)
+    group(&devices, &read_kernel_devices())
 }
 
 #[cfg(test)]
@@ -208,6 +225,7 @@ mod tests {
         let kernel = parse_kernel(PROC);
         assert_eq!(kernel.len(), 8);
         assert_eq!(kernel[0].phys, "usb-0000:13:00.3-2.1/input1");
+        assert_eq!(kernel[0].sysfs_path, "/devices/x/input/input8");
         let devices = [
             device("wooting-wooting-80he", Kind::Keyboard),
             device("wooting-wooting-80he-mouse", Kind::Mouse),

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use crate::core::listeners::{Listeners, Subscription};
 use crate::platform::hyprland::hypr::{self, Events};
+use crate::platform::hyprland::inputdevices::{self, KernelDevice};
 use crate::platform::hyprland::lockkeys;
 
 const BASE_LAYOUTS: &str = "/usr/share/X11/xkb/rules/base.lst";
@@ -33,6 +34,36 @@ impl LockStates {
     }
 }
 
+type Requester = dyn Fn(&str) -> Option<String>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Layout {
+    name: String,
+    index: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Keyboard {
+    name: String,
+    address: String,
+    layout_list: String,
+    layout: Layout,
+    is_main: bool,
+}
+
+struct Snapshot {
+    keyboards: Vec<Keyboard>,
+    layout: Layout,
+    input_devices: Vec<KernelDevice>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Resolution {
+    layout: Layout,
+    layout_list: String,
+    should_align: bool,
+}
+
 #[derive(Clone)]
 pub struct Xkb {
     pub layout_codes: Rc<RefCell<Vec<String>>>,
@@ -40,8 +71,9 @@ pub struct Xkb {
     pub current_code: Rc<RefCell<String>>,
     pub current_index: Rc<Cell<usize>>,
     cached_codes: Rc<RefCell<HashMap<String, String>>>,
-    needs_refresh: Rc<Cell<bool>>,
-    keyboards_disagree: Rc<Cell<bool>>,
+    snapshot: Rc<RefCell<Option<Snapshot>>>,
+    request: Rc<Requester>,
+    read_input_devices: Rc<dyn Fn() -> Vec<KernelDevice>>,
     settle_timer: Rc<RefCell<Option<glib::SourceId>>>,
     lock_states: Rc<Cell<LockStates>>,
     listeners: Rc<Listeners>,
@@ -51,14 +83,34 @@ pub struct Xkb {
 
 impl Xkb {
     pub fn new(events: &Events) -> Self {
+        let xkb = Xkb::with_sources(hypr::request, inputdevices::read_kernel_devices);
+        events
+            .subscribe({
+                let xkb = xkb.clone();
+                move |event, data| match event {
+                    "custom" if is_lock_event(data) => xkb.refresh_locks(),
+                    "activelayout" if xkb.layout_codes.borrow().len() > 1 => xkb.restart_settle(),
+                    "configreloaded" => xkb.restart_settle(),
+                    _ => {}
+                }
+            })
+            .detach();
+        xkb
+    }
+
+    fn with_sources(
+        request: impl Fn(&str) -> Option<String> + 'static,
+        read_input_devices: impl Fn() -> Vec<KernelDevice> + 'static,
+    ) -> Self {
         let xkb = Xkb {
             layout_codes: Rc::new(RefCell::new(Vec::new())),
             current_name: Rc::new(RefCell::new(String::new())),
             current_code: Rc::new(RefCell::new(String::new())),
             current_index: Rc::new(Cell::new(0)),
             cached_codes: Rc::new(RefCell::new(HashMap::new())),
-            needs_refresh: Rc::new(Cell::new(false)),
-            keyboards_disagree: Rc::new(Cell::new(false)),
+            snapshot: Rc::default(),
+            request: Rc::new(request),
+            read_input_devices: Rc::new(read_input_devices),
             settle_timer: Rc::new(RefCell::new(None)),
             lock_states: Rc::new(Cell::new(LockStates::default())),
             listeners: Rc::default(),
@@ -67,30 +119,11 @@ impl Xkb {
         };
         xkb.fetch_layouts();
         xkb.refresh_locks();
-
-        events
-            .subscribe({
-                let xkb = xkb.clone();
-                move |event, data| match event {
-                    "custom" if is_lock_event(data) => xkb.refresh_locks(),
-                    "activelayout" => {
-                        if xkb.needs_refresh.replace(false) {
-                            xkb.fetch_layouts();
-                        }
-                        if xkb.layout_codes.borrow().len() <= 1 {
-                            return;
-                        }
-                        let name = data.split_once(',').map_or("", |(_, name)| name);
-                        if name != *xkb.current_name.borrow() {
-                            xkb.restart_settle();
-                        }
-                    }
-                    "configreloaded" => xkb.needs_refresh.set(true),
-                    _ => {}
-                }
-            })
-            .detach();
         xkb
+    }
+
+    fn read_devices(&self) -> Option<Value> {
+        serde_json::from_str(&(self.request)("j/devices")?).ok()
     }
 
     pub fn subscribe(&self, listener: impl Fn() + 'static) -> Subscription {
@@ -111,8 +144,9 @@ impl Xkb {
     }
 
     fn refresh_locks(&self) {
-        let Some(next_states) =
-            hypr::json("devices").and_then(|devices| read_lock_states(&devices))
+        let Some(next_states) = self
+            .read_devices()
+            .and_then(|devices| read_lock_states(&devices))
         else {
             return;
         };
@@ -127,39 +161,17 @@ impl Xkb {
     }
 
     pub fn cycle_layout_by(&self, offset: i32) {
-        let codes = self.layout_codes.borrow().clone();
-        if codes.len() <= 1 {
+        let count = self.layout_codes.borrow().len();
+        if count <= 1 {
             return;
         }
-        let current_index = codes
-            .iter()
-            .position(|code| *code == *self.current_code.borrow());
-        let index = (0..offset.unsigned_abs()).fold(current_index, |index, _| {
-            Some(find_neighbor_index(codes.len(), index, offset > 0))
-        });
-        if let Some(index) = index {
-            self.apply_layout_index(index as i32);
-        }
-    }
-
-    fn apply_layout_index(&self, index: i32) {
-        if index < 0 || index as usize >= self.layout_codes.borrow().len() {
-            return;
-        }
-        crate::core::process::detach(&["hyprctl", "switchxkblayout", "all", &index.to_string()]);
-    }
-
-    fn align_keyboards(&self) {
-        if !self.keyboards_disagree.replace(false) {
-            return;
-        }
-        let index = self
-            .layout_codes
-            .borrow()
-            .iter()
-            .position(|code| *code == *self.current_code.borrow())
-            .map_or(-1, |index| index as i32);
+        let index = find_offset_index(count, self.current_index.get(), offset);
         self.apply_layout_index(index);
+        self.fetch_layouts();
+    }
+
+    fn apply_layout_index(&self, index: usize) {
+        (self.request)(&format!("switchxkblayout all {index}"));
     }
 
     fn restart_settle(&self) {
@@ -174,43 +186,49 @@ impl Xkb {
         self.settle_timer.replace(Some(id));
     }
 
-    pub fn fetch_layouts(&self) {
-        let Some(devices) = hypr::json("devices") else {
+    fn fetch_layouts(&self) {
+        let Some(devices) = self.read_devices() else {
             return;
         };
-        let keyboards = read_keyboards(&devices);
-        let Some(main_keyboard) = find_main_keyboard(&keyboards) else {
+        let keyboards = parse_keyboards(&devices);
+        let input_devices = (self.read_input_devices)();
+        let resolution = {
+            let snapshot = self.snapshot.borrow();
+            let attached_devices: Vec<&KernelDevice> = input_devices
+                .iter()
+                .filter(|device| {
+                    snapshot
+                        .as_ref()
+                        .is_some_and(|snapshot| !snapshot.input_devices.contains(device))
+                })
+                .collect();
+            resolve_layout(snapshot.as_ref(), &keyboards, &attached_devices)
+        };
+        let Some(Resolution {
+            layout,
+            layout_list,
+            should_align,
+        }) = resolution
+        else {
             return;
         };
-        self.layout_codes.replace(
-            main_keyboard
-                .get("layout")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .split(',')
-                .map(str::to_owned)
-                .collect(),
-        );
-
-        let keymap = |keyboard: &Value| {
-            keyboard
-                .get("active_keymap")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
-        };
-        self.current_index.set(read_layout_index(main_keyboard));
-        let name = keymap(main_keyboard);
-        self.keyboards_disagree
-            .set(keyboards.iter().any(|keyboard| keymap(keyboard) != name));
-        let previous_name = self.current_name.replace(name.clone());
-        if previous_name != name {
+        self.snapshot.replace(Some(Snapshot {
+            keyboards,
+            layout: layout.clone(),
+            input_devices,
+        }));
+        self.layout_codes
+            .replace(layout_list.split(',').map(str::to_owned).collect());
+        self.current_index.set(layout.index);
+        let previous_name = self.current_name.replace(layout.name.clone());
+        if previous_name != layout.name {
             self.update_layout_code();
-            if is_layout_switch(&previous_name, &name) {
-                self.layout_switch_listeners.notify_with(&name);
-            }
-        } else {
-            self.align_keyboards();
+        }
+        if should_align {
+            self.apply_layout_index(layout.index);
+        }
+        if is_layout_switch(&previous_name, &layout.name) {
+            self.layout_switch_listeners.notify_with(&layout.name);
         }
         self.announce();
     }
@@ -225,11 +243,13 @@ impl Xkb {
                 .insert(name.clone(), code.clone());
             Some(code)
         });
-        if let Some(code) = code {
-            self.current_code.replace(code);
-        }
-        self.align_keyboards();
-        self.announce();
+        let code = code.or_else(|| {
+            self.layout_codes
+                .borrow()
+                .get(self.current_index.get())
+                .cloned()
+        });
+        self.current_code.replace(code.unwrap_or_default());
     }
 
     fn announce(&self) {
@@ -250,6 +270,102 @@ fn find_main_keyboard(keyboards: &[Value]) -> Option<&Value> {
         .iter()
         .find(|keyboard| keyboard.get("main").and_then(Value::as_bool) == Some(true))
         .or_else(|| keyboards.first())
+}
+
+fn parse_keyboards(devices: &Value) -> Vec<Keyboard> {
+    read_keyboards(devices)
+        .iter()
+        .map(|keyboard| {
+            let text = |field: &str| {
+                keyboard
+                    .get(field)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            Keyboard {
+                name: text("name"),
+                address: text("address"),
+                layout_list: text("layout"),
+                layout: Layout {
+                    name: text("active_keymap"),
+                    index: read_layout_index(keyboard),
+                },
+                is_main: keyboard.get("main").and_then(Value::as_bool) == Some(true),
+            }
+        })
+        .collect()
+}
+
+// Hyprland gives every new keyboard the first layout and makes it `main` at once, so only a
+// keyboard that was already there can tell which layout the user switched to.
+fn resolve_layout(
+    previous: Option<&Snapshot>,
+    keyboards: &[Keyboard],
+    attached_devices: &[&KernelDevice],
+) -> Option<Resolution> {
+    let main_keyboard = keyboards
+        .iter()
+        .find(|keyboard| keyboard.is_main)
+        .or_else(|| keyboards.first())?;
+    let Some(previous) = previous else {
+        return Some(Resolution {
+            layout: main_keyboard.layout.clone(),
+            layout_list: main_keyboard.layout_list.clone(),
+            should_align: keyboards
+                .iter()
+                .any(|keyboard| keyboard.layout.name != main_keyboard.layout.name),
+        });
+    };
+    let find_previous_keyboard = |keyboard: &Keyboard| {
+        let is_attached = attached_devices
+            .iter()
+            .any(|device| inputdevices::is_hyprland_name_of(&keyboard.name, device));
+        previous.keyboards.iter().find(|previous_keyboard| {
+            !is_attached
+                && previous_keyboard.name == keyboard.name
+                && previous_keyboard.address == keyboard.address
+        })
+    };
+    let mut known_keyboards: Vec<(&Keyboard, &Keyboard)> = keyboards
+        .iter()
+        .filter_map(|keyboard| Some((keyboard, find_previous_keyboard(keyboard)?)))
+        .collect();
+    known_keyboards.sort_by_key(|(keyboard, _)| !keyboard.is_main);
+    // Aligning a keyboard with another layout list leaves it under a different name at the same
+    // index, which is not a switch.
+    let switched_keyboard = known_keyboards
+        .iter()
+        .find(|(keyboard, previous_keyboard)| {
+            let was_in_use = previous_keyboard.layout == previous.layout;
+            let has_new_index = keyboard.layout.index != previous_keyboard.layout.index
+                && keyboard.layout.index != previous.layout.index;
+            keyboard.layout != previous_keyboard.layout
+                && keyboard.layout != previous.layout
+                && (was_in_use || has_new_index)
+        });
+    let list_keyboard = known_keyboards
+        .first()
+        .map_or(main_keyboard, |(keyboard, _)| keyboard);
+    let layout = match switched_keyboard {
+        Some((keyboard, _)) => keyboard.layout.clone(),
+        None if previous.layout.index < list_keyboard.layout_list.split(',').count() => {
+            previous.layout.clone()
+        }
+        None => main_keyboard.layout.clone(),
+    };
+    // A keyboard with a keymap of its own never agrees: asking once per change avoids a loop.
+    let should_align = keyboards.iter().any(|keyboard| {
+        keyboard.layout.name != layout.name
+            && (layout != previous.layout
+                || find_previous_keyboard(keyboard)
+                    .is_none_or(|previous_keyboard| previous_keyboard.layout != keyboard.layout))
+    });
+    Some(Resolution {
+        layout,
+        layout_list: list_keyboard.layout_list.clone(),
+        should_align,
+    })
 }
 
 fn read_layout_index(keyboard: &Value) -> usize {
@@ -312,42 +428,276 @@ fn lookup_code(description: &str) -> Option<String> {
     None
 }
 
-fn find_neighbor_index(count: usize, current_index: Option<usize>, is_forward: bool) -> usize {
-    match (current_index, is_forward) {
-        (Some(index), true) => (index + 1) % count,
-        (Some(index), false) => (index + count - 1) % count,
-        (None, true) => 0,
-        (None, false) => count - 1,
-    }
+fn find_offset_index(count: usize, index: usize, offset: i32) -> usize {
+    (index as i64 + i64::from(offset)).rem_euclid(count as i64) as usize
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const US: (&str, usize) = ("English (US)", 0);
+    const RU: (&str, usize) = ("Russian", 1);
+
+    fn layout((name, index): (&str, usize)) -> Layout {
+        Layout {
+            name: name.to_owned(),
+            index,
+        }
+    }
+
+    fn keyboard(name: &str, active_layout: (&str, usize)) -> Keyboard {
+        Keyboard {
+            name: name.to_owned(),
+            address: format!("0x{name}"),
+            layout_list: "us,ru".to_owned(),
+            layout: layout(active_layout),
+            is_main: false,
+        }
+    }
+
+    fn main_keyboard(name: &str, active_layout: (&str, usize)) -> Keyboard {
+        Keyboard {
+            is_main: true,
+            ..keyboard(name, active_layout)
+        }
+    }
+
+    fn input_device(name: &str, number: u32) -> KernelDevice {
+        KernelDevice {
+            name: name.to_owned(),
+            phys: String::new(),
+            sysfs_path: format!("/devices/input/input{number}"),
+        }
+    }
+
+    fn resolve(
+        previous_layout: (&str, usize),
+        previous_keyboards: &[Keyboard],
+        keyboards: &[Keyboard],
+        attached_names: &[&str],
+    ) -> (Layout, bool) {
+        let previous = Snapshot {
+            keyboards: previous_keyboards.to_vec(),
+            layout: layout(previous_layout),
+            input_devices: Vec::new(),
+        };
+        let attached_devices: Vec<KernelDevice> = attached_names
+            .iter()
+            .map(|name| input_device(name, 9))
+            .collect();
+        let resolution = resolve_layout(
+            Some(&previous),
+            keyboards,
+            &attached_devices.iter().collect::<Vec<_>>(),
+        )
+        .unwrap();
+        (resolution.layout, resolution.should_align)
+    }
+
     #[test]
-    fn the_neighbor_wraps_around_both_ends() {
-        let cases = [
-            (3, Some(0), true, 1),
-            (3, Some(2), true, 0),
-            (3, Some(0), false, 2),
-            (3, Some(2), false, 1),
-            (2, Some(1), true, 0),
-            (2, Some(0), false, 1),
+    fn an_attached_keyboard_does_not_define_the_layout() {
+        let previous_keyboards = [main_keyboard("typing", RU)];
+        let single_attach_keyboards = [keyboard("typing", RU), main_keyboard("receiver", US)];
+        let multiple_attach_keyboards = [
+            keyboard("typing", RU),
+            keyboard("receiver", US),
+            keyboard("receiver-1", US),
+            main_keyboard("receiver-keyboard", US),
         ];
-        for (count, current_index, is_forward, expected) in cases {
+        for keyboards in [&single_attach_keyboards[..], &multiple_attach_keyboards[..]] {
             assert_eq!(
-                find_neighbor_index(count, current_index, is_forward),
-                expected,
-                "count {count}, from {current_index:?}, forward {is_forward}"
+                resolve(RU, &previous_keyboards, keyboards, &[]),
+                (layout(RU), true),
+                "{keyboards:?}"
             );
         }
     }
 
     #[test]
-    fn an_unknown_current_layout_starts_from_the_matching_end() {
-        assert_eq!(find_neighbor_index(3, None, true), 0);
-        assert_eq!(find_neighbor_index(3, None, false), 2);
+    fn a_replugged_keyboard_is_attached_under_its_old_name_and_address() {
+        let previous_keyboards = [keyboard("typing", RU), keyboard("usb-mouse-1", RU)];
+        let keyboards = [keyboard("typing", RU), main_keyboard("usb-mouse-1", US)];
+        assert_eq!(
+            resolve(RU, &previous_keyboards, &keyboards, &["USB Mouse"]),
+            (layout(RU), true)
+        );
+    }
+
+    #[test]
+    fn a_switch_on_a_known_keyboard_wins() {
+        let previous_keyboards = [keyboard("typing", RU), main_keyboard("other", RU)];
+        let single_switch_keyboards = [keyboard("typing", US), main_keyboard("other", RU)];
+        let full_switch_keyboards = [keyboard("typing", US), main_keyboard("other", US)];
+        assert_eq!(
+            resolve(RU, &previous_keyboards, &single_switch_keyboards, &[]),
+            (layout(US), true)
+        );
+        assert_eq!(
+            resolve(RU, &previous_keyboards, &full_switch_keyboards, &[]),
+            (layout(US), false)
+        );
+    }
+
+    #[test]
+    fn a_new_gamepad_node_does_not_hide_a_switch_elsewhere() {
+        let previous_keyboards = [main_keyboard("typing", RU)];
+        let keyboards = [main_keyboard("typing", US)];
+        assert_eq!(
+            resolve(RU, &previous_keyboards, &keyboards, &["Virtual Gamepad"]),
+            (layout(US), false)
+        );
+    }
+
+    #[test]
+    fn a_keyboard_with_its_own_keymap_is_aligned_once_and_never_followed() {
+        const OWN_KEYMAP: (&str, usize) = ("English (Virtual)", 0);
+        let typing_keyboards = [keyboard("typing", RU)];
+        let keyboards = [keyboard("typing", RU), main_keyboard("virtual", OWN_KEYMAP)];
+        assert_eq!(
+            resolve(RU, &typing_keyboards, &keyboards, &[]),
+            (layout(RU), true)
+        );
+        assert_eq!(
+            resolve(RU, &keyboards, &keyboards, &[]),
+            (layout(RU), false)
+        );
+    }
+
+    #[test]
+    fn aligning_a_keyboard_with_another_layout_list_is_not_a_switch() {
+        const DE: (&str, usize) = ("German", 1);
+        let previous_keyboards = [main_keyboard("typing", RU), keyboard("german", US)];
+        let keyboards = [main_keyboard("typing", RU), keyboard("german", DE)];
+        assert_eq!(
+            resolve(RU, &previous_keyboards, &keyboards, &[]),
+            (layout(RU), true)
+        );
+        let keyboards_after_typing = [keyboard("typing", RU), main_keyboard("german", US)];
+        assert_eq!(
+            resolve(RU, &keyboards, &keyboards_after_typing, &[]),
+            (layout(US), true)
+        );
+    }
+
+    #[test]
+    fn startup_adopts_the_layout_of_the_main_keyboard() {
+        let keyboards = [keyboard("other", US), main_keyboard("typing", RU)];
+        assert_eq!(
+            resolve_layout(None, &keyboards, &[]),
+            Some(Resolution {
+                layout: layout(RU),
+                layout_list: "us,ru".to_owned(),
+                should_align: true,
+            })
+        );
+        assert_eq!(resolve_layout(None, &[], &[]), None);
+    }
+
+    #[test]
+    fn a_shorter_layout_list_leaves_no_index_outside_it() {
+        let previous = Snapshot {
+            keyboards: vec![main_keyboard("typing", RU)],
+            layout: layout(RU),
+            input_devices: Vec::new(),
+        };
+        let build_short_list_keyboard = |name| Keyboard {
+            layout_list: "us".to_owned(),
+            ..main_keyboard(name, US)
+        };
+        for name in ["typing", "replacement"] {
+            assert_eq!(
+                resolve_layout(Some(&previous), &[build_short_list_keyboard(name)], &[]),
+                Some(Resolution {
+                    layout: layout(US),
+                    layout_list: "us".to_owned(),
+                    should_align: false,
+                }),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_offset_wraps_around_both_ends_of_the_list() {
+        let cases = [
+            (3, 0, 1, 1),
+            (3, 2, 1, 0),
+            (3, 0, -1, 2),
+            (3, 2, -1, 1),
+            (2, 1, 3, 0),
+            (2, 0, -2, 0),
+        ];
+        for (count, index, offset, expected_index) in cases {
+            assert_eq!(
+                find_offset_index(count, index, offset),
+                expected_index,
+                "count {count}, from {index}, offset {offset}"
+            );
+        }
+    }
+
+    fn fake_xkb(
+        active_index: &Rc<Cell<usize>>,
+        input_devices: &Rc<RefCell<Vec<KernelDevice>>>,
+    ) -> Xkb {
+        let active_index = active_index.clone();
+        let input_devices = input_devices.clone();
+        Xkb::with_sources(
+            move |command| {
+                if let Some(index) = command.strip_prefix("switchxkblayout all ") {
+                    active_index.set(index.parse().unwrap());
+                    return Some("ok".to_owned());
+                }
+                let index = active_index.get();
+                let keymap = ["English (US)", "Russian"][index];
+                Some(
+                    serde_json::json!({"keyboards": [{
+                        "name": "typing",
+                        "address": "0x1",
+                        "layout": "us,ru",
+                        "active_layout_index": index,
+                        "active_keymap": keymap,
+                        "main": true,
+                    }]})
+                    .to_string(),
+                )
+            },
+            move || input_devices.borrow().clone(),
+        )
+    }
+
+    #[test]
+    fn a_new_input_device_between_two_reads_marks_its_keyboard_as_attached() {
+        let active_index = Rc::new(Cell::new(1));
+        let input_devices = Rc::new(RefCell::new(vec![input_device("Typing", 1)]));
+        let xkb = fake_xkb(&active_index, &input_devices);
+        input_devices.replace(vec![input_device("Typing", 2)]);
+        active_index.set(0);
+        xkb.fetch_layouts();
+        assert_eq!(active_index.get(), 1);
+        assert_eq!(*xkb.current_name.borrow(), "Russian");
+    }
+
+    #[test]
+    fn every_quick_switch_counts_and_is_announced_once() {
+        for (start_index, names) in [
+            (0, ["Russian", "English (US)"]),
+            (1, ["English (US)", "Russian"]),
+        ] {
+            let active_index = Rc::new(Cell::new(start_index));
+            let xkb = fake_xkb(&active_index, &Rc::default());
+            let announced_names = Rc::new(RefCell::new(Vec::new()));
+            let _subscription = xkb.on_layout_switch({
+                let announced_names = announced_names.clone();
+                move |name| announced_names.borrow_mut().push(name.to_owned())
+            });
+            xkb.cycle_layout();
+            xkb.cycle_layout();
+            xkb.fetch_layouts();
+            assert_eq!(active_index.get(), start_index);
+            assert_eq!(*announced_names.borrow(), names);
+        }
     }
 
     #[test]

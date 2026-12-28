@@ -162,16 +162,6 @@ impl LoginScreen {
             connection: RefCell::new(Some(connection)),
             conversation: RefCell::new(None),
         });
-        events
-            .subscribe({
-                let xkb = screen.xkb.clone();
-                move |event, _| {
-                    if event == "configreloaded" {
-                        xkb.fetch_layouts();
-                    }
-                }
-            })
-            .detach();
         events.start();
         if let Some(system_bus) = &system_bus {
             let subscription = sleep::subscribe_to_resume(system_bus, {
