@@ -45,9 +45,9 @@ the proxy variables with `hl.env`, at startup and whenever they change, so progr
 later inherit them. A screenshot that includes the pointer, and a focused fullscreen
 window, use it to turn `cursor:hide_on_key_press` off for as long as they last.
 
-A few features run `hyprctl` instead: switching every keyboard's layout
-(`hyprctl switchxkblayout all <index>`), applying the cursor theme (`hyprctl setcursor`), and the
-sidebar's button that reloads Hyprland and restarts the shell.
+Switching every keyboard's layout sends `switchxkblayout all <index>` over the same socket. A few
+features run `hyprctl` instead: applying the cursor theme (`hyprctl setcursor`) and the sidebar's
+button that reloads Hyprland and restarts the shell.
 
 ### Events
 
