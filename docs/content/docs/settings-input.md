@@ -189,6 +189,10 @@ come from the xkb registry, `/usr/share/X11/xkb/rules/evdev.xml` or the same fil
 | Switch between layouts with | the `grp:` entry of `input:kb_options`, from the registry's layout-switching options; **Only the shell shortcut** leaves none |
 | Num Lock when the session starts | `input:numlock_by_default` |
 
+With **Only the shell shortcut**, the shell undoes a switch made elsewhere, for example by
+`hyprctl switchxkblayout`, unless a per-device setting gives a keyboard a `grp:` entry of its own.
+A bind of your own switches the layout with `proscenio ipc call keyboard cycleLayout`.
+
 A link row opens **Keyboard options**:
 
 | Section | Control | xkb options |

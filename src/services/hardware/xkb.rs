@@ -49,6 +49,7 @@ struct Keyboard {
     layout_list: String,
     layout: Layout,
     is_main: bool,
+    has_switch_option: bool,
 }
 
 struct Snapshot {
@@ -117,7 +118,7 @@ impl Xkb {
             layout_switch_listeners: Rc::default(),
             lock_listeners: Rc::default(),
         };
-        xkb.fetch_layouts();
+        xkb.fetch_layouts(None);
         xkb.refresh_locks();
         xkb
     }
@@ -161,18 +162,24 @@ impl Xkb {
     }
 
     pub fn cycle_layout_by(&self, offset: i32) {
-        self.fetch_layouts();
+        self.fetch_layouts(None);
         let count = self.layout_codes.borrow().len();
         if count <= 1 {
             return;
         }
         let index = find_offset_index(count, self.current_index.get(), offset);
-        self.apply_layout_index(index);
-        self.fetch_layouts();
+        let reply = self.apply_layout_index(index);
+        let keyboard_count = self
+            .snapshot
+            .borrow()
+            .as_ref()
+            .map_or(0, |snapshot| snapshot.keyboards.len());
+        let is_accepted = reply.is_some_and(|reply| !is_rejected_by_all(&reply, keyboard_count));
+        self.fetch_layouts(is_accepted.then_some(index));
     }
 
-    fn apply_layout_index(&self, index: usize) {
-        (self.request)(&format!("switchxkblayout all {index}"));
+    fn apply_layout_index(&self, index: usize) -> Option<String> {
+        (self.request)(&format!("switchxkblayout all {index}"))
     }
 
     fn restart_settle(&self) {
@@ -182,12 +189,12 @@ impl Xkb {
         let xkb = self.clone();
         let id = glib::timeout_add_local_once(SETTLE_DELAY, move || {
             xkb.settle_timer.replace(None);
-            xkb.fetch_layouts();
+            xkb.fetch_layouts(None);
         });
         self.settle_timer.replace(Some(id));
     }
 
-    fn fetch_layouts(&self) {
+    fn fetch_layouts(&self, chosen_index: Option<usize>) {
         let Some(devices) = self.read_devices() else {
             return;
         };
@@ -203,7 +210,12 @@ impl Xkb {
                         .is_some_and(|snapshot| !snapshot.input_devices.contains(device))
                 })
                 .collect();
-            resolve_layout(snapshot.as_ref(), &keyboards, &attached_devices)
+            resolve_layout(
+                snapshot.as_ref(),
+                &keyboards,
+                &attached_devices,
+                chosen_index,
+            )
         };
         let Some(Resolution {
             layout,
@@ -213,6 +225,7 @@ impl Xkb {
         else {
             return;
         };
+        let is_switched_by_shell_only = !has_switch_option(&keyboards);
         self.snapshot.replace(Some(Snapshot {
             keyboards,
             layout: layout.clone(),
@@ -232,6 +245,11 @@ impl Xkb {
             self.layout_switch_listeners.notify_with(&layout.name);
         }
         self.announce();
+        // Reading back records what the keyboards took, so that the same outside switch made
+        // again still shows as a change, and names a chosen layout that no keyboard held yet.
+        if should_align && (is_switched_by_shell_only || chosen_index.is_some()) {
+            self.fetch_layouts(chosen_index);
+        }
     }
 
     fn update_layout_code(&self) {
@@ -293,9 +311,49 @@ fn parse_keyboards(devices: &Value) -> Vec<Keyboard> {
                     index: read_layout_index(keyboard),
                 },
                 is_main: keyboard.get("main").and_then(Value::as_bool) == Some(true),
+                has_switch_option: text("options")
+                    .split(',')
+                    .any(|option| option.trim().starts_with("grp:")),
             }
         })
         .collect()
+}
+
+fn has_switch_option(keyboards: &[Keyboard]) -> bool {
+    keyboards.iter().any(|keyboard| keyboard.has_switch_option)
+}
+
+// Hyprland answers with one such line for every keyboard that cannot take the index.
+fn is_rejected_by_all(reply: &str, keyboard_count: usize) -> bool {
+    reply.matches("layout idx out of range").count() >= keyboard_count
+}
+
+// A keyboard with a keymap of its own names a layout outside the list, so the most common name
+// wins.
+fn find_layout(
+    keyboards: &[Keyboard],
+    layout_list: &str,
+    index: usize,
+    previous_name: &str,
+) -> Option<Layout> {
+    let candidates: Vec<&Keyboard> = keyboards
+        .iter()
+        .filter(|keyboard| keyboard.layout_list == layout_list && keyboard.layout.index == index)
+        .collect();
+    candidates
+        .iter()
+        .max_by_key(|keyboard| {
+            let name_count = candidates
+                .iter()
+                .filter(|candidate| candidate.layout.name == keyboard.layout.name)
+                .count();
+            (
+                name_count,
+                keyboard.layout.name == previous_name,
+                keyboard.is_main,
+            )
+        })
+        .map(|keyboard| keyboard.layout.clone())
 }
 
 // Hyprland gives every new keyboard the first layout and makes it `main` at once, so only a
@@ -304,6 +362,7 @@ fn resolve_layout(
     previous: Option<&Snapshot>,
     keyboards: &[Keyboard],
     attached_devices: &[&KernelDevice],
+    chosen_index: Option<usize>,
 ) -> Option<Resolution> {
     let main_keyboard = keyboards
         .iter()
@@ -353,16 +412,38 @@ fn resolve_layout(
     let list_keyboard = known_keyboards
         .first()
         .map_or(main_keyboard, |(keyboard, _)| keyboard);
-    let layout = match switched_keyboard {
-        Some((keyboard, _)) => keyboard.layout.clone(),
-        None if previous.layout.index < list_keyboard.layout_list.split(',').count() => {
-            previous.layout.clone()
-        }
-        None => main_keyboard.layout.clone(),
+    let layout_count = list_keyboard.layout_list.split(',').count();
+    // Without a `grp:` option only the shell can switch the layout, so a keyboard that differs
+    // was not switched by the user.
+    let shell_index = chosen_index.or_else(|| {
+        (!has_switch_option(keyboards)).then_some(if previous.layout.index < layout_count {
+            previous.layout.index
+        } else {
+            0
+        })
+    });
+    let layout = match (shell_index, switched_keyboard) {
+        (Some(index), _) => find_layout(
+            keyboards,
+            &list_keyboard.layout_list,
+            index,
+            &previous.layout.name,
+        )
+        .unwrap_or_else(|| Layout {
+            name: previous.layout.name.clone(),
+            index,
+        }),
+        (None, Some((keyboard, _))) => keyboard.layout.clone(),
+        (None, None) if previous.layout.index < layout_count => previous.layout.clone(),
+        (None, None) => main_keyboard.layout.clone(),
     };
     // A keyboard with a keymap of its own never agrees: asking once per change avoids a loop.
     let should_align = keyboards.iter().any(|keyboard| {
-        keyboard.layout.name != layout.name
+        let is_different = match shell_index {
+            Some(index) => keyboard.layout.index != index,
+            None => keyboard.layout.name != layout.name,
+        };
+        is_different
             && (layout != previous.layout
                 || find_previous_keyboard(keyboard)
                     .is_none_or(|previous_keyboard| previous_keyboard.layout != keyboard.layout))
@@ -459,6 +540,7 @@ mod tests {
             layout_list: "us,ru".to_owned(),
             layout: layout(active_layout),
             is_main: false,
+            has_switch_option: true,
         }
     }
 
@@ -496,6 +578,7 @@ mod tests {
             Some(&previous),
             keyboards,
             &attached_devices.iter().collect::<Vec<_>>(),
+            None,
         )
         .unwrap();
         (resolution.layout, resolution.should_align)
@@ -590,14 +673,14 @@ mod tests {
     fn startup_adopts_the_layout_of_the_main_keyboard() {
         let keyboards = [keyboard("other", US), main_keyboard("typing", RU)];
         assert_eq!(
-            resolve_layout(None, &keyboards, &[]),
+            resolve_layout(None, &keyboards, &[], None),
             Some(Resolution {
                 layout: layout(RU),
                 layout_list: "us,ru".to_owned(),
                 should_align: true,
             })
         );
-        assert_eq!(resolve_layout(None, &[], &[]), None);
+        assert_eq!(resolve_layout(None, &[], &[], None), None);
     }
 
     #[test]
@@ -613,7 +696,12 @@ mod tests {
         };
         for name in ["typing", "replacement"] {
             assert_eq!(
-                resolve_layout(Some(&previous), &[build_short_list_keyboard(name)], &[]),
+                resolve_layout(
+                    Some(&previous),
+                    &[build_short_list_keyboard(name)],
+                    &[],
+                    None
+                ),
                 Some(Resolution {
                     layout: layout(US),
                     layout_list: "us".to_owned(),
@@ -643,82 +731,276 @@ mod tests {
         }
     }
 
+    const SWITCH_OPTION: &str = "grp:alt_shift_toggle";
+
+    #[derive(Default)]
+    struct FakeHyprland {
+        layout_list: &'static str,
+        options: &'static str,
+        layout_indices: Vec<usize>,
+        index_after_switch: Option<usize>,
+        is_rejecting: bool,
+        is_ignoring_switches: bool,
+    }
+
+    impl FakeHyprland {
+        fn new(options: &'static str, layout_indices: &[usize]) -> Rc<RefCell<Self>> {
+            Rc::new(RefCell::new(FakeHyprland {
+                layout_list: "us,ru",
+                options,
+                layout_indices: layout_indices.to_vec(),
+                ..FakeHyprland::default()
+            }))
+        }
+
+        fn reply_to(&mut self, command: &str) -> Option<String> {
+            let codes: Vec<&str> = self.layout_list.split(',').collect();
+            if let Some(index) = command.strip_prefix("switchxkblayout all ") {
+                if self.is_ignoring_switches {
+                    return None;
+                }
+                if self.is_rejecting {
+                    return Some(
+                        "layout idx out of range of 1\n".repeat(self.layout_indices.len()),
+                    );
+                }
+                let index = self
+                    .index_after_switch
+                    .take()
+                    .unwrap_or(index.parse().unwrap());
+                self.layout_indices.fill(index);
+                return Some("ok".to_owned());
+            }
+            let keyboards: Vec<Value> = self
+                .layout_indices
+                .iter()
+                .enumerate()
+                .map(|(number, &index)| {
+                    let keymap = match codes[index] {
+                        "us" => "English (US)",
+                        "ru" => "Russian",
+                        "de" => "German",
+                        _ => "French",
+                    };
+                    serde_json::json!({
+                        "name": format!("keyboard-{number}"),
+                        "address": format!("0x{number}"),
+                        "layout": self.layout_list,
+                        "options": self.options,
+                        "active_layout_index": index,
+                        "active_keymap": keymap,
+                        "main": number + 1 == self.layout_indices.len(),
+                    })
+                })
+                .collect();
+            Some(serde_json::json!({ "keyboards": keyboards }).to_string())
+        }
+    }
+
     fn fake_xkb(
-        layout_indices: &Rc<RefCell<Vec<usize>>>,
+        hyprland: &Rc<RefCell<FakeHyprland>>,
         input_devices: &Rc<RefCell<Vec<KernelDevice>>>,
     ) -> Xkb {
-        let layout_indices = layout_indices.clone();
+        let hyprland = hyprland.clone();
         let input_devices = input_devices.clone();
         Xkb::with_sources(
-            move |command| {
-                if let Some(index) = command.strip_prefix("switchxkblayout all ") {
-                    layout_indices.borrow_mut().fill(index.parse().unwrap());
-                    return Some("ok".to_owned());
-                }
-                let layout_indices = layout_indices.borrow();
-                let keyboards: Vec<Value> = layout_indices
-                    .iter()
-                    .enumerate()
-                    .map(|(number, &index)| {
-                        let keymap = ["English (US)", "Russian"][index];
-                        serde_json::json!({
-                            "name": format!("keyboard-{number}"),
-                            "address": format!("0x{number}"),
-                            "layout": "us,ru",
-                            "active_layout_index": index,
-                            "active_keymap": keymap,
-                            "main": number + 1 == layout_indices.len(),
-                        })
-                    })
-                    .collect();
-                Some(serde_json::json!({ "keyboards": keyboards }).to_string())
-            },
+            move |command| hyprland.borrow_mut().reply_to(command),
             move || input_devices.borrow().clone(),
         )
     }
 
+    fn record_layout_switches(xkb: &Xkb) -> (Rc<RefCell<Vec<String>>>, Subscription) {
+        let announced_names = Rc::new(RefCell::new(Vec::new()));
+        let subscription = xkb.on_layout_switch({
+            let announced_names = announced_names.clone();
+            move |name| announced_names.borrow_mut().push(name.to_owned())
+        });
+        (announced_names, subscription)
+    }
+
     #[test]
     fn a_new_input_device_between_two_reads_marks_its_keyboard_as_attached() {
-        let layout_indices = Rc::new(RefCell::new(vec![1]));
+        let hyprland = FakeHyprland::new(SWITCH_OPTION, &[1]);
         let input_devices = Rc::new(RefCell::new(vec![input_device("Keyboard 0", 1)]));
-        let xkb = fake_xkb(&layout_indices, &input_devices);
+        let xkb = fake_xkb(&hyprland, &input_devices);
         input_devices.replace(vec![input_device("Keyboard 0", 2)]);
-        layout_indices.replace(vec![0]);
-        xkb.fetch_layouts();
-        assert_eq!(*layout_indices.borrow(), [1]);
+        hyprland.borrow_mut().layout_indices = vec![0];
+        xkb.fetch_layouts(None);
+        assert_eq!(hyprland.borrow().layout_indices, [1]);
         assert_eq!(*xkb.current_name.borrow(), "Russian");
     }
 
     #[test]
     fn every_quick_switch_counts_and_is_announced_once() {
-        for (start_index, names) in [
-            (0, ["Russian", "English (US)"]),
-            (1, ["English (US)", "Russian"]),
-        ] {
-            let layout_indices = Rc::new(RefCell::new(vec![start_index]));
-            let xkb = fake_xkb(&layout_indices, &Rc::default());
-            let announced_names = Rc::new(RefCell::new(Vec::new()));
-            let _subscription = xkb.on_layout_switch({
-                let announced_names = announced_names.clone();
-                move |name| announced_names.borrow_mut().push(name.to_owned())
-            });
-            xkb.cycle_layout();
-            xkb.cycle_layout();
-            assert_eq!(*layout_indices.borrow(), [start_index]);
-            assert_eq!(*announced_names.borrow(), names);
-            xkb.fetch_layouts();
-            assert_eq!(*announced_names.borrow(), names);
+        for options in ["", SWITCH_OPTION] {
+            for (start_index, names) in [
+                (0, ["Russian", "English (US)"]),
+                (1, ["English (US)", "Russian"]),
+            ] {
+                let hyprland = FakeHyprland::new(options, &[start_index]);
+                let xkb = fake_xkb(&hyprland, &Rc::default());
+                let (announced_names, _subscription) = record_layout_switches(&xkb);
+                xkb.cycle_layout();
+                xkb.cycle_layout();
+                assert_eq!(hyprland.borrow().layout_indices, [start_index]);
+                assert_eq!(*announced_names.borrow(), names, "{options:?}");
+                xkb.fetch_layouts(None);
+                assert_eq!(*announced_names.borrow(), names, "{options:?}");
+            }
         }
     }
 
     #[test]
     fn a_switch_to_the_first_layout_counts_right_after_an_attach() {
-        let layout_indices = Rc::new(RefCell::new(vec![1]));
-        let xkb = fake_xkb(&layout_indices, &Rc::default());
-        layout_indices.borrow_mut().push(0);
+        let hyprland = FakeHyprland::new(SWITCH_OPTION, &[1]);
+        let xkb = fake_xkb(&hyprland, &Rc::default());
+        hyprland.borrow_mut().layout_indices.push(0);
         xkb.cycle_layout();
-        assert_eq!(*layout_indices.borrow(), [0, 0]);
+        assert_eq!(hyprland.borrow().layout_indices, [0, 0]);
         assert_eq!(*xkb.current_name.borrow(), "English (US)");
+    }
+
+    #[test]
+    fn a_press_counts_from_a_switch_made_just_before_it() {
+        let hyprland = FakeHyprland::new(SWITCH_OPTION, &[0]);
+        let xkb = fake_xkb(&hyprland, &Rc::default());
+        hyprland.borrow_mut().layout_indices = vec![1];
+        xkb.cycle_layout();
+        assert_eq!(hyprland.borrow().layout_indices, [0]);
+    }
+
+    #[test]
+    fn an_outside_switch_is_followed_only_with_a_switch_option() {
+        for (options, index, name, announced_count) in [
+            ("", 1, "Russian", 0),
+            ("compose:ralt", 1, "Russian", 0),
+            ("compose:ralt,grp:caps_toggle", 0, "English (US)", 1),
+        ] {
+            let hyprland = FakeHyprland::new(options, &[1, 1]);
+            let xkb = fake_xkb(&hyprland, &Rc::default());
+            let (announced_names, _subscription) = record_layout_switches(&xkb);
+            for _ in 0..2 {
+                hyprland.borrow_mut().layout_indices = vec![0, 0];
+                xkb.fetch_layouts(None);
+                assert_eq!(
+                    hyprland.borrow().layout_indices,
+                    [index, index],
+                    "{options:?}"
+                );
+                assert_eq!(*xkb.current_name.borrow(), name, "{options:?}");
+            }
+            assert_eq!(
+                announced_names.borrow().len(),
+                announced_count,
+                "{options:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn keyboards_recreated_at_their_own_addresses_keep_the_layout_without_a_switch_option() {
+        let build_shell_keyboard = |name, active_layout| Keyboard {
+            has_switch_option: false,
+            ..keyboard(name, active_layout)
+        };
+        let previous_keyboards = [
+            build_shell_keyboard("power-button", RU),
+            build_shell_keyboard("mayido", RU),
+        ];
+        let full_keyboards = [
+            build_shell_keyboard("power-button", US),
+            build_shell_keyboard("mayido", US),
+        ];
+        for keyboards in [&full_keyboards[..], &full_keyboards[1..]] {
+            assert_eq!(
+                resolve(RU, &previous_keyboards, keyboards, &[]),
+                (layout(RU), true),
+                "{keyboards:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_keyboard_that_cannot_be_aligned_is_not_asked_again_by_the_shell() {
+        let keyboards =
+            [("typing", RU), ("virtual", ("English (Virtual)", 0))].map(|(name, active_layout)| {
+                Keyboard {
+                    has_switch_option: false,
+                    ..keyboard(name, active_layout)
+                }
+            });
+        assert_eq!(
+            resolve(RU, &keyboards, &keyboards, &[]),
+            (layout(RU), false)
+        );
+    }
+
+    #[test]
+    fn a_changed_layout_list_keeps_the_index_inside_it_and_names_it_anew() {
+        let hyprland = FakeHyprland::new("", &[1]);
+        let xkb = fake_xkb(&hyprland, &Rc::default());
+        for (layout_list, index, name, code) in [
+            ("ru,us", 1, "English (US)", "us"),
+            ("de,fr", 1, "French", "fr"),
+            ("de", 0, "German", "de"),
+        ] {
+            hyprland.borrow_mut().layout_list = layout_list;
+            hyprland.borrow_mut().layout_indices = vec![0];
+            xkb.fetch_layouts(None);
+            assert_eq!(hyprland.borrow().layout_indices, [index], "{layout_list}");
+            assert_eq!(xkb.current_index.get(), index, "{layout_list}");
+            assert_eq!(*xkb.current_name.borrow(), name, "{layout_list}");
+            assert_eq!(*xkb.current_code.borrow(), code, "{layout_list}");
+        }
+    }
+
+    #[test]
+    fn a_switch_that_no_keyboard_takes_changes_nothing() {
+        for options in ["", SWITCH_OPTION] {
+            let hyprland = FakeHyprland::new(options, &[0, 0]);
+            let xkb = fake_xkb(&hyprland, &Rc::default());
+            hyprland.borrow_mut().is_rejecting = true;
+            xkb.cycle_layout();
+            assert_eq!(xkb.current_index.get(), 0, "{options:?}");
+            assert_eq!(*xkb.current_name.borrow(), "English (US)", "{options:?}");
+            hyprland.borrow_mut().is_rejecting = false;
+            hyprland.borrow_mut().is_ignoring_switches = true;
+            xkb.cycle_layout();
+            assert_eq!(xkb.current_index.get(), 0, "{options:?}");
+        }
+    }
+
+    #[test]
+    fn a_chosen_layout_survives_an_outside_switch_before_the_read() {
+        for options in ["", SWITCH_OPTION] {
+            let hyprland = FakeHyprland::new(options, &[0]);
+            let xkb = fake_xkb(&hyprland, &Rc::default());
+            let (announced_names, _subscription) = record_layout_switches(&xkb);
+            hyprland.borrow_mut().index_after_switch = Some(0);
+            xkb.cycle_layout();
+            xkb.fetch_layouts(None);
+            assert_eq!(hyprland.borrow().layout_indices, [1], "{options:?}");
+            assert_eq!(xkb.current_index.get(), 1, "{options:?}");
+            assert_eq!(*announced_names.borrow(), ["Russian"], "{options:?}");
+        }
+    }
+
+    #[test]
+    fn a_layout_is_named_by_most_keyboards_of_the_list_at_its_index() {
+        let keyboards = [
+            keyboard("typing", US),
+            keyboard("power-button", US),
+            main_keyboard("virtual", ("English (Virtual)", 0)),
+            Keyboard {
+                layout_list: "us,de".to_owned(),
+                ..keyboard("german", ("German", 1))
+            },
+        ];
+        assert_eq!(
+            find_layout(&keyboards, "us,ru", 0, "Russian"),
+            Some(layout(US))
+        );
+        assert_eq!(find_layout(&keyboards, "us,ru", 1, "Russian"), None);
     }
 
     #[test]
@@ -764,7 +1046,7 @@ mod tests {
             layout: layout(RU),
             input_devices: Vec::new(),
         };
-        assert_eq!(resolve_layout(Some(&previous), &[], &[]), None);
+        assert_eq!(resolve_layout(Some(&previous), &[], &[], None), None);
         assert_eq!(
             resolve(RU, &previous_keyboards, &partial_keyboards, &[]),
             (layout(RU), true)

@@ -60,7 +60,7 @@ main loop and hands each line to whoever subscribed to `Events`.
 | `urgent` | `src/services/hyprland/urgentwindows.rs` marks the window as wanting attention, and the [dock](@/docs/dock.md) marks its app; `activewindowv2` for that window, or `closewindow`, clears the mark |
 | `windowtitle` | The state snapshot is read again when a game changes its title while the [game picker](@/docs/workspaces.md#the-game-picker) is open |
 | `changefloatingmode` | With the data `ADDRESS,1`, a window just became floating: `src/services/hyprland/floatfit.rs` fits it, as described under [Floating windows](#floating-windows) |
-| `activelayout` | The keyboard layout button changes, and the [on-screen display](@/docs/osd.md) shows the new layout. A keyboard that was just attached is switched to the layout in use instead |
+| `activelayout` | The keyboard layout button changes, and the [on-screen display](@/docs/osd.md) shows the new layout. A keyboard that was just attached is switched to the layout in use instead. Without a `grp:` entry in any keyboard's xkb options, every switch the shell did not make is undone |
 | `custom` with the data `proscenio-lock-key` | Posted by the lock key binds in [`binds.lua`](#lock-keys); the keyboard's `capsLock` and `numLock` are read from `j/devices`, and the [on-screen display](@/docs/osd.md) shows a lock that changed |
 | `configreloaded` | The keyboard layouts are read again, the screen rounding is read again, the shortcut editors read the binds again, the [shell keys](#shell-keys) are checked against the binds, and the [close shortcut](#the-close-shortcut) is applied again |
 | `bell` | The screen flashes, when `accessibility.flashOnBell` is on |
