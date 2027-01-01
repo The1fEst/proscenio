@@ -1,6 +1,7 @@
 use gtk4::glib;
 use gtk4::glib::IntoGStr;
 use serde_json::Value;
+use std::collections::VecDeque;
 
 use crate::panels::dock::preview::Target;
 use crate::platform::hyprland::hypr;
@@ -17,6 +18,7 @@ pub(super) struct Window {
     pub(super) is_minimized: bool,
     pub(super) is_urgent: bool,
     pub(super) is_shell_window: bool,
+    pub(super) connector: Option<String>,
 }
 
 pub(super) struct Entry {
@@ -156,6 +158,17 @@ pub(super) fn collect_entries(
         let is_urgent = is_urgent_address(&address);
         let is_shell_window =
             client.get("pid").and_then(Value::as_u64) == Some(u64::from(std::process::id()));
+        let connector = client
+            .get("monitor")
+            .and_then(Value::as_i64)
+            .and_then(|id| {
+                windows
+                    .monitors
+                    .iter()
+                    .find(|monitor| monitor.get("id").and_then(Value::as_i64) == Some(id))
+            })
+            .and_then(|monitor| monitor.get("name")?.as_str())
+            .map(str::to_owned);
         entries[place].windows.push(Window {
             address,
             class,
@@ -167,9 +180,34 @@ pub(super) fn collect_entries(
                 .is_some_and(|shown| is_minimized(client, shown)),
             is_urgent,
             is_shell_window,
+            connector,
         });
     }
     entries
+}
+
+pub(super) fn order_for_cycle(windows: &[Window], connector: &str) -> Vec<String> {
+    let mut sorted_windows: Vec<&Window> = windows.iter().collect();
+    sorted_windows.sort_by_key(|window| window.connector.as_deref() != Some(connector));
+    sorted_windows
+        .into_iter()
+        .map(|window| window.address.clone())
+        .collect()
+}
+
+pub(super) fn advance_cycle(
+    queue: &mut VecDeque<String>,
+    addresses: Vec<String>,
+) -> Option<String> {
+    queue.retain(|queued_address| addresses.contains(queued_address));
+    for address in addresses {
+        if !queue.contains(&address) {
+            queue.push_back(address);
+        }
+    }
+    let next_address = queue.pop_front()?;
+    queue.push_back(next_address.clone());
+    Some(next_address)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -414,6 +452,7 @@ mod tests {
             is_minimized,
             is_urgent: false,
             is_shell_window: false,
+            connector: None,
         };
         let styles = |windows: &[Window]| choose_dot_styles(windows, 3);
         assert_eq!(styles(&[]), []);
@@ -500,6 +539,7 @@ mod tests {
             is_minimized,
             is_urgent,
             is_shell_window: false,
+            connector: None,
         };
         let styles = |windows: &[Window]| choose_dot_styles(windows, 3);
         assert_eq!(
@@ -524,5 +564,80 @@ mod tests {
             ]),
             [DotStyle::Urgent; 3]
         );
+    }
+
+    #[test]
+    fn the_cycle_starts_with_the_windows_on_the_docks_monitor() {
+        let monitors = vec![
+            serde_json::json!({"id": 0, "name": "DP-1"}),
+            serde_json::json!({"id": 1, "name": "DP-2"}),
+        ];
+        let cases: [(&[i64], &str, &[&str]); 4] = [
+            (&[0, 1, 0, 1], "DP-2", &["0x1", "0x3", "0x0", "0x2"]),
+            (&[0, 1, 0, 1], "DP-1", &["0x0", "0x2", "0x1", "0x3"]),
+            (&[0, 0], "DP-2", &["0x0", "0x1"]),
+            (&[-1, 1], "DP-2", &["0x1", "0x0"]),
+        ];
+        for (monitor_ids, connector, expected_addresses) in cases {
+            let clients = monitor_ids
+                .iter()
+                .enumerate()
+                .map(|(index, id)| serde_json::json!({"address": format!("0x{index}"), "class": "kitty", "monitor": id}))
+                .collect();
+            let entries = collect_entries(
+                &[],
+                &[],
+                &WindowList {
+                    focused_address: String::new(),
+                    clients,
+                    shown_special_workspaces: None,
+                    monitors: monitors.clone(),
+                },
+                |_| false,
+            );
+            assert_eq!(
+                order_for_cycle(&entries[0].windows, connector),
+                expected_addresses,
+                "{monitor_ids:?} on {connector}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_cycle_keeps_its_order_while_the_window_list_changes() {
+        let cases: [&[(&[&str], &str)]; 3] = [
+            &[
+                (&["a", "b", "c"], "a"),
+                (&["b", "c", "a"], "b"),
+                (&["c", "a", "b"], "c"),
+                (&["a", "b", "c"], "a"),
+            ],
+            &[
+                (&["a", "b", "c"], "a"),
+                (&["b", "c"], "b"),
+                (&["c", "b"], "c"),
+            ],
+            &[
+                (&["a", "b"], "a"),
+                (&["d", "a", "b"], "b"),
+                (&["d", "a", "b"], "a"),
+                (&["d", "a", "b"], "d"),
+            ],
+        ];
+        for clicks in cases {
+            let mut queue = VecDeque::new();
+            for &(addresses, expected_address) in clicks {
+                let addresses = addresses
+                    .iter()
+                    .map(|&address| address.to_owned())
+                    .collect();
+                assert_eq!(
+                    advance_cycle(&mut queue, addresses).as_deref(),
+                    Some(expected_address),
+                    "{clicks:?}"
+                );
+            }
+        }
+        assert_eq!(advance_cycle(&mut VecDeque::new(), Vec::new()), None);
     }
 }

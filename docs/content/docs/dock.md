@@ -47,7 +47,7 @@ The list comes from `dock.pinnedApps` and from Hyprland's list of windows:
 
 | On an app button | Does |
 |---|---|
-| Click | Launches the app when it has no windows; otherwise focuses its windows one after another, starting from the first each time the pointer comes back to the button |
+| Click | Launches the app when it has no windows; otherwise focuses its windows one after another, those on the dock's monitor before the others, starting from the first each time the pointer comes back to the button |
 | Middle-click | Launches another instance |
 | Scroll | Changes the volume of the app's sound; see [Volume](#volume) |
 | Right-click | Opens the [context menu](#context-menu) |

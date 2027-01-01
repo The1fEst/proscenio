@@ -106,6 +106,7 @@ mod tests {
             is_minimized: false,
             is_urgent: false,
             is_shell_window: false,
+            connector: None,
         }
     }
 

@@ -2,11 +2,14 @@ use gtk4::gdk;
 use gtk4::glib;
 use gtk4::prelude::*;
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Duration;
 
 use super::menuitems::{MenuItem, build_items};
-use super::taskbar::{DotStyle, SEPARATOR, Window, choose_dot_styles, targets};
+use super::taskbar::{
+    DotStyle, SEPARATOR, Window, advance_cycle, choose_dot_styles, order_for_cycle, targets,
+};
 use super::volumeindicator::VolumeIndicator;
 use super::{Dock, ELEVATION, GAPS_OUT, MOVE_MILLIS, Metrics, ROW_PADDING, refresh_docks};
 use crate::platform::hyprland::hypr;
@@ -36,7 +39,7 @@ pub(super) struct AppButton {
     pub(super) button: RippleButton,
     background: i32,
     pub(super) windows: RefCell<Vec<Window>>,
-    cycle_index: Cell<i64>,
+    cycle_queue: RefCell<VecDeque<String>>,
     dots: gtk4::Box,
     pub(super) x: Cell<Tween>,
     pub(super) is_placed: Cell<bool>,
@@ -59,11 +62,10 @@ impl AppButton {
 
 impl Dock {
     fn open_preview(&self, entry: &AppButton) {
-        let count = entry.windows.borrow().len() as i64;
-        if count == 0 {
+        if entry.windows.borrow().is_empty() {
             return;
         }
-        entry.cycle_index.set(count - 1);
+        entry.cycle_queue.borrow_mut().clear();
         let center = entry
             .button
             .compute_point(
@@ -160,7 +162,7 @@ impl Dock {
             button: button.clone(),
             background,
             windows: RefCell::new(Vec::new()),
-            cycle_index: Cell::new(-1),
+            cycle_queue: RefCell::default(),
             dots,
             x: Cell::new(Tween::new(0.0, MOVE_MILLIS, EXPRESSIVE_EFFECTS)),
             is_placed: Cell::new(false),
@@ -249,6 +251,7 @@ impl Dock {
         button.connect_clicked({
             let entry = Rc::downgrade(&entry);
             let bar_reveal = self.bar_reveal.clone();
+            let connector = self.connector.clone();
             move |_| {
                 let Some(entry) = entry.upgrade() else {
                     return;
@@ -259,9 +262,13 @@ impl Dock {
                     launch(&entry.id);
                     return;
                 }
-                let next = (entry.cycle_index.get() + 1).rem_euclid(windows.len() as i64);
-                entry.cycle_index.set(next);
-                focus_window(&windows[next as usize].address);
+                let next_address = advance_cycle(
+                    &mut entry.cycle_queue.borrow_mut(),
+                    order_for_cycle(&windows, &connector),
+                );
+                if let Some(address) = next_address {
+                    focus_window(&address);
+                }
             }
         });
         button.connect_middle({
