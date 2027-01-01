@@ -122,7 +122,7 @@ impl Tabs {
                     .all(|(tab, summary)| tab.id == summary.id)
         };
         if !is_unchanged {
-            self.rebuild(&summaries);
+            self.update_tabs(&summaries);
         }
         if summaries.is_empty() {
             self.last_active_id.set(None);
@@ -149,19 +149,26 @@ impl Tabs {
         }
     }
 
-    fn rebuild(self: &Rc<Self>, summaries: &[Summary]) {
-        self.rename_id.set(None);
-        while let Some(child) = self.row.first_child() {
-            self.row.remove(&child);
-        }
-        let items: Vec<Tab> = summaries
-            .iter()
-            .map(|summary| self.build_tab(summary.id))
-            .collect();
-        for tab in &items {
-            self.row.append(&tab.button);
+    fn update_tabs(self: &Rc<Self>, summaries: &[Summary]) {
+        let (mut items, closed_items): (Vec<Tab>, Vec<Tab>) = self
+            .items
+            .take()
+            .into_iter()
+            .partition(|tab| summaries.iter().any(|summary| summary.id == tab.id));
+        for summary in summaries {
+            if !items.iter().any(|tab| tab.id == summary.id) {
+                let tab = self.build_tab(summary.id);
+                self.row.append(&tab.button);
+                items.push(tab);
+            }
         }
         self.items.replace(items);
+        for tab in closed_items {
+            if self.rename_id.get() == Some(tab.id) {
+                self.rename_id.set(None);
+            }
+            self.row.remove(&tab.button);
+        }
     }
 
     fn build_tab(self: &Rc<Self>, id: u64) -> Tab {
