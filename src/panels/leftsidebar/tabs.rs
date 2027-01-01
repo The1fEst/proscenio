@@ -53,6 +53,9 @@ impl Tabs {
         scroll.set_policy(gtk4::PolicyType::External, gtk4::PolicyType::Never);
         scroll.set_hexpand(true);
         scroll.set_child(Some(&row));
+        if let Some(viewport) = scroll.child().and_downcast::<gtk4::Viewport>() {
+            viewport.set_hscroll_policy(gtk4::ScrollablePolicy::Natural);
+        }
         let wheel = gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::VERTICAL);
         wheel.connect_scroll({
             let scroll = scroll.downgrade();
@@ -210,6 +213,8 @@ impl Tabs {
         content.append(&close_button);
 
         let button = RippleButton::new(&self.theme);
+        button.set_click_phase(gtk4::PropagationPhase::Bubble);
+        button.set_focus_on_click(false);
         button.set_look(Look {
             toggled: |theme| theme.colors.col_secondary_container,
             toggled_hover: |theme| theme.colors.col_secondary_container_hover,
@@ -289,17 +294,19 @@ impl Tabs {
 
     fn reveal(self: &Rc<Self>, id: u64) {
         let tabs = Rc::downgrade(self);
-        glib::idle_add_local_once(move || {
+        self.row.add_tick_callback(move |_, _| {
             let Some(tabs) = tabs.upgrade() else {
-                return;
+                return glib::ControlFlow::Break;
             };
             let items = tabs.items.borrow();
-            let Some(bounds) = items
-                .iter()
-                .find(|tab| tab.id == id)
-                .and_then(|tab| tab.button.compute_bounds(&tabs.row))
-            else {
-                return;
+            let Some(tab) = items.iter().find(|tab| tab.id == id) else {
+                return glib::ControlFlow::Break;
+            };
+            if tab.button.width() == 0 {
+                return glib::ControlFlow::Continue;
+            }
+            let Some(bounds) = tab.button.compute_bounds(&tabs.row) else {
+                return glib::ControlFlow::Break;
             };
             let adjustment = tabs.scroll.hadjustment();
             let (left, right) = (bounds.x() as f64, (bounds.x() + bounds.width()) as f64);
@@ -308,6 +315,7 @@ impl Tabs {
             } else if right > adjustment.value() + adjustment.page_size() {
                 adjustment.set_value(right - adjustment.page_size());
             }
+            glib::ControlFlow::Break
         });
     }
 }
